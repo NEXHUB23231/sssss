@@ -43,17 +43,14 @@ Klucza `service_role` / `secret` nigdy tu nie wpisuj. Funkcja `api` dostaje go o
 4. Supabase > Authentication > SMTP: podłącz własną pocztę (np. Resend). Wbudowana wysyła tylko kilka maili na godzinę i służy do testów.
 5. Na stronie: Admin > Settings. Zapisz adres strony (loader kopiuje z niego link do klucza), Discorda i YouTube.
 
-## Bramka klucza (work.ink / lootlabs)
+## Klucze i checkpointy
 
-**Niedokończona.** Adresy API w `supabase/functions/api/providers.ts` nie są potwierdzone, a link da się pominąć. Zostaw w Admin > Key unlock opcję „None", dopóki to nie zostanie poprawione.
-
-## Klucze
-
-- 24h dla każdego. 48h za serię dziennych nagród (domyślnie 3 dni) albo rangę VIP lub wyższą.
-- Jedno konto ma jeden aktywny klucz. Klucz działa na 2 urządzeniach. Oba limity są w Admin > Settings.
-- Klucze losuje i sprawdza baza danych. Przeglądarka nie ma prawa ich zapisywać.
-
-**Ważne:** klucz chroni tylko kod wklejony w Admin > Scripts. Skrypt podany jako link do publicznego repo każdy może pobrać bez klucza, jeśli zna adres.
+- Klucz nie wymaga konta. Gracz przechodzi checkpointy (work.ink / lootlabs) i dostaje klucz na 24h albo 48h.
+- Klucz jest przypisany do jednego urządzenia (HWID). Limit: Admin > Settings. Reset i ban HWID: Admin > Keys.
+- Linki dodajesz w Admin > Checkpoints. Bez żadnego włączonego linku klucze 24h są darmowe.
+- work.ink: link z włączonym Key System. Po dodaniu przejdź go raz sam, strona zapamięta numer linku.
+- lootlabs: wklej też token API z zakładki Advanced.
+- VIP, moderator i admin omijają checkpointy po zalogowaniu.
 
 ## Loader
 

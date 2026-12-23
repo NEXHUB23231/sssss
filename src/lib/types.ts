@@ -4,7 +4,7 @@ export type Category = "game" | "universal" | "utility";
 export type Settings = {
   site_url: string; discord_url: string; youtube_url: string;
   max_devices: number; streak_for_48h: number; daily_points: number; maintenance: boolean;
-  key_provider: "free" | "workink" | "lootlabs"; lootlabs_tier: number; key_strict: boolean; key_note: string;
+  checkpoints_24: number; checkpoints_48: number; min_seconds: number;
 };
 export type Profile = {
   id: string; username: string; avatar_url: string | null; bio: string; role: Role; points: number;

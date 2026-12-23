@@ -1,57 +1,34 @@
-// Link-locker providers (work.ink / lootlabs), kept in one place.
-// UNCONFIRMED: the endpoints below are guesses until checked against the provider's API docs.
-// Without a confirmed completion check, a user can call gate/finish without doing the link.
-const WORKINK_API = Deno.env.get("WORKINK_API") ?? "https://work.ink/_api/v2";
-const LOOTLABS_API = Deno.env.get("LOOTLABS_API") ?? "https://be.lootlabs.gg/api";
+// Link lockers used as checkpoints.
+//   work.ink  https://blog.work.ink/using-the-key-system-to-make-money-with-your-software/
+//             https://blog.work.ink/how-to-override-link-destinations-on-the-fly/
+//   lootlabs  https://help.lootlabs.gg/en/article/lootlabs-redirect-api-anti-bypass-9o0tky/
+const WORKINK = Deno.env.get("WORKINK_API") ?? "https://work.ink/_api/v2";
+const LOOTLABS = Deno.env.get("LOOTLABS_API") ?? "https://creators.lootlabs.gg/api/public";
 
-export type Cfg = { workink_token: string; lootlabs_token: string; lootlabs_tier: number; strict: boolean };
-const pick = (o: Record<string, unknown> | null, ...keys: string[]) => {
-  for (const k of keys) { const v = k.split(".").reduce<unknown>((a, p) => (a as Record<string, unknown>)?.[p], o); if (v) return String(v); }
-  return "";
-};
+const get = async (url: string, init?: RequestInit) => (await fetch(url, { ...init, signal: AbortSignal.timeout(10_000) })).json();
 
-/** Build the link the user must complete. Returns the destination unchanged for "free". */
-export async function buildLockerUrl(provider: string, destination: string, cfg: Cfg): Promise<string> {
-  if (provider === "free") return destination;
-
-  if (provider === "lootlabs") {
-    if (!cfg.lootlabs_token) throw new Error("lootlabs: no API token set in Admin > Key unlock");
-    const u = new URL(`${LOOTLABS_API}/lootlinks/anti_bypass`);
-    u.searchParams.set("api_token", cfg.lootlabs_token);
-    u.searchParams.set("destination_url", destination);
-    u.searchParams.set("tier_id", String(cfg.lootlabs_tier));
-    const r = await fetch(u, { headers: { accept: "application/json" } }).then((x) => x.json()).catch(() => null);
-    const link = pick(r, "message", "loot_url", "url", "data.url", "data.message");
-    if (!link) throw new Error("lootlabs: no link returned — check the API token and the endpoint in providers.ts");
-    return link;
-  }
-
+/** The link for one visitor. `back` holds a one-time secret that only shows up after the last step. */
+export async function lockerLink(provider: string, link: string, back: string, secret: string): Promise<string> {
+  const join = link.includes("?") ? "&" : "?";
   if (provider === "workink") {
-    if (!cfg.workink_token) throw new Error("workink: no API token set in Admin > Key unlock");
-    const r = await fetch(`${WORKINK_API}/link`, {
-      method: "POST",
-      headers: { authorization: `Bearer ${cfg.workink_token}`, "content-type": "application/json", accept: "application/json" },
-      body: JSON.stringify({ url: destination, destination }),
-    }).then((x) => x.json()).catch(() => null);
-    const link = pick(r, "url", "link", "short", "shortLink", "data.url", "data.link");
-    if (!link) throw new Error("workink: no link returned — check the API token and the endpoint in providers.ts");
-    return link;
+    // {TOKEN} has to stay literal, work.ink swaps it for the completion token
+    const r = await get(`${WORKINK}/override?destination=${encodeURIComponent(`${back}&token={TOKEN}`)}`);
+    if (!r?.sr) throw new Error("work.ink override failed");
+    return `${link}${join}sr=${encodeURIComponent(r.sr)}`;
   }
-  throw new Error("Unknown provider");
+  if (!secret) throw new Error("lootlabs: no API token saved");
+  const r = await get(`${LOOTLABS}/url_encryptor`, {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json" },
+    body: JSON.stringify({ destination_url: back, api_token: secret }),
+  });
+  if (!r?.message || r.type === "error") throw new Error(`lootlabs: ${r?.message ?? "no answer"}`);
+  return `${link}${join}data=${r.message}`; // already URL-encoded by lootlabs
 }
 
-/** Extra anti-bypass check on the provider's completion params. Only enforced in strict mode. */
-export async function verifyCompletion(provider: string, params: URLSearchParams, cfg: Cfg): Promise<boolean> {
-  if (!cfg.strict || provider === "free") return true;
-
-  if (provider === "workink") {
-    const token = params.get("token") ?? "";
-    if (!token) return false;
-    const r = await fetch(`${WORKINK_API}/token/isValid/${encodeURIComponent(token)}?api=${encodeURIComponent(cfg.workink_token)}`,
-      { headers: { accept: "application/json" } }).then((x) => x.json()).catch(() => null);
-    return Boolean(r && (r.valid ?? r.isValid ?? (r.data && (r.data.valid ?? r.data.isValid))));
-  }
-
-  // lootlabs: no confirmed way to check completion yet, so strict mode refuses
-  return false;
+/** Asks work.ink whether the token is real, and deletes it so it works once. */
+export async function workinkProof(token: string): Promise<{ proof: string; link: string } | null> {
+  if (!/^[0-9a-zA-Z-]{8,80}$/.test(token)) return null;
+  const r = await get(`${WORKINK}/token/isValid/${token}?deleteToken=1`);
+  return r?.valid === true && r.info?.linkId != null ? { proof: token, link: String(r.info.linkId) } : null;
 }

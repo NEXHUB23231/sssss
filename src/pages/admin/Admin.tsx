@@ -11,7 +11,7 @@ import { Thread } from "../../components/Thread";
 const TABS = [
   ["stats", "Statistics", Statistics, false], ["submissions", "Submissions", Submissions, false], ["tickets", "Tickets", Tickets, false],
   ["scripts", "Scripts", Scripts, true], ["users", "Users", Users, true], ["keys", "Keys", Keys, true],
-  ["keyunlock", "Key unlock", KeyUnlock, true],
+  ["checkpoints", "Checkpoints", Checkpoints, true],
   ["announcements", "Announcements", Announcements, true], ["settings", "Settings", SiteSettings, true],
 ] as const;
 const must = (error: { message: string } | null) => { if (error) throw new Error(error.message); };
@@ -175,14 +175,18 @@ function Users() {
 }
 
 // ------------------------------------------------------------------ keys
-type KeyRow = AccessKey & { owner: { username: string } | null };
+type KeyRow = AccessKey & { owner: { username: string } | null; key_devices: { device: string }[] };
 function Keys() {
-  const load = useLoad(() => run<KeyRow[]>(supabase.from("access_keys").select("*, owner:profiles!access_keys_user_id_fkey(username)").order("created_at", { ascending: false }).limit(100) as never));
+  const load = useLoad(() => run<KeyRow[]>(supabase.from("access_keys").select("*, owner:profiles!access_keys_user_id_fkey(username), key_devices(device)").order("created_at", { ascending: false }).limit(100) as never));
   const { act, busy } = useAction();
   const [f, setF] = useState({ hours: 24, count: 1, username: "" });
   const [made, setMade] = useState<AccessKey[]>([]);
   const create = (e: FormEvent) => { e.preventDefault(); void act(async () => { setMade(await rpc<AccessKey[]>("admin_create_keys", { p_hours: f.hours, p_count: f.count, p_username: f.username })); await load.reload(); }, "Keys created"); };
   const revoke = (k: AccessKey) => act(async () => { await rpc("admin_revoke_key", { p_id: k.id }); await load.reload(); }, "Key revoked");
+  const resetHwid = (k: AccessKey) => act(async () => { await rpc("admin_reset_hwid", { p_id: k.id }); await load.reload(); }, "HWID reset");
+  const banHwid = (k: AccessKey) => confirm("Ban every device this key was used on? The key is revoked too.") && act(async () => { await rpc("admin_ban_hwid", { p_id: k.id }); await Promise.all([load.reload(), bans.reload()]); }, "Device banned");
+  const bans = useLoad(() => run<{ device: string; created_at: string }[]>(supabase.from("banned_devices").select().order("created_at", { ascending: false }).limit(100)));
+  const unban = (device: string) => act(async () => { must((await supabase.from("banned_devices").delete().eq("device", device)).error); await bans.reload(); }, "Device unbanned");
   return <div className="space-y-5">
     <Card><form onSubmit={create} className="grid items-end gap-4 sm:grid-cols-[7rem_7rem_1fr_auto]">
       <Field label="Length">{(id) => <select id={id} className="field" value={f.hours} onChange={(e) => setF({ ...f, hours: Number(e.target.value) })}><option value={24}>24h</option><option value={48}>48h</option></select>}</Field>
@@ -191,7 +195,8 @@ function Keys() {
       <Button type="submit" busy={busy}>Generate</Button></form>
       {made.length > 0 && <div className="mt-5 border-t border-line pt-5"><pre className="mb-3 max-h-48 overflow-auto font-mono text-sm">{made.map((k) => k.key).join("\n")}</pre><CopyButton small text={made.map((k) => k.key).join("\n")} label="Copy all" /></div>}</Card>
     <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No keys yet" /> : <ul className="glass divide-y divide-line rounded-2xl">{list.map((k) => { const state = keyState(k); return (
-      <li key={k.id} className="flex flex-wrap items-center gap-3 p-4"><span className="mr-auto min-w-0"><code className="break-all font-mono text-sm">{k.key}</code><span className="block text-sm text-mute">{k.owner?.username ?? "No owner yet"} · expires {dateTime(k.expires_at)}</span></span><Badge tone={state}>{state}</Badge>{state === "active" && <Button kind="danger" small busy={busy} onClick={() => revoke(k)}>Revoke</Button>}</li>); })}</ul>}</Loaded>
+      <li key={k.id} className="flex flex-wrap items-center gap-3 p-4"><span className="mr-auto min-w-0"><code className="break-all font-mono text-sm">{k.key}</code><span className="block text-sm text-mute">{k.owner?.username ?? "No account"} · expires {dateTime(k.expires_at)} · HWID {k.key_devices.length ? k.key_devices.map((d) => d.device.slice(0, 8)).join(", ") : "not set"}</span></span><Badge tone={state}>{state}</Badge>{k.key_devices.length > 0 && <>{state === "active" && <Button kind="ghost" small busy={busy} onClick={() => resetHwid(k)}>Reset HWID</Button>}<Button kind="danger" small busy={busy} onClick={() => banHwid(k)}>Ban HWID</Button></>}{state === "active" && <Button kind="danger" small busy={busy} onClick={() => revoke(k)}>Revoke</Button>}</li>); })}</ul>}</Loaded>
+    {bans.data && bans.data.length > 0 && <Card><h2 className="mb-2 text-lg font-semibold">Banned devices</h2><ul className="divide-y divide-line">{bans.data.map((b) => <li key={b.device} className="flex items-center justify-between gap-3 py-2.5"><span><code className="font-mono text-sm">{b.device.slice(0, 16)}</code> <span className="text-sm text-mute">{date(b.created_at)}</span></span><Button kind="ghost" small busy={busy} onClick={() => unban(b.device)}>Unban</Button></li>)}</ul></Card>}
   </div>;
 }
 
@@ -228,53 +233,56 @@ function SettingsForm({ start }: { start: Settings }) {
     }, "Settings saved");
   };
   const url = (label: string, k: "site_url" | "discord_url" | "youtube_url", hint?: string) => <Field label={label} hint={hint}>{(id) => <input id={id} type="url" className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}</Field>;
-  const num = (label: string, k: "max_devices" | "streak_for_48h" | "daily_points", min: number, max: number) => <Field label={label}>{(id) => <input id={id} type="number" required min={min} max={max} className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} />}</Field>;
+  const num = (label: string, k: "max_devices" | "daily_points", min: number, max: number) => <Field label={label}>{(id) => <input id={id} type="number" required min={min} max={max} className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} />}</Field>;
   return <Card><form onSubmit={save} className="space-y-5">
     {url("Website address", "site_url", "“Get key” in the loader copies this address with /key added")}
     {url("Discord invite", "discord_url")}{url("YouTube channel", "youtube_url")}
-    <div className="grid gap-4 sm:grid-cols-3">{num("Devices per key", "max_devices", 1, 10)}{num("Streak for a 48h key", "streak_for_48h", 1, 60)}{num("Daily points", "daily_points", 0, 1000)}</div>
+    <div className="grid gap-4 sm:grid-cols-2">{num("Devices per key (HWID)", "max_devices", 1, 10)}{num("Daily points", "daily_points", 0, 1000)}</div>
     <Toggle label="Maintenance mode" hint="Pauses every loader until you turn it off" on={f.maintenance} onChange={(maintenance) => setF({ ...f, maintenance })} />
     <Button type="submit" busy={busy}>Save settings</Button></form></Card>;
 }
 
-// ------------------------------------------------------------------ key unlock (work.ink / lootlabs)
-type KeyCfg = { provider: "free" | "workink" | "lootlabs"; tier: number; strict: boolean; note: string; workink_set: boolean; lootlabs_set: boolean };
-function KeyUnlock() {
-  const load = useLoad(() => rpc<KeyCfg>("admin_key_config"));
-  return <Loaded load={load}>{(c) => <KeyUnlockForm start={c} onSaved={load.reload} />}</Loaded>;
-}
-function KeyUnlockForm({ start, onSaved }: { start: KeyCfg; onSaved: () => Promise<void> }) {
-  const { reloadSettings } = useApp();
+// ------------------------------------------------------------------ checkpoints (work.ink / lootlabs)
+type Checkpoint = { id: string; position: number; provider: "workink" | "lootlabs"; url: string; link_id: string | null; enabled: boolean };
+const PROVIDER = { workink: "work.ink", lootlabs: "lootlabs" };
+function Checkpoints() {
+  const load = useLoad(async () => ({
+    list: await run<Checkpoint[]>(supabase.from("checkpoints").select().order("position").order("created_at")),
+    config: await rpc<{ lootlabs_set: boolean }>("admin_key_config"),
+  }));
+  const { settings, reloadSettings } = useApp();
   const { act, busy } = useAction();
-  const [f, setF] = useState({ ...start, workink: "", lootlabs: "" });
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    void act(async () => {
-      await rpc("admin_set_key_provider", { p_provider: f.provider, p_tier: f.tier, p_strict: f.strict, p_note: f.note, p_workink: f.workink, p_lootlabs: f.lootlabs });
-      await Promise.all([reloadSettings(), onSaved()]);
-      setF((x) => ({ ...x, workink: "", lootlabs: "" }));
-    }, "Key unlock saved");
-  };
-  const token = (label: string, k: "workink" | "lootlabs", saved: boolean) =>
-    <Field label={label} hint={saved ? "Saved — leave blank to keep it" : "Not set yet"}>{(id) =>
-      <input id={id} type="password" autoComplete="off" className="field font-mono" placeholder={saved ? "••••••••" : ""} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}</Field>;
+  const blank = { provider: "workink" as Checkpoint["provider"], url: "", position: 1 };
+  const [f, setF] = useState(blank);
+  const [secret, setSecret] = useState("");
+  const [n, setN] = useState({ checkpoints_24: settings?.checkpoints_24 ?? 1, checkpoints_48: settings?.checkpoints_48 ?? 2, min_seconds: settings?.min_seconds ?? 10 });
+  const add = async (e: FormEvent) => { e.preventDefault(); if (await act(async () => { must((await supabase.from("checkpoints").insert({ ...f, url: f.url.trim() })).error); await load.reload(); }, "Checkpoint added")) setF(blank); };
+  const edit = (c: Checkpoint, patch: Partial<Checkpoint>) => act(async () => { must((await supabase.from("checkpoints").update(patch).eq("id", c.id)).error); await load.reload(); }, "Checkpoint saved");
+  const remove = (c: Checkpoint) => confirm("Delete this checkpoint?") && act(async () => { must((await supabase.from("checkpoints").delete().eq("id", c.id)).error); await load.reload(); }, "Checkpoint deleted");
+  const saveSecret = (e: FormEvent) => { e.preventDefault(); void act(async () => { await rpc("admin_key_config", { p_lootlabs: secret }); setSecret(""); await load.reload(); }, "Token saved"); };
+  const saveNumbers = (e: FormEvent) => { e.preventDefault(); void act(async () => { must((await supabase.from("site_settings").update(n).eq("id", true)).error); await reloadSettings(); }, "Saved"); };
+  const num = (label: string, k: keyof typeof n, min: number, max: number) => <Field label={label}>{(id) => <input id={id} type="number" required min={min} max={max} className="field" value={n[k]} onChange={(e) => setN({ ...n, [k]: Number(e.target.value) })} />}</Field>;
   return (
-    <Card><form onSubmit={save} className="space-y-5">
-      <p className="rounded-xl bg-blue/10 p-4 text-sm">Not finished: people can still skip the link, because the provider’s completion check is not confirmed yet. Keep this on “None” until it is.</p>
-      <Field label="Provider" hint="“None” gives keys straight away after login.">{(id) =>
-        <select id={id} className="field" value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value as KeyCfg["provider"] })}>
-          <option value="free">None (free)</option><option value="workink">work.ink</option><option value="lootlabs">lootlabs</option>
-        </select>}</Field>
-      {f.provider === "workink" && token("work.ink API token", "workink", start.workink_set)}
-      {f.provider === "lootlabs" && <>
-        {token("lootlabs API token", "lootlabs", start.lootlabs_set)}
-        <Field label="lootlabs tier">{(id) => <input id={id} type="number" min={1} max={30} className="field" value={f.tier} onChange={(e) => setF({ ...f, tier: Number(e.target.value) })} />}</Field>
-      </>}
-      {f.provider !== "free" && <>
-        <Field label="Note on the key page (optional)">{(id) => <input id={id} maxLength={300} className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />}</Field>
-        <Toggle label="Strict verification" hint="Require the provider’s completion token to validate (confirm the endpoint first)" on={f.strict} onChange={(strict) => setF({ ...f, strict })} />
-      </>}
-      <Button type="submit" busy={busy}>Save key unlock</Button>
-    </form></Card>
+    <Loaded load={load}>{({ list, config }) => (
+      <div className="space-y-5">
+        {!list.some((c) => c.enabled) && <p className="rounded-xl bg-warn/10 p-4 text-warn">No active checkpoints, so 24h keys are free. Add your first link below.</p>}
+        <Card><form onSubmit={add} className="grid items-end gap-4 sm:grid-cols-[9rem_1fr_6rem_auto]">
+          <Field label="Service">{(id) => <select id={id} className="field" value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value as Checkpoint["provider"] })}><option value="workink">work.ink</option><option value="lootlabs">lootlabs</option></select>}</Field>
+          <Field label="Your link">{(id) => <input id={id} type="url" required pattern="https://.*" placeholder={f.provider === "workink" ? "https://work.ink/…" : "https://loot-link.com/s?…"} className="field" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />}</Field>
+          <Field label="Order">{(id) => <input id={id} type="number" required min={1} max={99} className="field" value={f.position} onChange={(e) => setF({ ...f, position: Number(e.target.value) })} />}</Field>
+          <Button type="submit" busy={busy}>Add</Button></form>
+          <p className="mt-4 text-sm text-mute">{f.provider === "workink" ? "Create the link in work.ink with its Key System turned on. Then finish the checkpoint once yourself: the site remembers that link's number and refuses tokens from any other link." : "Create the link in lootlabs with the same account as the API token below. Any destination will do, the site replaces it for each visitor."}</p>
+        </Card>
+        {list.length > 0 && <ul className="glass divide-y divide-line rounded-2xl">{list.map((c) => (
+          <li key={c.id} className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
+            <span className="mr-auto min-w-0"><span className="font-medium">{c.position}. {PROVIDER[c.provider]}</span> <Badge tone={c.enabled ? "active" : "draft"}>{c.enabled ? "On" : "Off"}</Badge><span className="block break-all text-sm text-mute">{c.url}{c.provider === "workink" && (c.link_id ? ` · link no. ${c.link_id}` : " · not tested yet")}</span></span>
+            {c.link_id && <Button kind="ghost" small busy={busy} onClick={() => edit(c, { link_id: null })}>Forget link no.</Button>}
+            <Button kind="ghost" small busy={busy} onClick={() => edit(c, { enabled: !c.enabled })}>{c.enabled ? "Turn off" : "Turn on"}</Button>
+            <Button kind="danger" small busy={busy} onClick={() => remove(c)}>Delete</Button>
+          </li>))}</ul>}
+        <Card><form onSubmit={saveNumbers} className="space-y-4"><div className="grid gap-4 sm:grid-cols-3">{num("Checkpoints for 24h", "checkpoints_24", 1, 5)}{num("Checkpoints for 48h", "checkpoints_48", 1, 10)}{num("Fastest finish (seconds)", "min_seconds", 0, 120)}</div><p className="text-sm text-mute">If you ask for more checkpoints than you have links, the links repeat.</p><Button type="submit" small busy={busy}>Save</Button></form></Card>
+        <Card><form onSubmit={saveSecret} className="flex flex-wrap items-end gap-4"><div className="min-w-60 flex-1"><Field label="lootlabs API token">{(id) => <input id={id} type="password" required autoComplete="off" className="field font-mono" placeholder={config.lootlabs_set ? "Saved. Type a new one to replace it" : "Needed only for lootlabs"} value={secret} onChange={(e) => setSecret(e.target.value)} />}</Field></div><Button type="submit" small busy={busy}>Save token</Button></form></Card>
+      </div>)}
+    </Loaded>
   );
 }

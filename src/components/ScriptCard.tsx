@@ -27,7 +27,7 @@ export function ScriptCard({ script }: { script: Script }) {
       </div>
       <div className="mt-auto flex gap-2">
         <LinkButton to={`/scripts/${script.slug}`} kind="ghost" small className="flex-1">VIEW<ArrowUpRight size={15} /></LinkButton>
-        <CopyButton text={loaderCode(script.slug)} label="COPY LOADER" done="COPIED" kind="main" small className="flex-1" />
+        <CopyButton text={loaderCode(script)} label="COPY LOADER" done="COPIED" kind="main" small className="flex-1" />
       </div>
     </motion.article>
   );

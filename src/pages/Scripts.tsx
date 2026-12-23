@@ -88,10 +88,10 @@ function ScriptDetails({ s }: { s: Script }) {
           <Card>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Loader</h2>
-              <CopyButton text={loaderCode(s.slug)} label="COPY LOADER" done="COPIED" kind="main" small />
+              <CopyButton text={loaderCode(s)} label="COPY LOADER" done="COPIED" kind="main" small />
             </div>
-            <code className="block overflow-x-auto rounded-xl bg-black/40 p-4 font-mono text-sm">{loaderCode(s.slug)}</code>
-            {s.needs_key && <p className="mt-3 text-sm text-mute">The loader asks for a key. <Link to="/key" className="text-blue hover:underline">Get one here</Link>.</p>}
+            <code className="block overflow-x-auto rounded-xl bg-black/40 p-4 font-mono text-sm">{loaderCode(s)}</code>
+            {s.needs_key && <p className="mt-3 text-sm text-mute">{s.place_ids.length > 0 && "The same loader works in every game here. "}It asks for a key. <Link to="/key" className="text-blue hover:underline">Get one here</Link>, no account needed.</p>}
           </Card>
           <Card><h2 className="mb-3 text-lg font-semibold">About</h2><p className="whitespace-pre-wrap break-words text-mute">{s.description || "No description yet."}</p></Card>
         </div>

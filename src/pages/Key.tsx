@@ -1,8 +1,9 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { API, rpc, run, supabase } from "../lib/supabase";
-import { useAction, useApp, useLoad } from "../lib/state";
+import { useAction, useApp, useLoad, useToast } from "../lib/state";
 import { dateTime, keyState, type AccessKey } from "../lib/types";
-import { Badge, Button, Card, CopyButton, Empty, Field, LinkButton, Loaded, Loading, useTitle } from "../components/ui";
+import { Badge, Button, Card, CopyButton, Empty, Field, Loading, useTitle } from "../components/ui";
 
 export const loadKeys = (userId: string) =>
   run<AccessKey[]>(supabase.from("access_keys").select().eq("user_id", userId).order("created_at", { ascending: false }).limit(10));
@@ -14,7 +15,7 @@ function useNow() {
 }
 
 /** The active key with a live countdown. */
-export function ActiveKey({ k, onExpire }: { k: AccessKey; onExpire: () => void }) {
+export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" | "expires_at">; onExpire: () => void }) {
   const left = Math.max(0, Date.parse(k.expires_at) - useNow());
   const done = left === 0;
   useEffect(() => { if (done) onExpire(); }, [done, onExpire]);
@@ -53,67 +54,136 @@ export function KeyChecker({ onAttached }: { onAttached: () => void }) {
     : result.state === "expired" ? `Expired ${dateTime(result.expires_at!)}.` : "This key was revoked.";
   return (
     <form onSubmit={submit}>
-      <Field label="Check or add a key" hint={<span role="status">{text || "A key you received from staff is added to your account here."}</span>}>{(id) =>
+      <Field label="Check or add a key" hint={<span role="status">{text || "Adds a key to your account, so you can find it here again."}</span>}>{(id) =>
         <div className="flex gap-2"><input id={id} required value={value} onChange={(e) => setValue(e.target.value)} placeholder="NEXUS-24-…" autoComplete="off" spellCheck={false} className="field font-mono" /><Button type="submit" kind="ghost" small busy={busy}>Check</Button></div>}
       </Field>
     </form>
   );
 }
 
+const STORE = "nexus-key-session";
+const remember = (token: string | null) => { try { token ? localStorage.setItem(STORE, token) : localStorage.removeItem(STORE); } catch { /* private mode */ } };
+const recall = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
+
+type Progress = { step: number; total: number; hours: number; device: boolean; key: string | null; expires_at: string | null };
+type Plans = { steps_24: number; steps_48: number };
+
+async function ask<T>(route: string, params: Record<string, string> = {}): Promise<T> {
+  const r = await fetch(`${API}/key/${route}?${new URLSearchParams(params)}`).then((x) => x.json());
+  if (!r.ok) throw new Error(r.error || "Something went wrong");
+  return r as T;
+}
+
 export function KeyPage() {
   useTitle("Get key");
-  const { ready, session } = useApp();
+  const { profile } = useApp();
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-4xl font-bold sm:text-5xl">Get your key</h1>
-      <p className="mt-3 max-w-xl text-mute">One key unlocks every script in the library. It is created on the server and tied to your account.</p>
-      <div className="mt-8">{!ready ? <Loading /> : session ? <Keys userId={session.user.id} /> :
-        <Empty title="Sign in to get a key">
-          Keys belong to an account, so you can always find yours again.
-          <div className="mt-5 flex flex-wrap justify-center gap-3"><LinkButton to="/register?next=%2Fkey">Create account</LinkButton><LinkButton to="/login?next=%2Fkey" kind="ghost">Sign in</LinkButton></div>
-        </Empty>}
+      <p className="mt-3 max-w-xl text-mute">One key unlocks every script in the library. You do not need an account.</p>
+      <div className="mt-8 space-y-5">
+        {profile && profile.role !== "member" && <VipKeys userId={profile.id} />}
+        <Checkpoints />
       </div>
     </div>
   );
 }
 
-function Keys({ userId }: { userId: string }) {
-  const { refresh, settings } = useApp();
+function Checkpoints() {
+  const { profile } = useApp();
+  const toast = useToast();
   const { act, busy } = useAction();
-  const provider = settings?.key_provider ?? "free";
-  const load = useLoad(async () => ({ keys: await loadKeys(userId), can: await rpc<{ can_48h: boolean; streak: number; needed: number }>("key_eligibility") }), [userId]);
-  // free: issue straight away; work.ink / lootlabs: start a link step and redirect to it
-  const claim = (hours: number) => act(async () => {
-    if (provider === "free") { await rpc("claim_key", { p_hours: hours }); await load.reload(); return; }
-    const { token } = await rpc<{ token: string }>("start_key_gate", { p_hours: hours });
-    const r = await fetch(`${API}/gate/start?gate=${token}`).then((x) => x.json());
-    if (!r.ok || !r.url) throw new Error(r.error || "Could not start the link step");
-    window.location.href = r.url;
-  }, provider === "free" ? "Your key is ready" : undefined);
-  const daily = () => act(async () => { await rpc("claim_daily"); await Promise.all([load.reload(), refresh()]); }, "Daily reward claimed");
-  const label = (h: number) => (provider === "free" ? `GENERATE ${h}H KEY` : `UNLOCK ${h}H KEY`);
+  const [params, setParams] = useSearchParams();
+  const [plans, setPlans] = useState<Plans>();
+  const [token, setToken] = useState<string | null>(null);
+  const [state, setState] = useState<Progress>();
+  const [error, setError] = useState("");
+  const ran = useRef(false);
+
+  useEffect(() => {
+    if (ran.current) return; // a checkpoint return may only be reported once
+    ran.current = true;
+    void (async () => {
+      const s = params.get("s") ?? recall(), pass = params.get("pass");
+      const proof = params.get("token") ?? "";
+      if (params.size) setParams({}, { replace: true }); // keep one-time codes out of the address bar
+      try {
+        setPlans(await ask<Plans>("plans"));
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "The key server did not answer");
+        return;
+      }
+      if (!s) return;
+      try {
+        if (pass) await ask("finish", { s, pass, token: proof }).catch((e: Error) => toast(e.message, true));
+        const now = await ask<Progress>("status", { s });
+        if (now.expires_at && Date.parse(now.expires_at) <= Date.now()) { remember(null); return; }
+        remember(s); setToken(s); setState(now);
+      } catch {
+        remember(null);
+      }
+    })();
+  }, [params, setParams, toast]);
+
+  // a signed-in visitor also finds the key in the dashboard
+  const key = state?.key, userId = profile?.id;
+  useEffect(() => { if (key && userId) rpc("check_key", { p_key: key }).catch(() => {}); }, [key, userId]);
+
+  const open = (hours: number) => act(async () => {
+    const s = token ?? (await ask<{ token: string }>("start")).token;
+    remember(s); setToken(s);
+    const r = await ask<{ url?: string } & Progress>("open", { s, hours: String(hours) });
+    if (r.url) window.location.href = r.url;
+    else setState(r);
+  });
+  const reset = () => { remember(null); setToken(null); setState(undefined); };
+
+  if (error) return <Empty title="Keys are not available">{error}</Empty>;
+  if (!plans) return <Loading />;
+  if (state?.key && state.expires_at) return (
+    <Card>
+      <ActiveKey k={{ key: state.key, hours: state.hours, expires_at: state.expires_at }} onExpire={reset} />
+      <p className="mt-5 border-t border-line pt-4 text-sm text-mute">{state.device ? "Locked to the device you opened the loader on (HWID)." : "The key locks to the first device you use it on (HWID)."} Paste it into the loader window.</p>
+    </Card>
+  );
+  if (state && state.step > 0) return (
+    <Card>
+      <p className="font-display text-2xl font-bold">Checkpoint {state.step} of {state.total} done</p>
+      <Steps done={state.step} total={state.total} />
+      <Button busy={busy} className="w-full" onClick={() => open(state.hours)}>OPEN CHECKPOINT {state.step + 1}</Button>
+    </Card>
+  );
+  const plan = (hours: number, steps: number) => (
+    <Card className="flex flex-col">
+      <h2 className={`text-4xl font-bold ${hours === 48 ? "neon-text" : ""}`}>{hours}h</h2>
+      <p className="mb-6 mt-2 text-mute">{steps === 0 ? "Free right now." : `${steps} checkpoint${steps > 1 ? "s" : ""}, then your key.`}</p>
+      <Button className="mt-auto" busy={busy} onClick={() => open(hours)}>{steps === 0 ? "GET" : "START"} {hours}H KEY</Button>
+    </Card>
+  );
   return (
-    <Loaded load={load}>{({ keys, can }) => {
-      const active = keys.find((k) => keyState(k) === "active");
-      const old = keys.filter((k) => k !== active);
-      return (
-        <div className="space-y-5">
-          {active ? <Card><ActiveKey k={active} onExpire={load.reload} /></Card> : (
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Card className="flex flex-col"><h2 className="text-4xl font-bold">24h</h2><p className="mb-6 mt-2 text-mute">{provider === "free" ? "Free for everyone. Get a new one when it runs out." : "Complete a short link to unlock your key."}</p><Button className="mt-auto" busy={busy} onClick={() => claim(24)}>{label(24)}</Button></Card>
-              <Card className="flex flex-col"><h2 className="neon-text text-4xl font-bold">48h</h2>
-                {can.can_48h ? <><p className="mb-6 mt-2 text-mute">Unlocked for you.</p><Button className="mt-auto" busy={busy} onClick={() => claim(48)}>{label(48)}</Button></>
-                  : <><p className="mb-6 mt-2 text-mute">Claim the daily reward {can.needed} days in a row, or have VIP rank. Your last streak: {can.streak}.</p><Button kind="ghost" className="mt-auto" busy={busy} onClick={daily}>CLAIM DAILY REWARD</Button></>}
-              </Card>
-            </div>
-          )}
-          {provider !== "free" && settings?.key_note && <p className="text-center text-sm text-mute">{settings.key_note}</p>}
-          <Card><KeyChecker onAttached={load.reload} /></Card>
-          {old.length > 0 && <Card><h2 className="mb-3 text-lg font-semibold">Previous keys</h2>
-            <ul className="divide-y divide-line">{old.map((k) => <li key={k.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5"><code className="break-all font-mono text-sm text-mute">{k.key}</code><Badge tone={keyState(k)}>{keyState(k)}</Badge></li>)}</ul>
-          </Card>}
-        </div>
-      );
-    }}</Loaded>
+    <>
+      {state?.device && <p className="rounded-xl bg-ok/10 px-4 py-3 text-sm text-ok">Your device was recognised. The key will work on it right away.</p>}
+      <div className={`grid gap-4 ${plans.steps_48 > 0 ? "sm:grid-cols-2" : ""}`}>{plan(24, plans.steps_24)}{plans.steps_48 > 0 && plan(48, plans.steps_48)}</div>
+    </>
+  );
+}
+
+const Steps = ({ done, total }: { done: number; total: number }) => (
+  <ol aria-hidden="true" className="my-6 flex gap-2">{Array.from({ length: total }, (_, i) => <li key={i} className={`h-2 flex-1 rounded-full ${i < done ? "neon" : "bg-white/10"}`} />)}</ol>
+);
+
+function VipKeys({ userId }: { userId: string }) {
+  const { act, busy } = useAction();
+  const load = useLoad(() => loadKeys(userId), [userId]);
+  const claim = (hours: number) => act(async () => { await rpc("claim_key", { p_hours: hours }); await load.reload(); }, "Your key is ready");
+  const active = load.data?.find((k) => keyState(k) === "active");
+  return (
+    <Card>
+      {active ? <ActiveKey k={active} onExpire={load.reload} /> : (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div><h2 className="text-lg font-semibold">Skip the checkpoints</h2><p className="text-mute">Included with your rank.</p></div>
+          <div className="flex gap-2"><Button small busy={busy} onClick={() => claim(24)}>24H KEY</Button><Button small busy={busy} onClick={() => claim(48)}>48H KEY</Button></div>
+        </div>)}
+    </Card>
   );
 }

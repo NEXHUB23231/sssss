@@ -27,7 +27,7 @@ function Navbar() {
     <header className="sticky top-3 z-40 mx-auto w-[calc(100%-1.5rem)] max-w-6xl">
       <div className="glass rounded-2xl">
         <div className="flex items-center gap-2 px-3 py-2.5 sm:px-4">
-          <Link to="/" aria-label="NEXUS SCRIPTS home" className="mr-3 flex items-center gap-2.5 font-display text-lg font-bold tracking-[0.18em]"><Mark /><span>NEXUS</span></Link>
+          <Link to="/" aria-label="NEXUS SCRIPTS home" className="mr-3 flex items-center gap-2.5 font-display text-lg font-bold tracking-[0.18em]"><Mark /><span className="max-[430px]:hidden">NEXUS</span></Link>
           <nav aria-label="Main" className="hidden gap-1 md:flex">{links}</nav>
           <div className="ml-auto flex items-center gap-2">
             <LinkButton to="/key" small className="max-[380px]:hidden"><KeyRound size={16} />GET KEY</LinkButton>

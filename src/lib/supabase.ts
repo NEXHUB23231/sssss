@@ -6,8 +6,9 @@ const anon = import.meta.env.VITE_SUPABASE_ANON_KEY ?? "";
 export const configured = Boolean(url && anon);
 export const supabase = createClient(url || "http://localhost", anon || "missing");
 export const API = `${url}/functions/v1/api`;
-export const loaderCode = (slug?: string) =>
-  `loadstring(game:HttpGet("${API}/loader${slug ? `?s=${slug}` : ""}"))()`;
+/** One loader for everything. Only a script without its own game needs its ID in the link. */
+export const loaderCode = (script?: { slug: string; place_ids: string[] }) =>
+  `loadstring(game:HttpGet("${API}/loader${script && script.place_ids.length === 0 ? `?s=${script.slug}` : ""}"))()`;
 
 /** Unwraps a Supabase answer: returns the data or throws a readable error. */
 export async function run<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {

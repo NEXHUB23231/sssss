@@ -11,7 +11,6 @@ import { Home, HowItWorks } from "./pages/Home";
 import { Library, ScriptPage } from "./pages/Scripts";
 import { Forgot, Login, Register, Reset } from "./pages/Auth";
 import { KeyPage } from "./pages/Key";
-import { Unlock } from "./pages/Unlock";
 import { Community } from "./pages/Community";
 import { Submit } from "./pages/Submit";
 
@@ -52,7 +51,6 @@ const App = () => (
                 <Route path="how-it-works" element={<HowItWorks />} />
                 <Route path="community" element={<Community />} />
                 <Route path="key" element={<KeyPage />} />
-                <Route path="unlock" element={<Unlock />} />
                 <Route path="login" element={<Login />} />
                 <Route path="register" element={<Register />} />
                 <Route path="forgot" element={<Forgot />} />

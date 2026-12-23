@@ -31,7 +31,7 @@ function Stats() {
     ["Platform status", health, health && tone[health]],
   ];
   return (
-    <dl className="card mt-14 grid grid-cols-2 overflow-hidden rounded-2xl sm:mt-16 lg:grid-cols-4">
+    <dl className="card mt-5 grid grid-cols-2 overflow-hidden rounded-2xl lg:grid-cols-4">
       {items.map(([label, value, color], i) => (
         <div key={label} className={`relative flex flex-col gap-2 px-6 py-6 ${i % 2 ? "border-l border-line" : ""} ${i > 1 ? "max-lg:border-t border-line" : ""} ${i === 2 ? "lg:border-l" : ""}`}>
           <dt className="eyebrow text-faint">{label}</dt>
@@ -41,6 +41,16 @@ function Stats() {
         </div>
       ))}
     </dl>
+  );
+}
+
+function LoaderBar() {
+  return (
+    <section aria-label="Loader" className="card mt-14 flex flex-col gap-4 rounded-2xl p-5 sm:mt-16 md:flex-row md:items-center">
+      <div className="shrink-0"><p className="font-display text-lg font-semibold">One loader for all games</p><p className="text-sm text-mute">Paste it into your executor</p></div>
+      <code className="min-w-0 flex-1 overflow-x-auto whitespace-nowrap rounded-xl bg-black/40 px-4 py-3 font-mono text-sm">{loaderCode()}</code>
+      <CopyButton text={loaderCode()} label="COPY LOADER" done="COPIED" kind="main" />
+    </section>
   );
 }
 
@@ -71,6 +81,7 @@ export function Home() {
           <NexusMap scripts={scripts.data ?? []} />
         </div>
       </section>
+      <LoaderBar />
       <Stats />
       <section className="mt-24">
         <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
@@ -92,11 +103,12 @@ export function Home() {
 export function HowItWorks() {
   useTitle("How it works");
   const { settings } = useApp();
+  const devices = settings?.max_devices ?? 1;
   const steps = [
-    ["Get a key", <>Create an account and generate a key on the <Link className="text-blue hover:underline" to="/key">key page</Link>. It lasts 24 hours. A {settings?.streak_for_48h ?? 3}-day streak unlocks 48-hour keys.</>],
-    ["Copy the loader", <>The loader below works in every supported game. Script pages also have a loader for that one script.</>],
-    ["Run it in your executor", <>Join the game, paste the loader and execute it. It finds the right script for the game and for your device.</>],
-    ["Enter your key", <>Paste the key once. It is remembered until it expires, and one key works on up to {settings?.max_devices ?? 2} devices.</>],
+    ["Copy the loader", <>There is one loader for every supported game.</>],
+    ["Run it in your executor", <>Join a game from the library, paste the loader and execute it. It finds the right script and the PC or mobile version.</>],
+    ["Get a key", <>Press “Get key” in the window and open the copied link, or go to the <Link className="text-blue hover:underline" to="/key">key page</Link>. Finish the checkpoints. You do not need an account.</>],
+    ["Paste the key", <>It is remembered until it expires and works on {devices === 1 ? "one device" : `up to ${devices} devices`}.</>],
   ] as const;
   return (
     <div className="mx-auto max-w-3xl">
