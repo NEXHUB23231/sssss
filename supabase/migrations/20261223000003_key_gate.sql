@@ -1,6 +1,6 @@
 -- Monetized "Get key" flow: the user must pass through a work.ink / lootlabs link
--- before a key is issued. The link step is created and verified on the server, so
--- it cannot be skipped by calling the key RPC directly.
+-- before a key is issued. UNFINISHED: until providers.ts has a confirmed completion
+-- check, a user can call gate/finish without doing the link.
 
 alter table public.site_settings
   add column key_provider  text not null default 'free' check (key_provider in ('free', 'workink', 'lootlabs')),
@@ -140,11 +140,13 @@ begin
   if p_provider not in ('free', 'workink', 'lootlabs') then raise exception 'Unknown provider'; end if;
   update public.site_settings set key_provider = p_provider,
     lootlabs_tier = coalesce(p_tier, lootlabs_tier), key_strict = coalesce(p_strict, key_strict),
-    key_note = left(coalesce(p_note, ''), 300);
+    key_note = left(coalesce(p_note, ''), 300)
+   where id;
   -- empty string keeps the stored secret; a value replaces it
   update public.private_config set
     workink_token  = case when coalesce(p_workink, '')  = '' then workink_token  else p_workink  end,
-    lootlabs_token = case when coalesce(p_lootlabs, '') = '' then lootlabs_token else p_lootlabs end;
+    lootlabs_token = case when coalesce(p_lootlabs, '') = '' then lootlabs_token else p_lootlabs end
+   where id;
 end $$;
 
 create function public.admin_key_config() returns json
@@ -173,3 +175,6 @@ begin
     end if;
   end loop;
 end $$;
+
+revoke all on all functions in schema app from public, anon, authenticated;
+grant execute on function app.is_admin(), app.is_staff() to anon, authenticated;

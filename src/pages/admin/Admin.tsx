@@ -260,7 +260,7 @@ function KeyUnlockForm({ start, onSaved }: { start: KeyCfg; onSaved: () => Promi
       <input id={id} type="password" autoComplete="off" className="field font-mono" placeholder={saved ? "••••••••" : ""} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}</Field>;
   return (
     <Card><form onSubmit={save} className="space-y-5">
-      <p className="rounded-xl bg-blue/10 p-4 text-sm">The link step runs and is checked on the server, so it can’t be skipped. Endpoints live in <code>supabase/functions/api/providers.ts</code> — confirm them against your provider’s current API. Turn on strict only once a real key verifies.</p>
+      <p className="rounded-xl bg-blue/10 p-4 text-sm">Not finished: people can still skip the link, because the provider’s completion check is not confirmed yet. Keep this on “None” until it is.</p>
       <Field label="Provider" hint="“None” gives keys straight away after login.">{(id) =>
         <select id={id} className="field" value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value as KeyCfg["provider"] })}>
           <option value="free">None (free)</option><option value="workink">work.ink</option><option value="lootlabs">lootlabs</option>

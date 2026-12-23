@@ -4,6 +4,8 @@ Strona (React, TypeScript, Tailwind, Framer Motion), backend na Supabase i loade
 
 ## Uruchomienie
 
+Baza i API stoją już w projekcie Supabase `awzhjhdllxdpgjtwrwro`, a jego dane są w `.env.production`. Kroki niżej są potrzebne tylko przy stawianiu od zera na innym projekcie.
+
 Potrzebujesz Node.js 22 i darmowego konta na supabase.com.
 
 **1. Projekt w Supabase.** Utwórz nowy projekt. Zapisz jego *Reference ID* (Project Settings > General).
@@ -43,7 +45,7 @@ Klucza `service_role` / `secret` nigdy tu nie wpisuj. Funkcja `api` dostaje go o
 
 ## Bramka klucza (work.ink / lootlabs)
 
-W **Admin > Key unlock** wybierasz dostawcę (brak / work.ink / lootlabs) i wklejasz swój token API. Przy włączonej bramce klucz jest wydawany dopiero po przejściu linku — darmowe wydanie jest zablokowane po stronie serwera. Dokładne endpointy dostawców są w `supabase/functions/api/providers.ts` (potwierdź je w panelu dostawcy; możesz je nadpisać sekretem `WORKINK_API` / `LOOTLABS_API`). Tryb „strict" włącz dopiero, gdy potwierdzisz, że weryfikacja tokenu działa.
+**Niedokończona.** Adresy API w `supabase/functions/api/providers.ts` nie są potwierdzone, a link da się pominąć. Zostaw w Admin > Key unlock opcję „None", dopóki to nie zostanie poprawione.
 
 ## Klucze
 

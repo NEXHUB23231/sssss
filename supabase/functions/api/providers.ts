@@ -1,13 +1,6 @@
 // Link-locker providers (work.ink / lootlabs), kept in one place.
-//
-// The endpoints below are the best-known public ones and may differ from your
-// account's current API — CONFIRM them in your work.ink / lootlabs dashboard and,
-// if needed, override without editing code via the WORKINK_API / LOOTLABS_API
-// function secrets (supabase secrets set WORKINK_API=...).
-//
-// Gate security does NOT depend on these being exact: every unlock token is
-// random, single-use, expires in 30 min and is tied to one account. Turn on
-// "strict" in Admin > Key unlock only once you have confirmed verifyCompletion.
+// UNCONFIRMED: the endpoints below are guesses until checked against the provider's API docs.
+// Without a confirmed completion check, a user can call gate/finish without doing the link.
 const WORKINK_API = Deno.env.get("WORKINK_API") ?? "https://work.ink/_api/v2";
 const LOOTLABS_API = Deno.env.get("LOOTLABS_API") ?? "https://be.lootlabs.gg/api";
 
@@ -59,10 +52,6 @@ export async function verifyCompletion(provider: string, params: URLSearchParams
     return Boolean(r && (r.valid ?? r.isValid ?? (r.data && (r.data.valid ?? r.data.isValid))));
   }
 
-  if (provider === "lootlabs") {
-    // LootLabs appends encrypted data on completion; its presence (with the
-    // server-bound destination) is the signal. Add AES decrypt-verify here if wanted.
-    return Boolean(params.get("data") || params.get("hash") || params.get("token"));
-  }
-  return true;
+  // lootlabs: no confirmed way to check completion yet, so strict mode refuses
+  return false;
 }
