@@ -1,0 +1,280 @@
+import { useState, type FormEvent } from "react";
+import { NavLink, Navigate, useParams } from "react-router-dom";
+import { Plus, TriangleAlert } from "lucide-react";
+import { rpc, run, supabase } from "../../lib/supabase";
+import { useAction, useApp, useLoad } from "../../lib/state";
+import { ROLE_LABEL, TICKET_LABEL, date, dateTime, keyState, slugify, CATEGORY_LABEL, type AccessKey, type Announcement, type Role, type Script, type Settings, type Submission, type Ticket } from "../../lib/types";
+import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, useTitle } from "../../components/ui";
+import { Thread } from "../../components/Thread";
+
+// The server checks every action again; hiding tabs here is only for convenience.
+const TABS = [
+  ["stats", "Statistics", Statistics, false], ["submissions", "Submissions", Submissions, false], ["tickets", "Tickets", Tickets, false],
+  ["scripts", "Scripts", Scripts, true], ["users", "Users", Users, true], ["keys", "Keys", Keys, true],
+  ["keyunlock", "Key unlock", KeyUnlock, true],
+  ["announcements", "Announcements", Announcements, true], ["settings", "Settings", SiteSettings, true],
+] as const;
+const must = (error: { message: string } | null) => { if (error) throw new Error(error.message); };
+
+export default function Admin() {
+  const { tab = "stats" } = useParams();
+  const { profile } = useApp();
+  const tabs = TABS.filter((t) => !t[3] || profile!.role === "admin");
+  const current = tabs.find((t) => t[0] === tab);
+  useTitle("Admin");
+  if (!current) return <Navigate to="/admin" replace />;
+  const Tab = current[2];
+  return (
+    <>
+      <h1 className="text-3xl font-bold">Admin panel</h1>
+      <nav aria-label="Admin" className="glass my-6 flex flex-wrap gap-1 rounded-2xl p-2">
+        {tabs.map(([id, label]) => <NavLink key={id} to={id === "stats" ? "/admin" : `/admin/${id}`} end className={({ isActive }) => `shrink-0 rounded-xl px-3.5 py-2 font-medium ${isActive ? "bg-violet/20" : "text-mute hover:text-ink"}`}>{label}</NavLink>)}
+      </nav>
+      <Tab />
+    </>
+  );
+}
+
+// ------------------------------------------------------------------ statistics
+type Stats = { users: number; users_week: number; active_keys: number; loads: number; pending: number; tickets: number; keys_by_day: { day: string; n: number }[]; top_scripts: { name: string; loads: number }[] };
+function Statistics() {
+  const load = useLoad(() => rpc<Stats>("admin_stats"));
+  return <Loaded load={load}>{(s) => {
+    const facts: [string, number][] = [["Users", s.users], ["New this week", s.users_week], ["Active keys", s.active_keys], ["Script loads", s.loads], ["Waiting for review", s.pending], ["Open tickets", s.tickets]];
+    const max = Math.max(1, ...s.keys_by_day.map((d) => d.n)), top = Math.max(1, ...s.top_scripts.map((t) => t.loads));
+    return (
+      <div className="space-y-5">
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k} className="glass flex flex-col-reverse rounded-2xl p-5"><dt className="text-sm text-mute">{k}</dt><dd className="font-display text-3xl font-bold">{v.toLocaleString("en-US")}</dd></div>)}</dl>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <Card><h2 className="mb-5 text-lg font-semibold">Keys generated, last 14 days</h2>
+            <ol className="flex h-40 items-end gap-1.5">{s.keys_by_day.map((d) => (
+              <li key={d.day} title={`${date(d.day)}: ${d.n}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><span className="text-xs text-mute">{d.n || ""}</span><span className="w-full rounded-t bg-blue" style={{ height: `${(d.n / max) * 78}%`, minHeight: 2 }} /><span className="text-xs text-mute">{Number(d.day.slice(8))}</span></li>))}</ol></Card>
+          <Card><h2 className="mb-5 text-lg font-semibold">Most loaded scripts</h2>
+            {s.top_scripts.length === 0 ? <p className="text-mute">Nobody has run a script yet.</p> : <ul className="space-y-3">{s.top_scripts.map((t) => <li key={t.name}><p className="mb-1 flex justify-between gap-3"><span>{t.name}</span><span className="text-mute">{t.loads}</span></p><div className="h-1.5 rounded bg-blue" style={{ width: `${(t.loads / top) * 100}%` }} /></li>)}</ul>}</Card>
+        </div>
+      </div>);
+  }}</Loaded>;
+}
+
+// ------------------------------------------------------------------ submissions
+const FLAGS: [RegExp, string][] = [
+  [/discord(app)?\.com\/api\/webhooks/i, "sends data to a Discord webhook"], [/\.ROBLOSECURITY|GetCookie/i, "touches the Roblox login cookie"],
+  [/\b(http_?request|syn\.request|PostAsync|HttpPost)\b|\brequest\s*\(/i, "sends web requests"], [/loadstring\s*\(/i, "downloads and runs other code"],
+  [/PromptPurchase|PerformPurchase|PromptGamePass/i, "opens Robux purchases"], [/(\\\d{2,3}){20}|(\\x[0-9a-f]{2}){20}|[A-Za-z0-9+/]{400}/i, "looks obfuscated"],
+];
+function Submissions() {
+  const load = useLoad(() => run<Submission[]>(supabase.from("submissions").select().eq("status", "pending").order("created_at").limit(50)));
+  const [open, setOpen] = useState<Submission>();
+  const [note, setNote] = useState("");
+  const { act, busy } = useAction();
+  const review = async (approve: boolean) => {
+    if (await act(() => rpc("review_submission", { p_id: open!.id, p_approve: approve, p_note: note }), approve ? "Published" : "Rejected")) { setOpen(undefined); void load.reload(); }
+  };
+  const flags = open ? FLAGS.filter(([r]) => r.test(open.code)).map(([, t]) => t) : [];
+  return <>
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="Nothing to review" /> : (
+      <ul className="glass divide-y divide-line rounded-2xl">{list.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-5"><span><span className="block font-medium">{s.display_name} <span className="text-mute">v{s.version}</span></span><span className="text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {dateTime(s.created_at)}</span></span><Button kind="ghost" small onClick={() => { setNote(""); setOpen(s); }}>Review</Button></li>)}</ul>)}</Loaded>
+    {open && <Modal wide title={`${open.display_name} v${open.version}`} onClose={() => setOpen(undefined)}>
+      <p className="whitespace-pre-wrap break-words text-mute">{open.description}</p>
+      <p className="mt-3 text-sm text-mute">ID <code className="text-ink">{open.slug}</code>{open.place_id && <> · Place <code className="text-ink">{open.place_id}</code></>}</p>
+      {flags.length > 0 && <div className="mt-4 flex gap-3 rounded-xl bg-warn/10 p-4 text-warn"><TriangleAlert className="shrink-0" /><p>This code {flags.join(", ")}. Read it closely before approving.</p></div>}
+      <pre className="my-4 max-h-80 overflow-auto rounded-xl bg-black/40 p-4 font-mono text-sm">{open.code}</pre>
+      <Field label="Note to the author (optional)">{(id) => <textarea id={id} rows={2} maxLength={1000} className="field" value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+      <div className="mt-4 flex justify-end gap-3"><Button kind="danger" small busy={busy} onClick={() => review(false)}>Reject</Button><Button small busy={busy} onClick={() => review(true)}>Approve and publish</Button></div>
+    </Modal>}
+  </>;
+}
+
+// ------------------------------------------------------------------ tickets
+function Tickets() {
+  const [all, setAll] = useState(false);
+  const [open, setOpen] = useState<Ticket>();
+  const load = useLoad(() => { const q = supabase.from("tickets").select().order("updated_at", { ascending: false }).limit(100); return run<Ticket[]>(all ? q : q.neq("status", "closed")); }, [all]);
+  return <div className="space-y-4">
+    <Card className="py-3!"><Toggle label="Show closed tickets" on={all} onChange={setAll} /></Card>
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No tickets" /> : <ul className="glass divide-y divide-line rounded-2xl">{list.map((t) => <li key={t.id}><button onClick={() => setOpen(t)} className="flex w-full items-center justify-between gap-4 p-5 text-left hover:bg-white/[0.03]"><span className="min-w-0"><span className="block break-words font-medium">{t.subject}</span><span className="text-sm text-mute">{TICKET_LABEL[t.category]}, {dateTime(t.updated_at)}</span></span><Badge tone={t.status}>{t.status}</Badge></button></li>)}</ul>}</Loaded>
+    {open && <Thread ticket={open} onClose={() => { setOpen(undefined); void load.reload(); }} />}
+  </div>;
+}
+
+// ------------------------------------------------------------------ scripts
+type Source = { pc_code: string | null; pc_url: string | null; mobile_code: string | null; mobile_url: string | null };
+type Draft = { id: string; name: string; slug: string; description: string; category: string; game_name: string; place_ids: string; universe_id: string; version: string; needs_key: boolean; status: string; pc_code: string; pc_url: string; mobile_code: string; mobile_url: string };
+const NEW: Draft = { id: "", name: "", slug: "", description: "", category: "game", game_name: "", place_ids: "", universe_id: "", version: "1.0", needs_key: true, status: "published", pc_code: "", pc_url: "", mobile_code: "", mobile_url: "" };
+
+function Scripts() {
+  const load = useLoad(() => run<Script[]>(supabase.from("scripts").select().order("updated_at", { ascending: false }).limit(1000)));
+  const [draft, setDraft] = useState<Draft>();
+  const { act, busy } = useAction();
+  const edit = (s: Script) => act(async () => {
+    const src = await run<Source | null>(supabase.from("script_sources").select().eq("script_id", s.id).maybeSingle());
+    setDraft({ ...NEW, ...s, place_ids: s.place_ids.join(", "), universe_id: s.universe_id ?? "", pc_code: src?.pc_code ?? "", pc_url: src?.pc_url ?? "", mobile_code: src?.mobile_code ?? "", mobile_url: src?.mobile_url ?? "" });
+  });
+  const remove = (s: Script) => confirm(`Delete "${s.name}"? This cannot be undone.`) && act(async () => { must((await supabase.from("scripts").delete().eq("id", s.id)).error); await load.reload(); }, "Script deleted");
+  return <>
+    <Button small className="mb-4" onClick={() => setDraft(NEW)}><Plus size={16} />Add script</Button>
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No scripts yet" /> : <ul className="glass divide-y divide-line rounded-2xl">{list.map((s) => (
+      <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"><span className="min-w-0"><span className="font-medium">{s.name}</span> <span className="text-mute">v{s.version}</span> <Badge tone={s.status}>{s.status}</Badge><span className="block text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {s.loads} loads</span></span>
+        <span className="flex gap-2"><Button kind="ghost" small busy={busy} onClick={() => edit(s)}>Edit</Button><Button kind="danger" small busy={busy} onClick={() => remove(s)}>Delete</Button></span></li>))}</ul>}</Loaded>
+    {draft && <Modal wide title={draft.id ? "Edit script" : "Add script"} onClose={() => setDraft(undefined)}><ScriptForm start={draft} onSaved={() => { setDraft(undefined); void load.reload(); }} /></Modal>}
+  </>;
+}
+
+function ScriptForm({ start, onSaved }: { start: Draft; onSaved: () => void }) {
+  const { act, busy } = useAction();
+  const [f, setF] = useState(start);
+  const set = (k: keyof Draft) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await act(() => rpc("admin_save_script", { p: { ...f, place_ids: f.place_ids.split(/[\s,]+/).filter(Boolean) } }), "Script saved")) onSaved();
+  };
+  const text = (label: string, k: keyof Draft, extra: object = {}, hint?: string) => <Field label={label} hint={hint}>{(id) => <input id={id} className="field" value={f[k] as string} onChange={set(k)} {...extra} />}</Field>;
+  const code = (label: string, k: "pc_code" | "mobile_code") => <div className="sm:col-span-2"><Field label={label}>{(id) => <textarea id={id} rows={5} spellCheck={false} className="field font-mono text-sm" value={f[k]} onChange={set(k)} />}</Field></div>;
+  return (
+    <form onSubmit={save} className="grid gap-4 sm:grid-cols-2">
+      <Field label="Name">{(id) => <input id={id} required minLength={2} maxLength={60} className="field" value={f.name} onChange={(e) => setF((x) => ({ ...x, name: e.target.value, slug: x.id ? x.slug : slugify(e.target.value) }))} />}</Field>
+      {text("Script ID", "slug", { required: true, pattern: "[a-z0-9][a-z0-9\\-]{1,48}" })}
+      {text("Version", "version", { required: true, maxLength: 20 })}
+      <Field label="Category">{(id) => <select id={id} className="field" value={f.category} onChange={set("category")}>{Object.entries(CATEGORY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
+      {text("Game name", "game_name", { maxLength: 80 })}
+      {text("Place IDs", "place_ids", {}, "Separate several with commas")}
+      {text("GameId (universe)", "universe_id", { pattern: "[0-9]*" }, "Optional backup when a game has many places")}
+      <Field label="Status">{(id) => <select id={id} className="field" value={f.status} onChange={set("status")}><option value="published">Published</option><option value="draft">Draft</option></select>}</Field>
+      <div className="sm:col-span-2"><Field label="Description">{(id) => <textarea id={id} rows={3} maxLength={4000} className="field" value={f.description} onChange={set("description")} />}</Field></div>
+      <div className="sm:col-span-2"><Toggle label="Requires a key" on={f.needs_key} onChange={(needs_key) => setF({ ...f, needs_key })} /></div>
+      <p className="rounded-xl bg-blue/10 p-4 text-sm sm:col-span-2">Pasted code is handed out only with a valid key. A link to a public repo can be opened by anyone who finds it. If both are filled in, the code is used.</p>
+      {code("PC code", "pc_code")}
+      <div className="sm:col-span-2">{text("PC link", "pc_url", { type: "url" })}</div>
+      {code("Mobile code (optional)", "mobile_code")}
+      <div className="sm:col-span-2">{text("Mobile link (optional)", "mobile_url", { type: "url" }, "Without a mobile version, phones get the PC one")}</div>
+      <Button type="submit" busy={busy} className="sm:col-span-2">Save script</Button>
+    </form>
+  );
+}
+
+// ------------------------------------------------------------------ users
+type UserRow = { id: string; username: string; email: string; role: Role; points: number; banned: boolean; created_at: string; last_sign_in: string | null };
+function Users() {
+  const { profile } = useApp();
+  const [search, setSearch] = useState("");
+  const load = useLoad(() => rpc<UserRow[]>("admin_users", { p_search: search }), [search]);
+  const { act, busy } = useAction();
+  const update = (u: UserRow, role: Role, banned: boolean) => act(async () => { await rpc("admin_update_user", { p_id: u.id, p_role: role, p_banned: banned }); await load.reload(); }, `${u.username} updated`);
+  return <>
+    <input type="search" aria-label="Search users" placeholder="Search by username or email" className="field mb-4" value={search} onChange={(e) => setSearch(e.target.value)} />
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No users found" /> : <ul className="glass divide-y divide-line rounded-2xl">{list.map((u) => {
+      const self = u.id === profile!.id;
+      return <li key={u.id} className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
+        <span className="mr-auto min-w-0"><span className="font-medium">{u.username}</span> {u.banned && <Badge tone="suspended">Suspended</Badge>}<span className="block break-all text-sm text-mute">{u.email} · joined {date(u.created_at)} · {u.points} points</span></span>
+        {self ? <Badge tone={u.role}>{ROLE_LABEL[u.role]} (you)</Badge> : <>
+          <select aria-label={`Rank of ${u.username}`} className="field w-36! py-2!" disabled={busy} value={u.role} onChange={(e) => update(u, e.target.value as Role, u.banned)}>{Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
+          <Button kind={u.banned ? "ghost" : "danger"} small busy={busy} onClick={() => update(u, u.role, !u.banned)}>{u.banned ? "Restore" : "Suspend"}</Button></>}
+      </li>;
+    })}</ul>}</Loaded>
+  </>;
+}
+
+// ------------------------------------------------------------------ keys
+type KeyRow = AccessKey & { owner: { username: string } | null };
+function Keys() {
+  const load = useLoad(() => run<KeyRow[]>(supabase.from("access_keys").select("*, owner:profiles!access_keys_user_id_fkey(username)").order("created_at", { ascending: false }).limit(100) as never));
+  const { act, busy } = useAction();
+  const [f, setF] = useState({ hours: 24, count: 1, username: "" });
+  const [made, setMade] = useState<AccessKey[]>([]);
+  const create = (e: FormEvent) => { e.preventDefault(); void act(async () => { setMade(await rpc<AccessKey[]>("admin_create_keys", { p_hours: f.hours, p_count: f.count, p_username: f.username })); await load.reload(); }, "Keys created"); };
+  const revoke = (k: AccessKey) => act(async () => { await rpc("admin_revoke_key", { p_id: k.id }); await load.reload(); }, "Key revoked");
+  return <div className="space-y-5">
+    <Card><form onSubmit={create} className="grid items-end gap-4 sm:grid-cols-[7rem_7rem_1fr_auto]">
+      <Field label="Length">{(id) => <select id={id} className="field" value={f.hours} onChange={(e) => setF({ ...f, hours: Number(e.target.value) })}><option value={24}>24h</option><option value={48}>48h</option></select>}</Field>
+      <Field label="How many">{(id) => <input id={id} type="number" required min={1} max={50} className="field" value={f.count} onChange={(e) => setF({ ...f, count: Number(e.target.value) })} />}</Field>
+      <Field label="Username (optional)">{(id) => <input id={id} className="field" placeholder="Leave empty for free keys" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} />}</Field>
+      <Button type="submit" busy={busy}>Generate</Button></form>
+      {made.length > 0 && <div className="mt-5 border-t border-line pt-5"><pre className="mb-3 max-h-48 overflow-auto font-mono text-sm">{made.map((k) => k.key).join("\n")}</pre><CopyButton small text={made.map((k) => k.key).join("\n")} label="Copy all" /></div>}</Card>
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No keys yet" /> : <ul className="glass divide-y divide-line rounded-2xl">{list.map((k) => { const state = keyState(k); return (
+      <li key={k.id} className="flex flex-wrap items-center gap-3 p-4"><span className="mr-auto min-w-0"><code className="break-all font-mono text-sm">{k.key}</code><span className="block text-sm text-mute">{k.owner?.username ?? "No owner yet"} · expires {dateTime(k.expires_at)}</span></span><Badge tone={state}>{state}</Badge>{state === "active" && <Button kind="danger" small busy={busy} onClick={() => revoke(k)}>Revoke</Button>}</li>); })}</ul>}</Loaded>
+  </div>;
+}
+
+// ------------------------------------------------------------------ announcements
+function Announcements() {
+  const load = useLoad(() => run<Announcement[]>(supabase.from("announcements").select().order("created_at", { ascending: false }).limit(50)));
+  const { act, busy } = useAction();
+  const blank = { kind: "news", title: "", body: "" };
+  const [f, setF] = useState(blank);
+  const publish = async (e: FormEvent) => { e.preventDefault(); if (await act(async () => must((await supabase.from("announcements").insert(f)).error), "Announcement published")) { setF(blank); void load.reload(); } };
+  const remove = (a: Announcement) => confirm(`Delete "${a.title}"?`) && act(async () => { must((await supabase.from("announcements").delete().eq("id", a.id)).error); await load.reload(); }, "Announcement deleted");
+  return <div className="space-y-5">
+    <Card><form onSubmit={publish} className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-[12rem_1fr]"><Field label="Type">{(id) => <select id={id} className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="news">News</option><option value="update">Platform update</option></select>}</Field>
+        <Field label="Title">{(id) => <input id={id} required minLength={2} maxLength={120} className="field" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />}</Field></div>
+      <Field label="Text">{(id) => <textarea id={id} rows={3} maxLength={4000} className="field" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />}</Field>
+      <Button type="submit" small busy={busy}>Publish announcement</Button></form></Card>
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No announcements yet" /> : <ul className="glass divide-y divide-line rounded-2xl">{list.map((a) => <li key={a.id} className="flex items-center justify-between gap-4 p-5"><span className="min-w-0"><span className="block break-words font-medium">{a.title}</span><span className="text-sm text-mute">{date(a.created_at)}</span></span><Button kind="danger" small busy={busy} onClick={() => remove(a)}>Delete</Button></li>)}</ul>}</Loaded>
+  </div>;
+}
+
+// ------------------------------------------------------------------ settings
+function SiteSettings() { const { settings } = useApp(); return settings ? <SettingsForm start={settings} /> : <Empty title="Settings did not load" />; }
+function SettingsForm({ start }: { start: Settings }) {
+  const { reloadSettings } = useApp();
+  const { act, busy } = useAction();
+  const [f, setF] = useState({ ...start, site_url: start.site_url || location.origin });
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void act(async () => {
+      const { site_url, discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance } = f;
+      must((await supabase.from("site_settings").update({ site_url: site_url.replace(/\/+$/, ""), discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance }).eq("id", true)).error);
+      await reloadSettings();
+    }, "Settings saved");
+  };
+  const url = (label: string, k: "site_url" | "discord_url" | "youtube_url", hint?: string) => <Field label={label} hint={hint}>{(id) => <input id={id} type="url" className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}</Field>;
+  const num = (label: string, k: "max_devices" | "streak_for_48h" | "daily_points", min: number, max: number) => <Field label={label}>{(id) => <input id={id} type="number" required min={min} max={max} className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} />}</Field>;
+  return <Card><form onSubmit={save} className="space-y-5">
+    {url("Website address", "site_url", "“Get key” in the loader copies this address with /key added")}
+    {url("Discord invite", "discord_url")}{url("YouTube channel", "youtube_url")}
+    <div className="grid gap-4 sm:grid-cols-3">{num("Devices per key", "max_devices", 1, 10)}{num("Streak for a 48h key", "streak_for_48h", 1, 60)}{num("Daily points", "daily_points", 0, 1000)}</div>
+    <Toggle label="Maintenance mode" hint="Pauses every loader until you turn it off" on={f.maintenance} onChange={(maintenance) => setF({ ...f, maintenance })} />
+    <Button type="submit" busy={busy}>Save settings</Button></form></Card>;
+}
+
+// ------------------------------------------------------------------ key unlock (work.ink / lootlabs)
+type KeyCfg = { provider: "free" | "workink" | "lootlabs"; tier: number; strict: boolean; note: string; workink_set: boolean; lootlabs_set: boolean };
+function KeyUnlock() {
+  const load = useLoad(() => rpc<KeyCfg>("admin_key_config"));
+  return <Loaded load={load}>{(c) => <KeyUnlockForm start={c} onSaved={load.reload} />}</Loaded>;
+}
+function KeyUnlockForm({ start, onSaved }: { start: KeyCfg; onSaved: () => Promise<void> }) {
+  const { reloadSettings } = useApp();
+  const { act, busy } = useAction();
+  const [f, setF] = useState({ ...start, workink: "", lootlabs: "" });
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    void act(async () => {
+      await rpc("admin_set_key_provider", { p_provider: f.provider, p_tier: f.tier, p_strict: f.strict, p_note: f.note, p_workink: f.workink, p_lootlabs: f.lootlabs });
+      await Promise.all([reloadSettings(), onSaved()]);
+      setF((x) => ({ ...x, workink: "", lootlabs: "" }));
+    }, "Key unlock saved");
+  };
+  const token = (label: string, k: "workink" | "lootlabs", saved: boolean) =>
+    <Field label={label} hint={saved ? "Saved — leave blank to keep it" : "Not set yet"}>{(id) =>
+      <input id={id} type="password" autoComplete="off" className="field font-mono" placeholder={saved ? "••••••••" : ""} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}</Field>;
+  return (
+    <Card><form onSubmit={save} className="space-y-5">
+      <p className="rounded-xl bg-blue/10 p-4 text-sm">The link step runs and is checked on the server, so it can’t be skipped. Endpoints live in <code>supabase/functions/api/providers.ts</code> — confirm them against your provider’s current API. Turn on strict only once a real key verifies.</p>
+      <Field label="Provider" hint="“None” gives keys straight away after login.">{(id) =>
+        <select id={id} className="field" value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value as KeyCfg["provider"] })}>
+          <option value="free">None (free)</option><option value="workink">work.ink</option><option value="lootlabs">lootlabs</option>
+        </select>}</Field>
+      {f.provider === "workink" && token("work.ink API token", "workink", start.workink_set)}
+      {f.provider === "lootlabs" && <>
+        {token("lootlabs API token", "lootlabs", start.lootlabs_set)}
+        <Field label="lootlabs tier">{(id) => <input id={id} type="number" min={1} max={30} className="field" value={f.tier} onChange={(e) => setF({ ...f, tier: Number(e.target.value) })} />}</Field>
+      </>}
+      {f.provider !== "free" && <>
+        <Field label="Note on the key page (optional)">{(id) => <input id={id} maxLength={300} className="field" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />}</Field>
+        <Toggle label="Strict verification" hint="Require the provider’s completion token to validate (confirm the endpoint first)" on={f.strict} onChange={(strict) => setF({ ...f, strict })} />
+      </>}
+      <Button type="submit" busy={busy}>Save key unlock</Button>
+    </form></Card>
+  );
+}

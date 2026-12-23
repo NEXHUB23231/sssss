@@ -1,0 +1,5 @@
+project_id = "nexus-scripts"
+
+# The loader runs inside Roblox and has no login, so the function checks the key itself.
+[functions.api]
+verify_jwt = false
