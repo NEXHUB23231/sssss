@@ -2,6 +2,7 @@
 //   /api/health                              platform status for the website
 //   /api/loader[?s=slug]                     the Lua loader itself
 //   /api/find?place=&universe=[&s=slug]      which script fits this game
+//   /api/covers                              game pictures from Roblox, by script slug
 //   /api/check?key=&device=                  is the key valid on this device
 //   /api/script?s=&key=&device=&mobile=0|1   the script (only with a valid key)
 //   /api/key/plans                           services and how many checkpoints each needs
@@ -11,6 +12,7 @@
 //   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
+import { covers } from "./covers.ts";
 import { linkvertiseProof, lockerLink, workinkProof } from "./providers.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -50,6 +52,10 @@ Deno.serve(async (req) => {
     if (route === "health") return json({ ok: true, maintenance: settings.maintenance });
     if (settings.maintenance) return fail("NEXUS SCRIPTS is under maintenance. Try again later");
 
+    if (route === "covers") {
+      const list = await covers(() => db("scripts?status=eq.published&select=slug,universe_id,place_ids&limit=1000"));
+      return Response.json({ ok: true, covers: list }, { headers: { ...headers, "cache-control": "public, max-age=1800" } });
+    }
     if (route === "find") {
       const script = await db("rpc/loader_find", { p_place: q("place"), p_universe: q("universe"), p_slug: q("s") });
       if (!script) return fail("This game is not supported yet");

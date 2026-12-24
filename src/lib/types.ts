@@ -43,3 +43,13 @@ export const keyState = (k: AccessKey) => (k.revoked_at ? "revoked" : new Date(k
 export const date = (s: string) => new Date(s).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 export const dateTime = (s: string) =>
   new Date(s).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+/** "3 hours ago", "yesterday"; a plain date after a month. */
+export function ago(value: string) {
+  const min = (Date.now() - Date.parse(value)) / 6e4;
+  if (min < 1) return "just now";
+  if (min < 60) return relative.format(-Math.floor(min), "minute");
+  if (min < 1440) return relative.format(-Math.floor(min / 60), "hour");
+  return min < 43200 ? relative.format(-Math.floor(min / 1440), "day") : date(value);
+}

@@ -80,7 +80,7 @@ export function KeyPage() {
   const { profile } = useApp();
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-4xl font-extrabold sm:text-5xl">Get your key</h1>
+      <h1 className="text-4xl font-semibold sm:text-5xl">Get your key</h1>
       <p className="mt-3 max-w-xl text-mute">One key unlocks every script in the library. You do not need an account.</p>
       <div className="mt-9 space-y-5">
         {profile && profile.role !== "member" && <VipKeys userId={profile.id} />}
@@ -170,7 +170,7 @@ function Checkpoints() {
           <div className="grid grid-cols-2 gap-3">{([24, 48] as const).map((h) => (
             <label key={h} className={choiceClass(h === hours)}>
               <input type="radio" name="hours" className="sr-only" checked={h === hours} onChange={() => setHours(h)} />
-              <span><span className="block whitespace-nowrap font-display text-xl font-extrabold sm:text-2xl">{h} hours</span><span className="text-mute">{checkpoints(h === 48 ? service.steps_48 : service.steps_24)}</span></span>
+              <span><span className="block whitespace-nowrap font-display text-xl font-bold sm:text-2xl">{h} hours</span><span className="text-mute">{checkpoints(h === 48 ? service.steps_48 : service.steps_24)}</span></span>
             </label>))}</div>
         </fieldset>
       </div>

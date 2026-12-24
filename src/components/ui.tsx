@@ -3,16 +3,15 @@ import { Link } from "react-router-dom";
 import { Check, Copy, LoaderCircle, X } from "lucide-react";
 import { useToast } from "../lib/state";
 
-type Kind = "white" | "main" | "ghost" | "danger";
+type Kind = "main" | "ghost" | "danger";
 const KIND: Record<Kind, string> = {
-  white: "bg-white text-black hover:bg-white/85",
-  main: "bg-brand text-onbrand hover:brightness-125",
-  ghost: "border border-line2 text-ink hover:border-white hover:bg-white/10",
+  main: "bg-white text-black hover:bg-[#d6e4ff]",
+  ghost: "border border-line2 bg-white/[0.07] text-ink hover:bg-white/15",
   danger: "border border-bad/50 text-bad hover:bg-bad/15",
 };
 export const buttonClass = (kind: Kind = "main", small = false) =>
-  `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-semibold transition-colors disabled:opacity-50 ${
-    small ? "min-h-10 px-3.5 text-sm" : "min-h-12 px-5"} ${KIND[kind]}`;
+  `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition-colors disabled:opacity-50 ${
+    small ? "min-h-10 px-4 text-sm" : "min-h-12 px-6"} ${KIND[kind]}`;
 
 export function Button({ kind, small, busy, children, className = "", ...rest }:
   ButtonHTMLAttributes<HTMLButtonElement> & { kind?: Kind; small?: boolean; busy?: boolean }) {
@@ -104,10 +103,10 @@ export function Modal({ title, onClose, wide, children }: { title: string; onClo
   useEffect(() => { ref.current?.showModal(); }, []);
   return (
     <dialog ref={ref} onClose={onClose} aria-label={title}
-      className={`m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-lg border border-line bg-panel p-5 text-ink backdrop:bg-black/70 backdrop:backdrop-blur-sm sm:p-7 ${wide ? "max-w-3xl" : "max-w-lg"}`}>
+      className={`m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-2xl border border-line bg-panel p-5 text-ink backdrop:bg-black/70 backdrop:backdrop-blur-sm sm:p-7 ${wide ? "max-w-3xl" : "max-w-lg"}`}>
       <div className="mb-5 flex items-start justify-between gap-4">
         <h2 className="text-xl font-semibold">{title}</h2>
-        <button type="button" aria-label="Close" onClick={() => ref.current?.close()} className="rounded-lg p-1 text-mute hover:text-ink"><X /></button>
+        <button type="button" aria-label="Close" onClick={() => ref.current?.close()} className="rounded-2xl p-1 text-mute hover:text-ink"><X /></button>
       </div>
       {children}
     </dialog>
@@ -115,8 +114,8 @@ export function Modal({ title, onClose, wide, children }: { title: string; onClo
 }
 
 export const Avatar = ({ name, url, size = 40 }: { name: string; url?: string | null; size?: number }) =>
-  url ? <img src={url} alt="" width={size} height={size} className="shrink-0 rounded-md object-cover" style={{ width: size, height: size }} />
-    : <span className="bg-brand grid shrink-0 place-items-center rounded-md font-display font-bold text-onbrand" style={{ width: size, height: size, fontSize: size * 0.42 }}>{name.slice(0, 1).toUpperCase()}</span>;
+  url ? <img src={url} alt="" width={size} height={size} className="shrink-0 rounded-xl object-cover" style={{ width: size, height: size }} />
+    : <span className="bg-brand grid shrink-0 place-items-center rounded-xl font-display font-bold text-onbrand" style={{ width: size, height: size, fontSize: size * 0.42 }}>{name.slice(0, 1).toUpperCase()}</span>;
 
 export function useTitle(title: string) {
   useEffect(() => { document.title = title ? `${title} · NEXUS SCRIPTS` : "NEXUS SCRIPTS"; }, [title]);

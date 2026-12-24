@@ -24,7 +24,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <AnimatePresence>
           {toasts.map((t) => (
             <motion.p key={t.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }}
-              className={`max-w-md rounded-md border bg-panel px-4 py-3 text-sm shadow-2xl ${t.bad ? "border-bad/50" : "border-ok/40"}`}>
+              className={`max-w-md rounded-xl border bg-panel px-4 py-3 text-sm shadow-2xl ${t.bad ? "border-bad/50" : "border-ok/40"}`}>
               {t.text}
             </motion.p>
           ))}

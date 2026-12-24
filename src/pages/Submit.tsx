@@ -35,7 +35,7 @@ export function Submit() {
   };
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-4xl font-extrabold sm:text-5xl">Submit a script</h1>
+      <h1 className="text-4xl font-semibold sm:text-5xl">Submit a script</h1>
       <p className="mt-3 text-mute">Staff read every script before it goes live. To update one of yours, submit it again with the same Script ID.</p>
       <Card className="mt-8">
         <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">

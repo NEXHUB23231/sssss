@@ -26,13 +26,13 @@ export default function Account() {
   if (!current) return <Navigate to="/account" replace />;
   const Tab = current[3];
   const staff = profile!.role === "admin" || profile!.role === "moderator";
-  const item = "flex min-w-0 items-center gap-2.5 rounded-md px-3 py-2.5 font-medium transition-colors";
+  const item = "flex min-w-0 items-center gap-2.5 rounded-xl px-3 py-2.5 font-medium transition-colors";
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[15rem_1fr]">
-      <nav aria-label="Account" className="panel grid grid-cols-2 gap-1 rounded-lg p-2 sm:grid-cols-4 lg:sticky lg:top-24 lg:grid-cols-1">
+      <nav aria-label="Account" className="panel grid grid-cols-2 gap-1 rounded-2xl p-2 sm:grid-cols-4 lg:sticky lg:top-24 lg:grid-cols-1">
         {TABS.map(([id, label, Icon]) => (
           <NavLink key={id} to={id === "overview" ? "/account" : `/account/${id}`} end className={({ isActive }) => `${item} ${isActive ? "bg-brand/20 text-ink" : "text-mute hover:text-ink"}`}>
-            <Icon size={18} className="shrink-0" />{label}{id === "notifications" && unread > 0 && <span className="ml-auto rounded-md bg-bad px-1.5 text-xs font-bold text-black">{unread}</span>}
+            <Icon size={18} className="shrink-0" />{label}{id === "notifications" && unread > 0 && <span className="ml-auto rounded-xl bg-bad px-1.5 text-xs font-bold text-black">{unread}</span>}
           </NavLink>
         ))}
         {staff && <Link to="/admin" className={`${item} text-link hover:bg-brand/10`}><ShieldCheck size={18} />Admin panel</Link>}
@@ -67,7 +67,7 @@ function Overview() {
         const active = keys.find((k) => keyState(k) === "active");
         const facts: [string, string | number][] = [["Points", me.points.toLocaleString("en-US")], ["Day streak", me.streak], ["Active sessions", sessions.length]];
         return <>
-          <dl className="panel grid grid-cols-3 rounded-lg">{facts.map(([k, v], i) => <div key={k} className={`flex flex-col-reverse p-4 sm:p-5 ${i ? "border-l border-line" : ""}`}><dt className="text-sm text-mute">{k}</dt><dd className="font-display text-2xl font-bold">{v}</dd></div>)}</dl>
+          <dl className="panel grid grid-cols-3 rounded-2xl">{facts.map(([k, v], i) => <div key={k} className={`flex flex-col-reverse p-4 sm:p-5 ${i ? "border-l border-line" : ""}`}><dt className="text-sm text-mute">{k}</dt><dd className="font-display text-2xl font-bold">{v}</dd></div>)}</dl>
           <Card>
             <h2 className="mb-4 text-lg font-semibold">Your key</h2>
             {active ? <ActiveKey k={active} onExpire={load.reload} />
@@ -108,7 +108,7 @@ function ProfileTab() {
       <Card className="flex flex-wrap items-center gap-5">
         <Avatar name={me.username} url={me.avatar_url} size={80} />
         <div><p className="mb-3 text-mute">PNG, JPG or WebP, up to 2 MB</p><div className="flex gap-2">
-          <label className="inline-flex cursor-pointer items-center rounded-md border border-line bg-white/[0.04] px-3.5 py-2 font-display text-sm font-semibold focus-within:border-brand hover:border-brand/50">Upload avatar<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={busy} onChange={upload} /></label>
+          <label className="inline-flex cursor-pointer items-center rounded-xl border border-line bg-white/[0.04] px-3.5 py-2 font-display text-sm font-semibold focus-within:border-brand hover:border-brand/50">Upload avatar<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" disabled={busy} onChange={upload} /></label>
           {me.avatar_url && <Button kind="ghost" small busy={busy} onClick={() => act(() => setAvatar(null), "Avatar removed")}>Remove</Button>}</div></div>
       </Card>
       <Card><form onSubmit={save} className="space-y-4">
@@ -136,7 +136,7 @@ function Notifications() {
   // opening the tab marks everything as read; the "New" labels stay until you leave
   useEffect(() => { if (loaded) void rpc("mark_notifications_read").then(refresh, () => {}); }, [loaded, refresh]);
   return <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No notifications yet">Reviews, support replies and announcements land here.</Empty> : (
-    <ul className="panel divide-y divide-line rounded-lg">{list.map((n) => (
+    <ul className="panel divide-y divide-line rounded-2xl">{list.map((n) => (
       <li key={n.id} className="p-5"><div className="flex items-start justify-between gap-4"><p className="font-semibold">{n.title} {n.fresh && <Badge tone="vip">New</Badge>}</p><time className="shrink-0 text-sm text-mute">{dateTime(n.created_at)}</time></div>{n.body && <p className="mt-1 whitespace-pre-wrap break-words text-mute">{n.body}</p>}</li>))}</ul>)}</Loaded>;
 }
 
@@ -158,7 +158,7 @@ function Support() {
         <Field label="Message" hint="For a script problem, add the game, your executor and the error text.">{(id) => <textarea id={id} required maxLength={4000} rows={4} className="field" value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} />}</Field>
         <Button type="submit" small busy={busy}>Send ticket</Button></form></Card>
       <Loaded load={load}>{(list) => list.length === 0 ? null : (
-        <ul className="panel divide-y divide-line rounded-lg">{list.map((t) => <li key={t.id}><button onClick={() => setOpen(t)} className="flex w-full items-center justify-between gap-4 p-5 text-left hover:bg-white/[0.03]"><span className="min-w-0"><span className="block break-words font-medium">{t.subject}</span><span className="text-sm text-mute">{TICKET_LABEL[t.category]}, {dateTime(t.updated_at)}</span></span><Badge tone={t.status}>{t.status}</Badge></button></li>)}</ul>)}</Loaded>
+        <ul className="panel divide-y divide-line rounded-2xl">{list.map((t) => <li key={t.id}><button onClick={() => setOpen(t)} className="flex w-full items-center justify-between gap-4 p-5 text-left hover:bg-white/[0.03]"><span className="min-w-0"><span className="block break-words font-medium">{t.subject}</span><span className="text-sm text-mute">{TICKET_LABEL[t.category]}, {dateTime(t.updated_at)}</span></span><Badge tone={t.status}>{t.status}</Badge></button></li>)}</ul>)}</Loaded>
       {open && <Thread ticket={open} onClose={() => { setOpen(undefined); void load.reload(); }} />}
     </div>
   );
@@ -198,7 +198,7 @@ function Security() {
   );
 }
 
-const THEMES = [["nexus", "Nexus", "#0059ff", "#ffffff", "#000000"], ["cobalt", "Cobalt", "#0059ff", "#7aaaff", "#020b24"], ["graphite", "Graphite", "#e4e6ea", "#a9afbc", "#17181b"]];
+const THEMES = [["nexus", "Nexus", "#0059ff", "#ffffff", "#05070d"], ["cobalt", "Cobalt", "#0b57ff", "#7fb0ff", "#020a22"], ["graphite", "Graphite", "#3a4150", "#a4aec2", "#101113"]];
 function Appearance() {
   const { profile, refresh } = useApp();
   const me = profile!;
@@ -207,7 +207,7 @@ function Appearance() {
   return (
     <div className="space-y-5">
       <Card><h2 className="mb-4 text-lg font-semibold">Theme</h2><div className="grid gap-3 sm:grid-cols-3">{THEMES.map(([id, name, a, b, bg]) => (
-        <button key={id} aria-pressed={me.theme === id} onClick={() => save({ theme: id })} className={`rounded-md border p-3 text-left transition ${me.theme === id ? "border-brand" : "border-line hover:border-brand/50"}`}>
+        <button key={id} aria-pressed={me.theme === id} onClick={() => save({ theme: id })} className={`rounded-xl border p-3 text-left transition ${me.theme === id ? "border-brand" : "border-line hover:border-brand/50"}`}>
           <span className="mb-3 block h-16 rounded border border-line" style={{ background: `linear-gradient(90deg, ${a} 40%, ${b} 40% 46%, ${bg} 46%)` }} /><span className="font-medium">{name}</span></button>))}</div></Card>
       <Card><Toggle label="Compact layout" hint="Smaller text and spacing" on={me.compact} onChange={(compact) => save({ compact })} /></Card>
     </div>

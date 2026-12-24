@@ -28,8 +28,8 @@ export default function Admin() {
   return (
     <>
       <h1 className="text-3xl font-bold">Admin panel</h1>
-      <nav aria-label="Admin" className="panel my-6 flex flex-wrap gap-1 rounded-lg p-2">
-        {tabs.map(([id, label]) => <NavLink key={id} to={id === "stats" ? "/admin" : `/admin/${id}`} end className={({ isActive }) => `shrink-0 rounded-md px-3.5 py-2 font-medium ${isActive ? "bg-brand/20" : "text-mute hover:text-ink"}`}>{label}</NavLink>)}
+      <nav aria-label="Admin" className="panel my-6 flex flex-wrap gap-1 rounded-2xl p-2">
+        {tabs.map(([id, label]) => <NavLink key={id} to={id === "stats" ? "/admin" : `/admin/${id}`} end className={({ isActive }) => `shrink-0 rounded-xl px-3.5 py-2 font-medium ${isActive ? "bg-brand/20" : "text-mute hover:text-ink"}`}>{label}</NavLink>)}
       </nav>
       <Tab />
     </>
@@ -45,7 +45,7 @@ function Statistics() {
     const max = Math.max(1, ...s.keys_by_day.map((d) => d.n)), top = Math.max(1, ...s.top_scripts.map((t) => t.loads));
     return (
       <div className="space-y-5">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k} className="panel flex flex-col-reverse rounded-lg p-5"><dt className="text-sm text-mute">{k}</dt><dd className="font-display text-3xl font-bold">{v.toLocaleString("en-US")}</dd></div>)}</dl>
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k} className="panel flex flex-col-reverse rounded-2xl p-5"><dt className="text-sm text-mute">{k}</dt><dd className="font-display text-3xl font-bold">{v.toLocaleString("en-US")}</dd></div>)}</dl>
         <div className="grid gap-5 lg:grid-cols-2">
           <Card><h2 className="mb-5 text-lg font-semibold">Keys generated, last 14 days</h2>
             <ol className="flex h-40 items-end gap-1.5">{s.keys_by_day.map((d) => (
@@ -74,12 +74,12 @@ function Submissions() {
   const flags = open ? FLAGS.filter(([r]) => r.test(open.code)).map(([, t]) => t) : [];
   return <>
     <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="Nothing to review" /> : (
-      <ul className="panel divide-y divide-line rounded-lg">{list.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-5"><span><span className="block font-medium">{s.display_name} <span className="text-mute">v{s.version}</span></span><span className="text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {dateTime(s.created_at)}</span></span><Button kind="ghost" small onClick={() => { setNote(""); setOpen(s); }}>Review</Button></li>)}</ul>)}</Loaded>
+      <ul className="panel divide-y divide-line rounded-2xl">{list.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-5"><span><span className="block font-medium">{s.display_name} <span className="text-mute">v{s.version}</span></span><span className="text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {dateTime(s.created_at)}</span></span><Button kind="ghost" small onClick={() => { setNote(""); setOpen(s); }}>Review</Button></li>)}</ul>)}</Loaded>
     {open && <Modal wide title={`${open.display_name} v${open.version}`} onClose={() => setOpen(undefined)}>
       <p className="whitespace-pre-wrap break-words text-mute">{open.description}</p>
       <p className="mt-3 text-sm text-mute">ID <code className="text-ink">{open.slug}</code>{open.place_id && <> · Place <code className="text-ink">{open.place_id}</code></>}</p>
-      {flags.length > 0 && <div className="mt-4 flex gap-3 rounded-md bg-warn/10 p-4 text-warn"><TriangleAlert className="shrink-0" /><p>This code {flags.join(", ")}. Read it closely before approving.</p></div>}
-      <pre className="my-4 max-h-80 overflow-auto rounded-md bg-black/40 p-4 font-mono text-sm">{open.code}</pre>
+      {flags.length > 0 && <div className="mt-4 flex gap-3 rounded-xl bg-warn/10 p-4 text-warn"><TriangleAlert className="shrink-0" /><p>This code {flags.join(", ")}. Read it closely before approving.</p></div>}
+      <pre className="my-4 max-h-80 overflow-auto rounded-xl bg-black/40 p-4 font-mono text-sm">{open.code}</pre>
       <Field label="Note to the author (optional)">{(id) => <textarea id={id} rows={2} maxLength={1000} className="field" value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
       <div className="mt-4 flex justify-end gap-3"><Button kind="danger" small busy={busy} onClick={() => review(false)}>Reject</Button><Button small busy={busy} onClick={() => review(true)}>Approve and publish</Button></div>
     </Modal>}
@@ -93,7 +93,7 @@ function Tickets() {
   const load = useLoad(() => { const q = supabase.from("tickets").select().order("updated_at", { ascending: false }).limit(100); return run<Ticket[]>(all ? q : q.neq("status", "closed")); }, [all]);
   return <div className="space-y-4">
     <Card className="py-3!"><Toggle label="Show closed tickets" on={all} onChange={setAll} /></Card>
-    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No tickets" /> : <ul className="panel divide-y divide-line rounded-lg">{list.map((t) => <li key={t.id}><button onClick={() => setOpen(t)} className="flex w-full items-center justify-between gap-4 p-5 text-left hover:bg-white/[0.03]"><span className="min-w-0"><span className="block break-words font-medium">{t.subject}</span><span className="text-sm text-mute">{TICKET_LABEL[t.category]}, {dateTime(t.updated_at)}</span></span><Badge tone={t.status}>{t.status}</Badge></button></li>)}</ul>}</Loaded>
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No tickets" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((t) => <li key={t.id}><button onClick={() => setOpen(t)} className="flex w-full items-center justify-between gap-4 p-5 text-left hover:bg-white/[0.03]"><span className="min-w-0"><span className="block break-words font-medium">{t.subject}</span><span className="text-sm text-mute">{TICKET_LABEL[t.category]}, {dateTime(t.updated_at)}</span></span><Badge tone={t.status}>{t.status}</Badge></button></li>)}</ul>}</Loaded>
     {open && <Thread ticket={open} onClose={() => { setOpen(undefined); void load.reload(); }} />}
   </div>;
 }
@@ -114,7 +114,7 @@ function Scripts() {
   const remove = (s: Script) => confirm(`Delete "${s.name}"? This cannot be undone.`) && act(async () => { must((await supabase.from("scripts").delete().eq("id", s.id)).error); await load.reload(); }, "Script deleted");
   return <>
     <Button small className="mb-4" onClick={() => setDraft(NEW)}><Plus size={16} />Add script</Button>
-    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No scripts yet" /> : <ul className="panel divide-y divide-line rounded-lg">{list.map((s) => (
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No scripts yet" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((s) => (
       <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"><span className="min-w-0"><span className="font-medium">{s.name}</span> <span className="text-mute">v{s.version}</span> <Badge tone={s.status}>{s.status}</Badge><span className="block text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {s.loads} loads</span></span>
         <span className="flex gap-2"><Button kind="ghost" small busy={busy} onClick={() => edit(s)}>Edit</Button><Button kind="danger" small busy={busy} onClick={() => remove(s)}>Delete</Button></span></li>))}</ul>}</Loaded>
     {draft && <Modal wide title={draft.id ? "Edit script" : "Add script"} onClose={() => setDraft(undefined)}><ScriptForm start={draft} onSaved={() => { setDraft(undefined); void load.reload(); }} /></Modal>}
@@ -143,7 +143,7 @@ function ScriptForm({ start, onSaved }: { start: Draft; onSaved: () => void }) {
       <Field label="Status">{(id) => <select id={id} className="field" value={f.status} onChange={set("status")}><option value="published">Published</option><option value="draft">Draft</option></select>}</Field>
       <div className="sm:col-span-2"><Field label="Description">{(id) => <textarea id={id} rows={3} maxLength={4000} className="field" value={f.description} onChange={set("description")} />}</Field></div>
       <div className="sm:col-span-2"><Toggle label="Requires a key" on={f.needs_key} onChange={(needs_key) => setF({ ...f, needs_key })} /></div>
-      <p className="rounded-md bg-brand/10 p-4 text-sm sm:col-span-2">Pasted code is handed out only with a valid key. A link to a public repo can be opened by anyone who finds it. If both are filled in, the code is used.</p>
+      <p className="rounded-xl bg-brand/10 p-4 text-sm sm:col-span-2">Pasted code is handed out only with a valid key. A link to a public repo can be opened by anyone who finds it. If both are filled in, the code is used.</p>
       {code("PC code", "pc_code")}
       <div className="sm:col-span-2">{text("PC link", "pc_url", { type: "url" })}</div>
       {code("Mobile code (optional)", "mobile_code")}
@@ -163,7 +163,7 @@ function Users() {
   const update = (u: UserRow, role: Role, banned: boolean) => act(async () => { await rpc("admin_update_user", { p_id: u.id, p_role: role, p_banned: banned }); await load.reload(); }, `${u.username} updated`);
   return <>
     <input type="search" aria-label="Search users" placeholder="Search by username or email" className="field mb-4" value={search} onChange={(e) => setSearch(e.target.value)} />
-    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No users found" /> : <ul className="panel divide-y divide-line rounded-lg">{list.map((u) => {
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No users found" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((u) => {
       const self = u.id === profile!.id;
       return <li key={u.id} className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
         <span className="mr-auto min-w-0"><span className="font-medium">{u.username}</span> {u.banned && <Badge tone="suspended">Suspended</Badge>}<span className="block break-all text-sm text-mute">{u.email} · joined {date(u.created_at)} · {u.points} points</span></span>
@@ -195,7 +195,7 @@ function Keys() {
       <Field label="Username (optional)">{(id) => <input id={id} className="field" placeholder="Leave empty for free keys" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} />}</Field>
       <Button type="submit" busy={busy}>Generate</Button></form>
       {made.length > 0 && <div className="mt-5 border-t border-line pt-5"><pre className="mb-3 max-h-48 overflow-auto font-mono text-sm">{made.map((k) => k.key).join("\n")}</pre><CopyButton small text={made.map((k) => k.key).join("\n")} label="Copy all" /></div>}</Card>
-    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No keys yet" /> : <ul className="panel divide-y divide-line rounded-lg">{list.map((k) => { const state = keyState(k); return (
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No keys yet" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((k) => { const state = keyState(k); return (
       <li key={k.id} className="flex flex-wrap items-center gap-3 p-4"><span className="mr-auto min-w-0"><code className="break-all font-mono text-sm">{k.key}</code><span className="block text-sm text-mute">{k.owner?.username ?? "No account"} · expires {dateTime(k.expires_at)} · HWID {k.key_devices.length ? k.key_devices.map((d) => d.device.slice(0, 8)).join(", ") : "not set"}</span></span><Badge tone={state}>{state}</Badge>{k.key_devices.length > 0 && <>{state === "active" && <Button kind="ghost" small busy={busy} onClick={() => resetHwid(k)}>Reset HWID</Button>}<Button kind="danger" small busy={busy} onClick={() => banHwid(k)}>Ban HWID</Button></>}{state === "active" && <Button kind="danger" small busy={busy} onClick={() => revoke(k)}>Revoke</Button>}</li>); })}</ul>}</Loaded>
     {bans.data && bans.data.length > 0 && <Card><h2 className="mb-2 text-lg font-semibold">Banned devices</h2><ul className="divide-y divide-line">{bans.data.map((b) => <li key={b.device} className="flex items-center justify-between gap-3 py-2.5"><span><code className="font-mono text-sm">{b.device.slice(0, 16)}</code> <span className="text-sm text-mute">{date(b.created_at)}</span></span><Button kind="ghost" small busy={busy} onClick={() => unban(b.device)}>Unban</Button></li>)}</ul></Card>}
   </div>;
@@ -215,7 +215,7 @@ function Announcements() {
         <Field label="Title">{(id) => <input id={id} required minLength={2} maxLength={120} className="field" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />}</Field></div>
       <Field label="Text">{(id) => <textarea id={id} rows={3} maxLength={4000} className="field" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />}</Field>
       <Button type="submit" small busy={busy}>Publish announcement</Button></form></Card>
-    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No announcements yet" /> : <ul className="panel divide-y divide-line rounded-lg">{list.map((a) => <li key={a.id} className="flex items-center justify-between gap-4 p-5"><span className="min-w-0"><span className="block break-words font-medium">{a.title}</span><span className="text-sm text-mute">{date(a.created_at)}</span></span><Button kind="danger" small busy={busy} onClick={() => remove(a)}>Delete</Button></li>)}</ul>}</Loaded>
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No announcements yet" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((a) => <li key={a.id} className="flex items-center justify-between gap-4 p-5"><span className="min-w-0"><span className="block break-words font-medium">{a.title}</span><span className="text-sm text-mute">{date(a.created_at)}</span></span><Button kind="danger" small busy={busy} onClick={() => remove(a)}>Delete</Button></li>)}</ul>}</Loaded>
   </div>;
 }
 
@@ -271,7 +271,7 @@ function Checkpoints() {
   return (
     <Loaded load={load}>{({ list, config, steps: saved }) => { const noToken = (c: Checkpoint) => c.provider !== "workink" && !config[`${c.provider}_set`]; return (
       <div className="space-y-5">
-        {!list.some((c) => c.enabled && !noToken(c)) && <p className="rounded-md bg-warn/10 p-4 text-warn">No active checkpoints, so nobody can get a key. Add your first link below.</p>}
+        {!list.some((c) => c.enabled && !noToken(c)) && <p className="rounded-xl bg-warn/10 p-4 text-warn">No active checkpoints, so nobody can get a key. Add your first link below.</p>}
         <Card><form onSubmit={add} className="grid items-end gap-4 sm:grid-cols-[9rem_1fr_6rem_auto]">
           <Field label="Service">{(id) => <select id={id} className="field" value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value as Checkpoint["provider"] })}><option value="workink">work.ink</option><option value="lootlabs">lootlabs</option><option value="linkvertise">Linkvertise</option></select>}</Field>
           <Field label="Your link">{(id) => <input id={id} type="url" required pattern="https://.*" placeholder={EXAMPLE[f.provider]} className="field" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />}</Field>
@@ -280,12 +280,12 @@ function Checkpoints() {
           <ol className="mt-5 list-decimal space-y-3 border-t border-line pt-5 pl-5 text-sm text-mute">
             {f.provider !== "workink" && <li>Save your {SERVICE[f.provider].name} token at the bottom of this page. {f.provider === "lootlabs" ? "It is in lootlabs under Advanced." : "In Linkvertise turn on Settings > Anti-Bypassing and copy the token shown there."}</li>}
             <li>In {SERVICE[f.provider].name} create a link and paste this as its destination.{f.provider === "workink" && <> Leave <code className="text-ink">{"{TOKEN}"}</code> exactly as it is.</>}
-              <span className="mt-2 flex flex-wrap items-center gap-2"><code className="min-w-0 break-all rounded-lg bg-black/40 px-3 py-2 font-mono text-ink">{back}</code><CopyButton small text={back} label="Copy" /></span></li>
+              <span className="mt-2 flex flex-wrap items-center gap-2"><code className="min-w-0 break-all rounded-2xl bg-black/40 px-3 py-2 font-mono text-ink">{back}</code><CopyButton small text={back} label="Copy" /></span></li>
             <li>Paste the link {SERVICE[f.provider].name} gives you in “Your link” above and press Add.</li>
             <li>Open the key page and finish the checkpoint once yourself.{f.provider === "workink" && " The site then remembers that link's number and refuses tokens from other links."}</li>
           </ol>
         </Card>
-        {list.length > 0 && <ul className="panel divide-y divide-line rounded-lg">{list.map((c) => (
+        {list.length > 0 && <ul className="panel divide-y divide-line rounded-2xl">{list.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
             <ServiceIcon id={c.provider} size={32} /><span className="mr-auto min-w-0"><span className="font-medium">{c.position}. {SERVICE[c.provider].name}</span> <Badge tone={!c.enabled || noToken(c) ? "draft" : "active"}>{!c.enabled ? "Off" : noToken(c) ? "Needs token" : "On"}</Badge><span className="block break-all text-sm text-mute">{c.url}{c.provider === "workink" && (c.link_id ? ` · link no. ${c.link_id}` : " · not tested yet")}</span></span>
             {c.link_id && <Button kind="ghost" small busy={busy} onClick={() => edit(c, { link_id: null })}>Forget link no.</Button>}

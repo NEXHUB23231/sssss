@@ -13,7 +13,7 @@ export function ServiceIcon({ id, size = 28 }: { id: Service; size?: number }) {
   const [failed, setFailed] = useState(false);
   const { name, domain } = SERVICE[id];
   return (
-    <span aria-hidden="true" className="grid shrink-0 place-items-center overflow-hidden rounded-lg bg-white font-display font-bold text-black" style={{ width: size, height: size }}>
+    <span aria-hidden="true" className="grid shrink-0 place-items-center overflow-hidden rounded-[28%] bg-white font-display font-bold text-black" style={{ width: size, height: size }}>
       {failed ? name[0].toUpperCase() : <img src={`https://icons.duckduckgo.com/ip3/${domain}.ico`} alt="" width={size} height={size} referrerPolicy="no-referrer" onError={() => setFailed(true)} />}
     </span>
   );
@@ -21,7 +21,7 @@ export function ServiceIcon({ id, size = 28 }: { id: Service; size?: number }) {
 
 export const checkpoints = (n: number) => `${n} checkpoint${n === 1 ? "" : "s"}`;
 export const choiceClass = (on: boolean) =>
-  `flex min-h-16 cursor-pointer items-center gap-4 rounded-md border-2 px-4 py-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white ${on ? "border-brand bg-brand/15" : "border-line hover:border-line2"}`;
+  `flex min-h-16 cursor-pointer items-center gap-4 rounded-xl border-2 px-4 py-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white ${on ? "border-brand bg-brand/15" : "border-line hover:border-line2"}`;
 
 export function ServicePicker({ options, value, hours, onChange }: { options: Offer[]; value: Service; hours: 24 | 48; onChange: (s: Service) => void }) {
   if (options.length < 2) return null; // nothing to choose, the summary below names the service

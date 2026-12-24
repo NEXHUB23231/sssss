@@ -4,7 +4,7 @@ import { ArrowLeft, Plus, Search } from "lucide-react";
 import { loaderCode, run, supabase } from "../lib/supabase";
 import { useLoad } from "../lib/state";
 import { CATEGORY_LABEL, date, type Script } from "../lib/types";
-import { ScriptRows } from "../components/ScriptRow";
+import { Cover, ScriptGrid } from "../components/ScriptCard";
 import { Button, Card, CopyButton, Empty, LinkButton, Loaded, useTitle } from "../components/ui";
 import { loadScripts } from "./Home";
 
@@ -32,7 +32,7 @@ export function Library() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-4xl font-extrabold sm:text-5xl">Script library</h1>
+        <h1 className="text-4xl font-semibold sm:text-5xl">Script library</h1>
         <LinkButton to="/submit" kind="ghost" small><Plus size={16} />Submit script</LinkButton>
       </div>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
@@ -47,13 +47,13 @@ export function Library() {
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Category">
         {[["", "All"], ...Object.entries(CATEGORY_LABEL)].map(([id, label]) => (
           <button key={id} aria-pressed={cat === id} onClick={() => set("category", id)}
-            className={`min-h-10 rounded-md border px-3.5 text-sm font-semibold transition-colors ${cat === id ? "border-white bg-white text-black" : "border-line2 text-mute hover:border-white hover:text-ink"}`}>{label}</button>
+            className={`min-h-10 rounded-full border px-3.5 text-sm font-semibold transition-colors ${cat === id ? "border-white bg-white text-black" : "border-line2 text-mute hover:border-white hover:text-ink"}`}>{label}</button>
         ))}
       </div>
       <div className="mt-8">
         <Loaded load={scripts}>{() => list.length === 0
           ? <Empty title="No scripts found">{(q || cat) && <Button kind="ghost" small className="mt-3" onClick={() => setParams({})}>Clear filters</Button>}</Empty>
-          : <ScriptRows scripts={list} />}
+          : <ScriptGrid scripts={list} />}
         </Loaded>
       </div>
     </>
@@ -81,15 +81,16 @@ function ScriptDetails({ s }: { s: Script }) {
   return (
     <>
       <Link to="/scripts" className="inline-flex items-center gap-2 text-mute hover:text-ink"><ArrowLeft size={16} />All scripts</Link>
-      <h1 className="mt-5 text-4xl font-extrabold sm:text-5xl">{s.name}</h1>
+      <h1 className="mt-5 text-4xl font-semibold sm:text-5xl">{s.name}</h1>
       <div className="mt-8 grid items-start gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-5">
+          <Cover script={s} eager className="rounded-[1.25rem] ring-1 ring-white/15" />
           <Card>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Loader</h2>
               <CopyButton text={loaderCode(s)} label="Copy loader" done="Copied" kind="main" small />
             </div>
-            <code className="block break-all rounded-md bg-black/40 p-4 font-mono text-sm">{loaderCode(s)}</code>
+            <code className="block break-all rounded-xl bg-black/40 p-4 font-mono text-sm">{loaderCode(s)}</code>
             {s.needs_key && <p className="mt-3 text-sm text-mute">{s.place_ids.length > 0 && "The same loader works in every game here. "}It asks for a key. <Link to="/key" className="text-link hover:underline">Get one here</Link>, no account needed.</p>}
           </Card>
           <Card><h2 className="mb-3 text-lg font-semibold">About</h2><p className="whitespace-pre-wrap break-words text-mute">{s.description || "No description yet."}</p></Card>

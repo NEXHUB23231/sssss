@@ -22,15 +22,15 @@ export function Community() {
   const icon = { news: Megaphone, update: Wrench, script: Rocket } as Record<string, typeof Rocket>;
   return (
     <>
-      <h1 className="text-4xl font-extrabold sm:text-5xl">Community</h1>
+      <h1 className="text-4xl font-semibold sm:text-5xl">Community</h1>
       {links.length > 0 && <div className="mt-8 grid gap-4 sm:grid-cols-2">{links.map(([name, text, url]) => (
-        <a key={name} href={url} target="_blank" rel="noreferrer" className="panel group flex items-center justify-between rounded-lg p-6 transition hover:border-brand/50">
+        <a key={name} href={url} target="_blank" rel="noreferrer" className="panel group flex items-center justify-between rounded-2xl p-6 transition hover:border-brand/50">
           <span><span className="block font-display text-2xl font-bold">{name}</span><span className="text-mute">{text}</span></span>
           <ArrowUpRight className="text-link transition-transform group-hover:-translate-y-1 group-hover:translate-x-1" />
         </a>))}</div>}
       <h2 className="mb-5 mt-12 text-2xl font-bold">Latest</h2>
       <Loaded load={feed}>{(items) => items.length === 0 ? <Empty title="Nothing posted yet" /> : (
-        <ul className="panel divide-y divide-line rounded-lg">{items.map((i) => {
+        <ul className="panel divide-y divide-line rounded-2xl">{items.map((i) => {
           const Icon = icon[i.kind];
           return (
             <li key={i.id} className="flex gap-4 p-5">
