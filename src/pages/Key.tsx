@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { API, rpc, run, supabase } from "../lib/supabase";
 import { useAction, useApp, useLoad, useToast } from "../lib/state";
 import { dateTime, keyState, type AccessKey } from "../lib/types";
+import { SERVICE, ServiceIcon, ServicePicker, type Offer, type Service } from "../components/Service";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loading, useTitle } from "../components/ui";
 
 export const loadKeys = (userId: string) =>
@@ -65,8 +66,8 @@ const STORE = "nexus-key-session";
 const remember = (token: string | null) => { try { token ? localStorage.setItem(STORE, token) : localStorage.removeItem(STORE); } catch { /* private mode */ } };
 const recall = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
 
-type Progress = { step: number; total: number; hours: number; device: boolean; key: string | null; expires_at: string | null };
-type Plans = { steps_24: number; steps_48: number };
+type Progress = { service: Service | null; step: number; total: number; hours: number; device: boolean; key: string | null; expires_at: string | null };
+type Plans = { services: Offer[] };
 
 async function ask<T>(route: string, params: Record<string, string> = {}): Promise<T> {
   const r = await fetch(`${API}/key/${route}?${new URLSearchParams(params)}`).then((x) => x.json());
@@ -98,6 +99,7 @@ function Checkpoints() {
   const [token, setToken] = useState<string | null>(null);
   const [state, setState] = useState<Progress>();
   const [error, setError] = useState("");
+  const [choice, setChoice] = useState<Service>();
   const ran = useRef(false);
 
   useEffect(() => {
@@ -129,10 +131,11 @@ function Checkpoints() {
   const key = state?.key, userId = profile?.id;
   useEffect(() => { if (key && userId) rpc("check_key", { p_key: key }).catch(() => {}); }, [key, userId]);
 
+  const service = plans?.services.find((x) => x.id === choice) ?? plans?.services[0];
   const open = (hours: number) => act(async () => {
     const s = token ?? (await ask<{ token: string }>("start")).token;
     remember(s); setToken(s);
-    const r = await ask<{ url?: string } & Progress>("open", { s, hours: String(hours) });
+    const r = await ask<{ url?: string } & Progress>("open", { s, hours: String(hours), provider: service?.id ?? "" });
     if (r.url) window.location.href = r.url;
     else setState(r);
   });
@@ -151,9 +154,10 @@ function Checkpoints() {
       <p className="font-display text-2xl font-bold">Checkpoint {state.step} of {state.total} done</p>
       <Steps done={state.step} total={state.total} />
       <Button busy={busy} className="w-full" onClick={() => open(state.hours)}>OPEN CHECKPOINT {state.step + 1}</Button>
+      <div className="mt-5 flex items-center justify-between gap-3 text-sm text-mute">{state.service && <span className="flex items-center gap-2"><ServiceIcon id={state.service} size={22} />{SERVICE[state.service].name}</span>}<button type="button" className="min-h-10 underline underline-offset-4 hover:text-ink" onClick={reset}>Start over</button></div>
     </Card>
   );
-  if (plans.steps_24 === 0) return <Empty title="Keys are not available yet">Checkpoints are being set up. Check back soon.</Empty>;
+  if (!service) return <Empty title="Keys are not available yet">Checkpoints are being set up. Check back soon.</Empty>;
   const plan = (hours: number, steps: number) => (
     <Card className="flex flex-col">
       <h2 className={`text-4xl font-bold ${hours === 48 ? "neon-text" : ""}`}>{hours}h</h2>
@@ -164,7 +168,9 @@ function Checkpoints() {
   return (
     <>
       {state?.device && <p className="rounded-xl bg-ok/10 px-4 py-3 text-sm text-ok">Your device was recognised. The key will work on it right away.</p>}
-      <div className={`grid gap-4 ${plans.steps_48 > 0 ? "sm:grid-cols-2" : ""}`}>{plan(24, plans.steps_24)}{plans.steps_48 > 0 && plan(48, plans.steps_48)}</div>
+      <ServicePicker options={plans.services} value={service.id} onChange={setChoice} />
+      {plans.services.length > 1 && <p className="mb-3 text-sm font-medium">2. Choose how long the key works</p>}
+      <div className="grid gap-4 sm:grid-cols-2">{plan(24, service.steps_24)}{plan(48, service.steps_48)}</div>
     </>
   );
 }

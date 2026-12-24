@@ -1,3 +1,4 @@
+import { SERVICE, ServiceIcon, type Offer, type Service } from "../../components/Service";
 import { useState, type FormEvent } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Plus, TriangleAlert } from "lucide-react";
@@ -243,12 +244,12 @@ function SettingsForm({ start }: { start: Settings }) {
 }
 
 // ------------------------------------------------------------------ checkpoints (work.ink / lootlabs)
-type Checkpoint = { id: string; position: number; provider: "workink" | "lootlabs" | "linkvertise"; url: string; link_id: string | null; enabled: boolean };
-const PROVIDER = { workink: "work.ink", lootlabs: "lootlabs", linkvertise: "Linkvertise" };
+type Checkpoint = { id: string; position: number; provider: Service; url: string; link_id: string | null; enabled: boolean };
 const EXAMPLE = { workink: "https://work.ink/…", lootlabs: "https://loot-link.com/s?…", linkvertise: "https://link-target.net/…" };
 function Checkpoints() {
   const load = useLoad(async () => ({
     list: await run<Checkpoint[]>(supabase.from("checkpoints").select().order("position").order("created_at")),
+    steps: await run<(Omit<Offer, "id"> & { provider: Service })[]>(supabase.from("checkpoint_services").select().order("provider", { ascending: false })),
     config: await rpc<{ lootlabs_set: boolean; linkvertise_set: boolean }>("admin_key_config"),
   }));
   const { settings, reloadSettings } = useApp();
@@ -257,42 +258,57 @@ function Checkpoints() {
   const [f, setF] = useState(blank);
   const [secret, setSecret] = useState({ lootlabs: "", linkvertise: "" });
   const back = `${settings?.site_url || location.origin}/key${f.provider === "workink" ? "?token={TOKEN}" : ""}`;
-  const [n, setN] = useState({ checkpoints_24: settings?.checkpoints_24 ?? 1, checkpoints_48: settings?.checkpoints_48 ?? 2, min_seconds: settings?.min_seconds ?? 10 });
+  const [n, setN] = useState({ min_seconds: settings?.min_seconds ?? 10 });
   const add = async (e: FormEvent) => { e.preventDefault(); if (await act(async () => { must((await supabase.from("checkpoints").insert({ ...f, url: f.url.trim() })).error); await load.reload(); }, "Checkpoint added")) setF(blank); };
   const edit = (c: Checkpoint, patch: Partial<Checkpoint>) => act(async () => { must((await supabase.from("checkpoints").update(patch).eq("id", c.id)).error); await load.reload(); }, "Checkpoint saved");
   const remove = (c: Checkpoint) => confirm("Delete this checkpoint?") && act(async () => { must((await supabase.from("checkpoints").delete().eq("id", c.id)).error); await load.reload(); }, "Checkpoint deleted");
   const saveSecret = (e: FormEvent) => { e.preventDefault(); void act(async () => { await rpc("admin_key_config", { p_lootlabs: secret.lootlabs, p_linkvertise: secret.linkvertise }); setSecret({ lootlabs: "", linkvertise: "" }); await load.reload(); }, "Tokens saved"); };
-  const saveNumbers = (e: FormEvent) => { e.preventDefault(); void act(async () => { must((await supabase.from("site_settings").update(n).eq("id", true)).error); await reloadSettings(); }, "Saved"); };
+  const [steps, setSteps] = useState<Partial<Record<Service, Partial<Omit<Offer, "id">>>>>({});
+  const saveNumbers = (e: FormEvent) => { e.preventDefault(); void act(async () => { must((await supabase.from("site_settings").update(n).eq("id", true)).error);
+    for (const [provider, patch] of Object.entries(steps)) must((await supabase.from("checkpoint_services").update(patch).eq("provider", provider)).error);
+    setSteps({}); await Promise.all([reloadSettings(), load.reload()]); }, "Saved"); };
   const num = (label: string, k: keyof typeof n, min: number, max: number) => <Field label={label}>{(id) => <input id={id} type="number" required min={min} max={max} className="field" value={n[k]} onChange={(e) => setN({ ...n, [k]: Number(e.target.value) })} />}</Field>;
   return (
-    <Loaded load={load}>{({ list, config }) => (
+    <Loaded load={load}>{({ list, config, steps: saved }) => { const noToken = (c: Checkpoint) => c.provider !== "workink" && !config[`${c.provider}_set`]; return (
       <div className="space-y-5">
-        {!list.some((c) => c.enabled) && <p className="rounded-xl bg-warn/10 p-4 text-warn">No active checkpoints, so nobody can get a key. Add your first link below.</p>}
+        {!list.some((c) => c.enabled && !noToken(c)) && <p className="rounded-xl bg-warn/10 p-4 text-warn">No active checkpoints, so nobody can get a key. Add your first link below.</p>}
         <Card><form onSubmit={add} className="grid items-end gap-4 sm:grid-cols-[9rem_1fr_6rem_auto]">
           <Field label="Service">{(id) => <select id={id} className="field" value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value as Checkpoint["provider"] })}><option value="workink">work.ink</option><option value="lootlabs">lootlabs</option><option value="linkvertise">Linkvertise</option></select>}</Field>
           <Field label="Your link">{(id) => <input id={id} type="url" required pattern="https://.*" placeholder={EXAMPLE[f.provider]} className="field" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />}</Field>
           <Field label="Order">{(id) => <input id={id} type="number" required min={1} max={99} className="field" value={f.position} onChange={(e) => setF({ ...f, position: Number(e.target.value) })} />}</Field>
           <Button type="submit" busy={busy}>Add</Button></form>
           <ol className="mt-5 list-decimal space-y-3 border-t border-line pt-5 pl-5 text-sm text-mute">
-            {f.provider !== "workink" && <li>Save your {PROVIDER[f.provider]} token at the bottom of this page. {f.provider === "lootlabs" ? "It is in lootlabs under Advanced." : "In Linkvertise turn on Settings > Anti-Bypassing and copy the token shown there."}</li>}
-            <li>In {PROVIDER[f.provider]} create a link and paste this as its destination.{f.provider === "workink" && <> Leave <code className="text-ink">{"{TOKEN}"}</code> exactly as it is.</>}
+            {f.provider !== "workink" && <li>Save your {SERVICE[f.provider].name} token at the bottom of this page. {f.provider === "lootlabs" ? "It is in lootlabs under Advanced." : "In Linkvertise turn on Settings > Anti-Bypassing and copy the token shown there."}</li>}
+            <li>In {SERVICE[f.provider].name} create a link and paste this as its destination.{f.provider === "workink" && <> Leave <code className="text-ink">{"{TOKEN}"}</code> exactly as it is.</>}
               <span className="mt-2 flex flex-wrap items-center gap-2"><code className="min-w-0 break-all rounded-lg bg-black/40 px-3 py-2 font-mono text-ink">{back}</code><CopyButton small text={back} label="Copy" /></span></li>
-            <li>Paste the link {PROVIDER[f.provider]} gives you in “Your link” above and press Add.</li>
+            <li>Paste the link {SERVICE[f.provider].name} gives you in “Your link” above and press Add.</li>
             <li>Open the key page and finish the checkpoint once yourself.{f.provider === "workink" && " The site then remembers that link's number and refuses tokens from other links."}</li>
           </ol>
         </Card>
         {list.length > 0 && <ul className="glass divide-y divide-line rounded-2xl">{list.map((c) => (
           <li key={c.id} className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
-            <span className="mr-auto min-w-0"><span className="font-medium">{c.position}. {PROVIDER[c.provider]}</span> <Badge tone={c.enabled ? "active" : "draft"}>{c.enabled ? "On" : "Off"}</Badge><span className="block break-all text-sm text-mute">{c.url}{c.provider === "workink" && (c.link_id ? ` · link no. ${c.link_id}` : " · not tested yet")}</span></span>
+            <ServiceIcon id={c.provider} size={32} /><span className="mr-auto min-w-0"><span className="font-medium">{c.position}. {SERVICE[c.provider].name}</span> <Badge tone={!c.enabled || noToken(c) ? "draft" : "active"}>{!c.enabled ? "Off" : noToken(c) ? "Needs token" : "On"}</Badge><span className="block break-all text-sm text-mute">{c.url}{c.provider === "workink" && (c.link_id ? ` · link no. ${c.link_id}` : " · not tested yet")}</span></span>
             {c.link_id && <Button kind="ghost" small busy={busy} onClick={() => edit(c, { link_id: null })}>Forget link no.</Button>}
             <Button kind="ghost" small busy={busy} onClick={() => edit(c, { enabled: !c.enabled })}>{c.enabled ? "Turn off" : "Turn on"}</Button>
             <Button kind="danger" small busy={busy} onClick={() => remove(c)}>Delete</Button>
           </li>))}</ul>}
-        <Card><form onSubmit={saveNumbers} className="space-y-4"><div className="grid gap-4 sm:grid-cols-3">{num("Checkpoints for 24h", "checkpoints_24", 1, 5)}{num("Checkpoints for 48h", "checkpoints_48", 1, 10)}{num("Fastest finish (seconds)", "min_seconds", 0, 120)}</div><p className="text-sm text-mute">If you ask for more checkpoints than you have links, the links repeat.</p><Button type="submit" small busy={busy}>Save</Button></form></Card>
+        <Card><form onSubmit={saveNumbers} className="space-y-4">
+          <h2 className="text-lg font-semibold">Checkpoints per key</h2>
+          {saved.map((v) => {
+            const links = list.filter((c) => c.provider === v.provider && c.enabled).length;
+            const field = (k: "steps_24" | "steps_48", label: string) => <Field label={label}>{(id) => <input id={id} aria-label={`${SERVICE[v.provider].name}, ${label}`} type="number" required min={1} max={10} className="field" value={steps[v.provider]?.[k] ?? v[k]} onChange={(e) => setSteps({ ...steps, [v.provider]: { ...steps[v.provider], [k]: Number(e.target.value) } })} />}</Field>;
+            return <div key={v.provider} className="grid grid-cols-2 items-end gap-4 border-b border-line pb-4 sm:grid-cols-[1fr_8rem_8rem]">
+              <span className="col-span-2 flex items-center gap-3 sm:col-span-1 sm:pb-2"><ServiceIcon id={v.provider} size={32} /><span><span className="block font-medium">{SERVICE[v.provider].name}</span><span className="block text-sm text-mute">{links} link{links === 1 ? "" : "s"} on</span></span></span>
+              {field("steps_24", "24h key")}{field("steps_48", "48h key")}
+            </div>;
+          })}
+          <div className="max-w-60">{num("Fastest finish (seconds)", "min_seconds", 0, 120)}</div>
+          <p className="text-sm text-mute">Visitors choose one service and do its number of checkpoints. If a service has fewer links than checkpoints, its links repeat.</p>
+          <Button type="submit" small busy={busy}>Save</Button></form></Card>
         <Card><form onSubmit={saveSecret} className="grid items-end gap-4 sm:grid-cols-[1fr_1fr_auto]">
           {(["lootlabs", "linkvertise"] as const).map((k) => <Field key={k} label={k === "lootlabs" ? "lootlabs API token" : "Linkvertise anti-bypass token"}>{(id) => <input id={id} type="password" autoComplete="off" className="field font-mono" placeholder={config[`${k}_set`] ? "Saved. Type a new one to replace it" : "Not set"} value={secret[k]} onChange={(e) => setSecret({ ...secret, [k]: e.target.value })} />}</Field>)}
           <Button type="submit" busy={busy} disabled={!secret.lootlabs && !secret.linkvertise}>Save tokens</Button></form></Card>
-      </div>)}
+      </div>); }}
     </Loaded>
   );
 }

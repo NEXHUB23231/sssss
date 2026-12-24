@@ -47,7 +47,7 @@ Klucza `service_role` / `secret` nigdy tu nie wpisuj. Funkcja `api` dostaje go o
 
 - Klucz nie wymaga konta. Gracz przechodzi checkpointy (work.ink / lootlabs / Linkvertise) i dostaje klucz na 24h albo 48h.
 - Klucz jest przypisany do jednego urządzenia (HWID). Limit: Admin > Settings. Reset i ban HWID: Admin > Keys.
-- Linki dodajesz w Admin > Checkpoints. Bez żadnego włączonego linku strona nie wydaje kluczy.
+- Linki dodajesz w Admin > Checkpoints. Gracz sam wybiera serwis z listy włączonych, a każdy serwis ma własną liczbę checkpointów na 24h i 48h. Bez żadnego włączonego linku strona nie wydaje kluczy.
 - work.ink: jako adres docelowy linku wpisz `https://ADRES-STRONY/key?token={TOKEN}`, potem dodaj link w panelu i przejdź go raz sam.
 - lootlabs: adres docelowy `https://ADRES-STRONY/key`, do tego token API z zakładki Advanced.
 - Linkvertise: adres docelowy `https://ADRES-STRONY/key`, do tego token z Settings > Anti-Bypassing.

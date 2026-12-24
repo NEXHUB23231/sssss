@@ -4,10 +4,10 @@
 //   /api/find?place=&universe=[&s=slug]      which script fits this game
 //   /api/check?key=&device=                  is the key valid on this device
 //   /api/script?s=&key=&device=&mobile=0|1   the script (only with a valid key)
-//   /api/key/plans                           how many checkpoints each key needs
+//   /api/key/plans                           services and how many checkpoints each needs
 //   /api/key/start[?device=]                 new key session (the loader sends its HWID)
 //   /api/key/status?s=                       progress, and the key once it is ready
-//   /api/key/open?s=&hours=24|48             link of the next checkpoint
+//   /api/key/open?s=&hours=24|48[&provider=] link of the next checkpoint
 //   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
       return json(await db("rpc/key_start", { p_device: q("device", 200), p_ip: ip }));
     }
     if (route === "key/open") {
-      const r = await db("rpc/key_open", { p_token: q("s"), p_hours: Number(q("hours")) || 0 });
+      const r = await db("rpc/key_open", { p_token: q("s"), p_hours: Number(q("hours")) || 0, p_provider: q("provider") });
       if (!r.link) return json(r); // the key, or an error
       const back = `${settings.site_url}/key?s=${q("s")}&pass=${r.pass}`;
       try {
