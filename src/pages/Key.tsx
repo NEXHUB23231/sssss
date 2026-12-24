@@ -83,14 +83,13 @@ export function KeyPage() {
       <h1 className="text-4xl font-semibold sm:text-5xl">Get your key</h1>
       <p className="mt-3 max-w-xl text-mute">One key unlocks every script in the library. You do not need an account.</p>
       <div className="mt-9 space-y-5">
-        {profile && profile.role !== "member" && <VipKeys userId={profile.id} />}
-        <Checkpoints />
+        {profile && profile.role !== "member" ? <VipKeys userId={profile.id} /> : <Checkpoints />}
       </div>
     </div>
   );
 }
 
-function Checkpoints() {
+function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   const { profile } = useApp();
   const toast = useToast();
   const { act, busy } = useAction();
@@ -102,6 +101,8 @@ function Checkpoints() {
   const [choice, setChoice] = useState<Service>();
   const [hours, setHours] = useState<24 | 48>(24);
   const ran = useRef(false);
+  const attached = useRef(onAttached);
+  attached.current = onAttached;
 
   useEffect(() => {
     if (ran.current) return; // a checkpoint return may only be reported once
@@ -130,7 +131,7 @@ function Checkpoints() {
 
   // a signed-in visitor also finds the key in the dashboard
   const key = state?.key, userId = profile?.id;
-  useEffect(() => { if (key && userId) rpc("check_key", { p_key: key }).catch(() => {}); }, [key, userId]);
+  useEffect(() => { if (key && userId) rpc("check_key", { p_key: key }).then(() => attached.current?.()).catch(() => {}); }, [key, userId]);
 
   const service = plans?.services.find((x) => x.id === choice) ?? plans?.services[0];
   const open = (hours: number) => act(async () => {
@@ -147,7 +148,7 @@ function Checkpoints() {
   if (state?.key && state.expires_at) return (
     <Card>
       <ActiveKey k={{ key: state.key, hours: state.hours, expires_at: state.expires_at }} onExpire={reset} />
-      <p className="mt-5 border-t border-line pt-4 text-sm text-mute">{state.device ? "Locked to the device you opened the loader on (HWID)." : "The key locks to the first device you use it on (HWID)."} Paste it into the loader window.</p>
+      <p className="mt-5 border-t border-line pt-4 text-sm text-mute">{state.device ? "Locked to the device you opened the loader on (HWID)." : "The key locks to the first device you use it on (HWID)."} Paste it into the loader window. This browser remembers it until it expires, other people do not see it.</p>
     </Card>
   );
   if (state && state.step > 0) return (
@@ -186,18 +187,23 @@ const Steps = ({ done, total }: { done: number; total: number }) => (
   <ol aria-hidden="true" className="my-6 flex gap-2">{Array.from({ length: total }, (_, i) => <li key={i} className={`h-2 flex-1 rounded-sm ${i < done ? "bg-brand" : "bg-white/10"}`} />)}</ol>
 );
 
+/** VIP and staff: one key per account, so the account's key replaces the checkpoints instead of showing next to them. */
 function VipKeys({ userId }: { userId: string }) {
   const { act, busy } = useAction();
   const load = useLoad(() => loadKeys(userId), [userId]);
   const claim = (hours: number) => act(async () => { await rpc("claim_key", { p_hours: hours }); await load.reload(); }, "Your key is ready");
+  if (!load.data && !load.error) return <Loading />;
   const active = load.data?.find((k) => keyState(k) === "active");
+  if (active) return <Card><ActiveKey k={active} onExpire={load.reload} /><p className="mt-5 border-t border-line pt-4 text-sm text-mute">This is your account's key. You can get a new one when it expires.</p></Card>;
   return (
-    <Card>
-      {active ? <ActiveKey k={active} onExpire={load.reload} /> : (
+    <>
+      <Card>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div><h2 className="text-lg font-semibold">Skip the checkpoints</h2><p className="text-mute">Included with your rank.</p></div>
           <div className="flex gap-2"><Button small busy={busy} onClick={() => claim(24)}>24h key</Button><Button small busy={busy} onClick={() => claim(48)}>48h key</Button></div>
-        </div>)}
-    </Card>
+        </div>
+      </Card>
+      <Checkpoints onAttached={load.reload} />
+    </>
   );
 }
