@@ -153,11 +153,12 @@ function Checkpoints() {
       <Button busy={busy} className="w-full" onClick={() => open(state.hours)}>OPEN CHECKPOINT {state.step + 1}</Button>
     </Card>
   );
+  if (plans.steps_24 === 0) return <Empty title="Keys are not available yet">Checkpoints are being set up. Check back soon.</Empty>;
   const plan = (hours: number, steps: number) => (
     <Card className="flex flex-col">
       <h2 className={`text-4xl font-bold ${hours === 48 ? "neon-text" : ""}`}>{hours}h</h2>
-      <p className="mb-6 mt-2 text-mute">{steps === 0 ? "Free right now." : `${steps} checkpoint${steps > 1 ? "s" : ""}, then your key.`}</p>
-      <Button className="mt-auto" busy={busy} onClick={() => open(hours)}>{steps === 0 ? "GET" : "START"} {hours}H KEY</Button>
+      <p className="mb-6 mt-2 text-mute">{steps} checkpoint{steps > 1 ? "s" : ""}, then your key.</p>
+      <Button className="mt-auto" busy={busy} onClick={() => open(hours)}>START {hours}H KEY</Button>
     </Card>
   );
   return (

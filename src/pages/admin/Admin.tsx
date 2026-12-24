@@ -267,7 +267,7 @@ function Checkpoints() {
   return (
     <Loaded load={load}>{({ list, config }) => (
       <div className="space-y-5">
-        {!list.some((c) => c.enabled) && <p className="rounded-xl bg-warn/10 p-4 text-warn">No active checkpoints, so 24h keys are free. Add your first link below.</p>}
+        {!list.some((c) => c.enabled) && <p className="rounded-xl bg-warn/10 p-4 text-warn">No active checkpoints, so nobody can get a key. Add your first link below.</p>}
         <Card><form onSubmit={add} className="grid items-end gap-4 sm:grid-cols-[9rem_1fr_6rem_auto]">
           <Field label="Service">{(id) => <select id={id} className="field" value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value as Checkpoint["provider"] })}><option value="workink">work.ink</option><option value="lootlabs">lootlabs</option><option value="linkvertise">Linkvertise</option></select>}</Field>
           <Field label="Your link">{(id) => <input id={id} type="url" required pattern="https://.*" placeholder={EXAMPLE[f.provider]} className="field" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />}</Field>
