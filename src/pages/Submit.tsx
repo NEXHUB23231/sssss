@@ -35,7 +35,7 @@ export function Submit() {
   };
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-4xl font-bold sm:text-5xl">Submit a script</h1>
+      <h1 className="text-4xl font-extrabold sm:text-5xl">Submit a script</h1>
       <p className="mt-3 text-mute">Staff read every script before it goes live. To update one of yours, submit it again with the same Script ID.</p>
       <Card className="mt-8">
         <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">
@@ -53,11 +53,11 @@ export function Submit() {
           <div className="sm:col-span-2">
             <Field label="Lua code" hint={<span className="flex flex-wrap items-center justify-between gap-3">
               <span className={size > MAX_CODE ? "text-bad" : ""}>{(size / 1024).toFixed(1)} of 512 KB</span>
-              <label className="inline-flex cursor-pointer items-center gap-2 text-blue focus-within:underline hover:underline"><Upload size={15} />Load from file<input type="file" accept=".lua,.luau,.txt" className="sr-only" onChange={pickFile} /></label></span>}>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-link focus-within:underline hover:underline"><Upload size={15} />Load from file<input type="file" accept=".lua,.luau,.txt" className="sr-only" onChange={pickFile} /></label></span>}>
               {(id) => <textarea id={id} required minLength={10} rows={12} spellCheck={false} className="field font-mono text-sm" value={form.code} onChange={set("code")} />}
             </Field>
           </div>
-          <Button type="submit" busy={busy} disabled={size > MAX_CODE} className="sm:col-span-2">SUBMIT SCRIPT</Button>
+          <Button type="submit" busy={busy} disabled={size > MAX_CODE} className="sm:col-span-2">Submit script</Button>
         </form>
       </Card>
       <Loaded load={mine}>{(list) => list.length === 0 ? null : (

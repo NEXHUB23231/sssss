@@ -19,16 +19,21 @@ export function ServiceIcon({ id, size = 28 }: { id: Service; size?: number }) {
   );
 }
 
-export function ServicePicker({ options, value, onChange }: { options: Offer[]; value: Service; onChange: (s: Service) => void }) {
+export const checkpoints = (n: number) => `${n} checkpoint${n === 1 ? "" : "s"}`;
+export const choiceClass = (on: boolean) =>
+  `flex min-h-16 cursor-pointer items-center gap-4 rounded-md border-2 px-4 py-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white ${on ? "border-brand bg-brand/15" : "border-line hover:border-line2"}`;
+
+export function ServicePicker({ options, value, hours, onChange }: { options: Offer[]; value: Service; hours: 24 | 48; onChange: (s: Service) => void }) {
+  if (options.length < 2) return null; // nothing to choose, the summary below names the service
   return (
     <fieldset>
-      <legend className="mb-3 text-sm font-medium">{options.length > 1 ? "1. Choose a service" : "Checkpoint service"}</legend>
+      <legend className="mb-3 text-lg font-bold">Where do you want to do the checkpoints?</legend>
       <div className="grid gap-3 sm:grid-cols-3">
-        {options.map(({ id: s, steps_24, steps_48 }) => (
-          <label key={s} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white ${s === value ? "border-[#8f6bff] bg-[#8f6bff]/15" : "border-line bg-black/30 hover:bg-white/5"}`}>
-            <input type="radio" name="service" className="sr-only" checked={s === value} onChange={() => onChange(s)} />
-            <ServiceIcon id={s} />
-            <span><span className="block font-medium">{SERVICE[s].name}</span><span className="block text-sm text-mute">24h: {steps_24} · 48h: {steps_48}</span></span>
+        {options.map((o) => (
+          <label key={o.id} className={choiceClass(o.id === value)}>
+            <input type="radio" name="service" className="sr-only" checked={o.id === value} onChange={() => onChange(o.id)} />
+            <ServiceIcon id={o.id} size={36} />
+            <span><span className="block font-semibold">{SERVICE[o.id].name}</span><span className="text-sm text-mute">{checkpoints(hours === 48 ? o.steps_48 : o.steps_24)}</span></span>
           </label>
         ))}
       </div>

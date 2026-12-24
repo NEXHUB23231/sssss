@@ -1,11 +1,10 @@
 import { useMemo } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { AnimatePresence } from "framer-motion";
 import { ArrowLeft, Plus, Search } from "lucide-react";
 import { loaderCode, run, supabase } from "../lib/supabase";
 import { useLoad } from "../lib/state";
 import { CATEGORY_LABEL, date, type Script } from "../lib/types";
-import { ScriptCard } from "../components/ScriptCard";
+import { ScriptRows } from "../components/ScriptRow";
 import { Button, Card, CopyButton, Empty, LinkButton, Loaded, useTitle } from "../components/ui";
 import { loadScripts } from "./Home";
 
@@ -33,8 +32,8 @@ export function Library() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-4xl font-bold sm:text-5xl">Script library</h1>
-        <LinkButton to="/submit" kind="ghost" small><Plus size={16} />SUBMIT SCRIPT</LinkButton>
+        <h1 className="text-4xl font-extrabold sm:text-5xl">Script library</h1>
+        <LinkButton to="/submit" kind="ghost" small><Plus size={16} />Submit script</LinkButton>
       </div>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
@@ -48,13 +47,13 @@ export function Library() {
       <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Category">
         {[["", "All"], ...Object.entries(CATEGORY_LABEL)].map(([id, label]) => (
           <button key={id} aria-pressed={cat === id} onClick={() => set("category", id)}
-            className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition-colors ${cat === id ? "bg-violet/20 text-ink ring-1 ring-violet/50" : "bg-white/[0.05] text-mute hover:text-ink"}`}>{label}</button>
+            className={`min-h-10 rounded-md border px-3.5 text-sm font-semibold transition-colors ${cat === id ? "border-white bg-white text-black" : "border-line2 text-mute hover:border-white hover:text-ink"}`}>{label}</button>
         ))}
       </div>
       <div className="mt-8">
         <Loaded load={scripts}>{() => list.length === 0
           ? <Empty title="No scripts found">{(q || cat) && <Button kind="ghost" small className="mt-3" onClick={() => setParams({})}>Clear filters</Button>}</Empty>
-          : <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"><AnimatePresence mode="popLayout">{list.map((s) => <ScriptCard key={s.id} script={s} />)}</AnimatePresence></div>}
+          : <ScriptRows scripts={list} />}
         </Loaded>
       </div>
     </>
@@ -82,22 +81,22 @@ function ScriptDetails({ s }: { s: Script }) {
   return (
     <>
       <Link to="/scripts" className="inline-flex items-center gap-2 text-mute hover:text-ink"><ArrowLeft size={16} />All scripts</Link>
-      <h1 className="mt-5 text-4xl font-bold sm:text-5xl">{s.name}</h1>
+      <h1 className="mt-5 text-4xl font-extrabold sm:text-5xl">{s.name}</h1>
       <div className="mt-8 grid items-start gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-5">
           <Card>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Loader</h2>
-              <CopyButton text={loaderCode(s)} label="COPY LOADER" done="COPIED" kind="main" small />
+              <CopyButton text={loaderCode(s)} label="Copy loader" done="Copied" kind="main" small />
             </div>
-            <code className="block overflow-x-auto rounded-xl bg-black/40 p-4 font-mono text-sm">{loaderCode(s)}</code>
-            {s.needs_key && <p className="mt-3 text-sm text-mute">{s.place_ids.length > 0 && "The same loader works in every game here. "}It asks for a key. <Link to="/key" className="text-blue hover:underline">Get one here</Link>, no account needed.</p>}
+            <code className="block overflow-x-auto rounded-md bg-black/40 p-4 font-mono text-sm">{loaderCode(s)}</code>
+            {s.needs_key && <p className="mt-3 text-sm text-mute">{s.place_ids.length > 0 && "The same loader works in every game here. "}It asks for a key. <Link to="/key" className="text-link hover:underline">Get one here</Link>, no account needed.</p>}
           </Card>
           <Card><h2 className="mb-3 text-lg font-semibold">About</h2><p className="whitespace-pre-wrap break-words text-mute">{s.description || "No description yet."}</p></Card>
         </div>
         <Card>
           <dl className="space-y-3">{info.map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-mute">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}</dl>
-          {s.place_ids.length > 0 && <a className="mt-5 block text-blue hover:underline" href={`https://www.roblox.com/games/${s.place_ids[0]}`} target="_blank" rel="noreferrer">Open the game on Roblox</a>}
+          {s.place_ids.length > 0 && <a className="mt-5 block text-link hover:underline" href={`https://www.roblox.com/games/${s.place_ids[0]}`} target="_blank" rel="noreferrer">Open the game on Roblox</a>}
         </Card>
       </div>
     </>

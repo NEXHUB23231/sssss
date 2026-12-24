@@ -17,7 +17,7 @@ export function Thread({ ticket, onClose }: { ticket: Ticket; onClose: () => voi
   return (
     <Modal title={ticket.subject} onClose={onClose}>
       <Loaded load={load}>{(list) => <ul className="space-y-3">{list.map((m) => (
-        <li key={m.id} className={`rounded-xl p-4 ${m.from_staff ? "bg-violet/15" : "bg-white/[0.05]"}`}>
+        <li key={m.id} className={`rounded-md p-4 ${m.from_staff ? "bg-brand/15" : "bg-white/[0.05]"}`}>
           <p className="mb-1 flex justify-between gap-3 text-sm text-mute"><span className="font-semibold text-ink">{m.author_name}{m.from_staff && " (staff)"}</span><time>{dateTime(m.created_at)}</time></p>
           <p className="whitespace-pre-wrap break-words">{m.body}</p></li>))}</ul>}</Loaded>
       {ticket.status === "closed" ? <p className="mt-5 text-mute">This ticket is closed.</p> : (

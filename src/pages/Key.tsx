@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { API, rpc, run, supabase } from "../lib/supabase";
 import { useAction, useApp, useLoad, useToast } from "../lib/state";
 import { dateTime, keyState, type AccessKey } from "../lib/types";
-import { SERVICE, ServiceIcon, ServicePicker, type Offer, type Service } from "../components/Service";
+import { SERVICE, ServiceIcon, ServicePicker, checkpoints, choiceClass, type Offer, type Service } from "../components/Service";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loading, useTitle } from "../components/ui";
 
 export const loadKeys = (userId: string) =>
@@ -29,10 +29,10 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
         <span className="font-mono text-sm text-mute">Expires {dateTime(k.expires_at)}</span>
       </div>
       <code className="mt-4 block break-all font-mono text-lg font-semibold sm:text-xl">{k.key}</code>
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="neon h-full rounded-full" style={{ width: `${(left / total) * 100}%` }} /></div>
+      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="bg-brand h-full rounded-full" style={{ width: `${(left / total) * 100}%` }} /></div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <span className="font-mono text-2xl font-semibold tabular-nums">{part(36e5, 1000)}:{part(6e4, 60)}:{part(1e3, 60)}</span>
-        <CopyButton text={k.key} label="COPY KEY" done="COPIED" kind="main" small />
+        <CopyButton text={k.key} label="Copy key" done="Copied" kind="main" small />
       </div>
     </div>
   );
@@ -80,9 +80,9 @@ export function KeyPage() {
   const { profile } = useApp();
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-4xl font-bold sm:text-5xl">Get your key</h1>
+      <h1 className="text-4xl font-extrabold sm:text-5xl">Get your key</h1>
       <p className="mt-3 max-w-xl text-mute">One key unlocks every script in the library. You do not need an account.</p>
-      <div className="mt-8 space-y-5">
+      <div className="mt-9 space-y-5">
         {profile && profile.role !== "member" && <VipKeys userId={profile.id} />}
         <Checkpoints />
       </div>
@@ -100,6 +100,7 @@ function Checkpoints() {
   const [state, setState] = useState<Progress>();
   const [error, setError] = useState("");
   const [choice, setChoice] = useState<Service>();
+  const [hours, setHours] = useState<24 | 48>(24);
   const ran = useRef(false);
 
   useEffect(() => {
@@ -153,30 +154,36 @@ function Checkpoints() {
     <Card>
       <p className="font-display text-2xl font-bold">Checkpoint {state.step} of {state.total} done</p>
       <Steps done={state.step} total={state.total} />
-      <Button busy={busy} className="w-full" onClick={() => open(state.hours)}>OPEN CHECKPOINT {state.step + 1}</Button>
+      <Button busy={busy} className="w-full" onClick={() => open(state.hours)}>Open checkpoint {state.step + 1}</Button>
       <div className="mt-5 flex items-center justify-between gap-3 text-sm text-mute">{state.service && <span className="flex items-center gap-2"><ServiceIcon id={state.service} size={22} />{SERVICE[state.service].name}</span>}<button type="button" className="min-h-10 underline underline-offset-4 hover:text-ink" onClick={reset}>Start over</button></div>
     </Card>
   );
   if (!service) return <Empty title="Keys are not available yet">Checkpoints are being set up. Check back soon.</Empty>;
-  const plan = (hours: number, steps: number) => (
-    <Card className="flex flex-col">
-      <h2 className={`text-4xl font-bold ${hours === 48 ? "neon-text" : ""}`}>{hours}h</h2>
-      <p className="mb-6 mt-2 text-mute">{steps} checkpoint{steps > 1 ? "s" : ""}, then your key.</p>
-      <Button className="mt-auto" busy={busy} onClick={() => open(hours)}>START {hours}H KEY</Button>
-    </Card>
-  );
+  const steps = hours === 48 ? service.steps_48 : service.steps_24;
   return (
-    <>
-      {state?.device && <p className="rounded-xl bg-ok/10 px-4 py-3 text-sm text-ok">Your device was recognised. The key will work on it right away.</p>}
-      <ServicePicker options={plans.services} value={service.id} onChange={setChoice} />
-      {plans.services.length > 1 && <p className="mb-3 text-sm font-medium">2. Choose how long the key works</p>}
-      <div className="grid gap-4 sm:grid-cols-2">{plan(24, service.steps_24)}{plan(48, service.steps_48)}</div>
-    </>
+    <section className="panel overflow-hidden">
+      {state?.device && <p className="border-b border-line px-5 py-3 text-ok sm:px-7">Your device was recognised. The key will work on it right away.</p>}
+      <div className="space-y-8 p-5 sm:p-7">
+        <ServicePicker options={plans.services} value={service.id} hours={hours} onChange={setChoice} />
+        <fieldset>
+          <legend className="mb-3 text-lg font-bold">How long should the key work?</legend>
+          <div className="grid grid-cols-2 gap-3">{([24, 48] as const).map((h) => (
+            <label key={h} className={choiceClass(h === hours)}>
+              <input type="radio" name="hours" className="sr-only" checked={h === hours} onChange={() => setHours(h)} />
+              <span><span className="block whitespace-nowrap font-display text-xl font-extrabold sm:text-2xl">{h} hours</span><span className="text-mute">{checkpoints(h === 48 ? service.steps_48 : service.steps_24)}</span></span>
+            </label>))}</div>
+        </fieldset>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line bg-bg/60 p-5 sm:px-7">
+        <p className="flex items-center gap-3"><ServiceIcon id={service.id} size={32} /><span><span className="font-semibold">{checkpoints(steps)} on {SERVICE[service.id].name}</span><span className="block text-sm text-mute">Then you get a {hours}-hour key.</span></span></p>
+        <Button className="max-sm:w-full" busy={busy} onClick={() => open(hours)}>Open {steps > 1 ? "first " : ""}checkpoint</Button>
+      </div>
+    </section>
   );
 }
 
 const Steps = ({ done, total }: { done: number; total: number }) => (
-  <ol aria-hidden="true" className="my-6 flex gap-2">{Array.from({ length: total }, (_, i) => <li key={i} className={`h-2 flex-1 rounded-full ${i < done ? "neon" : "bg-white/10"}`} />)}</ol>
+  <ol aria-hidden="true" className="my-6 flex gap-2">{Array.from({ length: total }, (_, i) => <li key={i} className={`h-2 flex-1 rounded-sm ${i < done ? "bg-brand" : "bg-white/10"}`} />)}</ol>
 );
 
 function VipKeys({ userId }: { userId: string }) {
@@ -189,7 +196,7 @@ function VipKeys({ userId }: { userId: string }) {
       {active ? <ActiveKey k={active} onExpire={load.reload} /> : (
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div><h2 className="text-lg font-semibold">Skip the checkpoints</h2><p className="text-mute">Included with your rank.</p></div>
-          <div className="flex gap-2"><Button small busy={busy} onClick={() => claim(24)}>24H KEY</Button><Button small busy={busy} onClick={() => claim(48)}>48H KEY</Button></div>
+          <div className="flex gap-2"><Button small busy={busy} onClick={() => claim(24)}>24h key</Button><Button small busy={busy} onClick={() => claim(48)}>48h key</Button></div>
         </div>)}
     </Card>
   );

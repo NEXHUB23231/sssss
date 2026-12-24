@@ -34,7 +34,7 @@ export function Login() {
   if (session) return <Navigate to={next} replace />;
   const submit = (e: FormEvent) => { e.preventDefault(); void act(async () => check((await supabase.auth.signInWithPassword({ email, password })).error)); };
   return (
-    <Shell title="Sign in" below={<>No account? <Link className="text-blue hover:underline" to={`/register?next=${encodeURIComponent(next)}`}>Create one</Link></>}>
+    <Shell title="Sign in" below={<>No account? <Link className="text-link hover:underline" to={`/register?next=${encodeURIComponent(next)}`}>Create one</Link></>}>
       <form onSubmit={submit} className="space-y-4">
         <Email value={email} onChange={setEmail} />
         <Password value={password} onChange={setPassword} />
@@ -64,7 +64,7 @@ export function Register() {
     });
   };
   return (
-    <Shell title="Create account" below={<>Already have one? <Link className="text-blue hover:underline" to={`/login?next=${encodeURIComponent(next)}`}>Sign in</Link></>}>
+    <Shell title="Create account" below={<>Already have one? <Link className="text-link hover:underline" to={`/login?next=${encodeURIComponent(next)}`}>Sign in</Link></>}>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Username" hint="3–20 letters, numbers or underscores">{(id) =>
           <input id={id} required pattern="[A-Za-z0-9_]{3,20}" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} className="field" />}</Field>
@@ -99,7 +99,7 @@ export function Reset() {
   const navigate = useNavigate();
   const [password, setPassword] = useState("");
   if (!ready) return <Loading />;
-  if (!session) return <Shell title="This link has expired"><p className="text-mute">Reset links work once and for a short time. <Link to="/forgot" className="text-blue hover:underline">Send a new one</Link>.</p></Shell>;
+  if (!session) return <Shell title="This link has expired"><p className="text-mute">Reset links work once and for a short time. <Link to="/forgot" className="text-link hover:underline">Send a new one</Link>.</p></Shell>;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     const ok = await act(async () => {
