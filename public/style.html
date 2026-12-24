@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Wybierz wygląd</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;1,700;1,800&family=Barlow:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Onest:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}body{background:#000;color:#fff}img{display:block;max-width:100%}a,button{font:inherit;color:inherit;text-decoration:none;border:0;background:none;cursor:pointer}
+.pick{position:sticky;top:0;z-index:9;display:flex;gap:8px;justify-content:center;align-items:center;padding:10px;background:#fff;color:#000;font:600 15px Manrope,sans-serif;flex-wrap:wrap}
+.pick button{padding:9px 16px;border-radius:6px;border:1px solid #bbb}.pick button[aria-pressed=true]{background:#0059ff;color:#fff;border-color:#0059ff}
+.v{display:none;min-height:100vh}.v.on{display:block}
+
+/* 1: game store */
+#v1{font-family:Manrope,sans-serif;background:#15171c}#v1.on{display:grid;grid-template-columns:232px 1fr}
+#v1 aside{background:#0f1114;padding:22px 14px;display:flex;flex-direction:column;gap:4px}#v1 aside img{height:26px;margin:0 10px 24px}
+#v1 aside a{padding:11px 12px;border-radius:8px;color:#a5abb8;font-weight:600;font-size:15px}#v1 aside a.on,#v1 aside a:hover{background:#22262e;color:#fff}
+#v1 aside .k{margin-top:auto;background:#0059ff;color:#fff;text-align:center}#v1 aside .k:hover{background:#1f6dff}
+#v1 main{padding:26px 30px 60px;min-width:0;max-width:1240px}
+#v1 .feat{position:relative;border-radius:14px;overflow:hidden;min-height:380px;display:flex;align-items:flex-end}#v1 .feat>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#v1 .feat:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0f1114f2 0,#0f1114b0 38%,transparent 72%)}#v1 .feat>div{position:relative;z-index:1;padding:34px;max-width:480px}
+#v1 h1{font-size:40px;line-height:1.08;letter-spacing:-.02em;font-weight:800}#v1 .feat p{margin:12px 0 22px;color:#d5d9e2;line-height:1.55}
+.b1{display:inline-block;padding:13px 20px;border-radius:8px;font-weight:700;background:#0059ff}.b1:hover{background:#1f6dff}.b1.w{background:#ffffff24;margin-left:8px}.b1.w:hover{background:#ffffff3d}
+#v1 h2{font-size:22px;margin:34px 0 16px}#v1 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:18px}
+#v1 .c{background:#1d2027;border-radius:12px;overflow:hidden}#v1 .c:hover{background:#262a33}#v1 .c img{aspect-ratio:16/9;object-fit:cover;width:100%}#v1 .c div{padding:14px 16px 16px}#v1 .c b{font-size:17px}#v1 .c p{color:#a5abb8;font-size:14px;margin:4px 0 14px}
+#v1 .c button{width:100%;padding:10px;border-radius:7px;background:#2c313b;font-weight:700;font-size:14px}#v1 .c button:hover{background:#0059ff}
+
+/* 2: premium */
+#v2{font-family:Onest,sans-serif;background:radial-gradient(900px 520px at 50% 430px,#0a3fae 0,#06205c 38%,transparent 72%),#05070d}
+#v2 header{max-width:1120px;margin:auto;padding:24px 20px;display:flex;align-items:center;gap:30px}#v2 header img{height:26px}#v2 header nav{display:flex;gap:26px;margin:auto;color:#b4bccd}#v2 header a:hover{color:#fff}
+.b2{display:inline-block;padding:13px 24px;border-radius:99px;font-weight:600;background:#fff;color:#05070d}.b2:hover{background:#d9e5ff}.b2.o{background:#ffffff14;color:#fff;box-shadow:inset 0 0 0 1px #ffffff33}.b2.o:hover{background:#ffffff29}.b2.s{padding:10px 18px;font-size:15px}
+#v2 .h{text-align:center;padding:70px 20px 0;max-width:820px;margin:auto}#v2 h1{font-size:clamp(38px,6vw,68px);line-height:1.04;letter-spacing:-.035em;font-weight:700}#v2 .h p{margin:20px auto 30px;max-width:520px;font-size:19px;line-height:1.55;color:#c3cbdb}
+#v2 .fan{display:flex;justify-content:center;margin:56px auto 0;padding:0 20px 90px;max-width:1240px}#v2 .fan img{width:min(31%,360px);aspect-ratio:16/10;object-fit:cover;border-radius:18px;box-shadow:0 30px 70px #000a,0 0 0 1px #ffffff2b;margin:0 -3.2%;transition:transform .3s}
+#v2 .fan img:nth-child(1){transform:rotate(-9deg) translateY(46px) scale(.86)}#v2 .fan img:nth-child(2){transform:rotate(-4.5deg) translateY(14px) scale(.95);z-index:1}#v2 .fan img:nth-child(3){z-index:2;transform:scale(1.1)}#v2 .fan img:nth-child(4){transform:rotate(4.5deg) translateY(14px) scale(.95);z-index:1}#v2 .fan img:nth-child(5){transform:rotate(9deg) translateY(46px) scale(.86)}
+#v2 .w{max-width:1120px;margin:auto;padding:20px 20px 80px}#v2 h2{font-size:34px;letter-spacing:-.02em;margin-bottom:22px}#v2 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+#v2 .c{border-radius:20px;padding:10px;background:#0d121e;box-shadow:inset 0 0 0 1px #ffffff1a}#v2 .c:hover{box-shadow:inset 0 0 0 1px #5c94ff}#v2 .c img{border-radius:12px;aspect-ratio:16/9;object-fit:cover;width:100%}#v2 .c div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 10px 10px}#v2 .c b{font-size:18px;font-weight:600}#v2 .c p{color:#99a3b7;font-size:14px;margin-top:3px}
+
+/* 3: gaming */
+#v3{font-family:Barlow,sans-serif;background:#0b0c0f}#v3 .top{position:relative;overflow:hidden;min-height:640px}#v3 .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
+#v3 .top:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0b0c0fcc 0,#0b0c0f55 35%,#0b0c0f 100%),linear-gradient(90deg,#0b0c0fe6 0,#0b0c0f88 45%,transparent 80%)}#v3 .top>*:not(.bg){position:relative;z-index:1}
+#v3 header{max-width:1200px;margin:auto;padding:22px 20px;display:flex;align-items:center;gap:30px}#v3 header img{height:28px}#v3 header nav{display:flex;gap:26px;margin-right:auto;font-weight:600;font-size:17px}
+.b3{display:inline-block;font:italic 700 21px "Barlow Condensed",sans-serif;padding:13px 30px;background:#0059ff;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}.b3:hover{background:#2f78ff}.b3.w{background:#fff;color:#000}.b3.w:hover{background:#cfe0ff}.b3.s{font-size:18px;padding:9px 24px}
+#v3 .h{max-width:1200px;margin:auto;padding:90px 20px 70px}#v3 h1{font:italic 800 clamp(58px,9vw,124px)/.86 "Barlow Condensed",sans-serif;letter-spacing:-.01em;max-width:9em}#v3 .h p{font-size:20px;line-height:1.5;max-width:480px;margin:24px 0 30px}
+#v3 .w{max-width:1200px;margin:auto;padding:0 20px 80px}#v3 h2{font:italic 800 46px "Barlow Condensed",sans-serif;margin-bottom:18px}#v3 .g{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+#v3 .c{position:relative;grid-column:span 2;aspect-ratio:16/10;overflow:hidden;clip-path:polygon(0 0,100% 0,100% calc(100% - 26px),calc(100% - 26px) 100%,0 100%)}#v3 .c:nth-child(-n+2){grid-column:span 3}#v3 .c img{width:100%;height:100%;object-fit:cover}#v3 .c div{position:absolute;inset:auto 0 0;padding:60px 20px 18px;background:linear-gradient(transparent,#000d)}#v3 .c b{font:italic 700 30px/1 "Barlow Condensed",sans-serif}#v3 .c p{font-weight:500;margin-top:5px;color:#cfd4de}
+@media(max-width:800px){#v1.on{display:block}#v1 aside{flex-direction:row;align-items:center;overflow:auto;padding:12px}#v1 aside img{margin:0 10px}#v1 aside a{white-space:nowrap}#v1 aside .k{margin:0}#v1 main{padding:16px}#v1 .feat:after{background:linear-gradient(0deg,#0f1114f5 10%,transparent)}header nav{display:none!important}#v2 header{justify-content:space-between}#v2 .fan img{width:44%;margin:0 -9%}#v3 header{justify-content:space-between}#v3 .c,#v3 .c:nth-child(-n+2){grid-column:span 6}}
+</style></head><body>
+<div class="pick"><span>Wybierz wygląd:</span><button data-v="1" aria-pressed="true">1. Sklep z grami</button><button data-v="2" aria-pressed="false">2. Premium</button><button data-v="3" aria-pressed="false">3. Gaming</button></div>
+<div class="v on" id="v1"></div><div class="v" id="v2"></div><div class="v" id="v3"></div>
+<script>
+const u=h=>`https://tr.rbxcdn.com/180DAY-${h}/768/432/Image/Png/noFilter`;
+const G=[["Build an Army","e1876fdb31df50282abd2f3359daf295"],["Knife For Animals","ca547e116c6a2e47b6109678c0b9cb11"],["Snipe For Animals","c80b41dd2de15da63acde7543fc39762"],["Village Incremental","46470ed25b2ddd01df57dc8948ea495a"],["Throw An Egg Into Space","27abc9b5312dd3548cb4789b22d71b0e"]].map(([n,h])=>({n,i:u(h)}));
+const logo='<img src="/logo.png" alt="NEXUS HUB">',img=g=>`<img src="${g.i}" alt="">`;
+v1.innerHTML=`<aside>${logo}<a class="on">Home</a><a>Scripts</a><a>How it works</a><a>Community</a><a>Support</a><a class="k">Get key</a></aside><main><section class="feat">${img(G[4])}<div><h1>${G[4].n}</h1><p>Auto farm menu for PC and mobile. The loader finds your game and starts the right version.</p><button class="b1">Copy loader</button><button class="b1 w">Details</button></div></section><h2>All games</h2><div class="g">${G.map(g=>`<article class="c">${img(g)}<div><b>${g.n}</b><p>Version 1.0, PC and mobile</p><button>Copy loader</button></div></article>`).join("")}</div></main>`;
+v2.innerHTML=`<header>${logo}<nav><a>Scripts</a><a>How it works</a><a>Community</a></nav><a class="b2 s">Get key</a></header><section class="h"><h1>One loader for all your games</h1><p>Paste it once. It finds the game you are in and starts the right script.</p><button class="b2">Copy loader</button> <button class="b2 o">Get a key</button></section><div class="fan">${[1,3,4,0,2].map(i=>img(G[i])).join("")}</div><section class="w"><h2>Scripts</h2><div class="g">${G.map(g=>`<article class="c">${img(g)}<div><span><b>${g.n}</b><p>PC and mobile</p></span><button class="b2 o s">Copy</button></div></article>`).join("")}</div></section>`;
+v3.innerHTML=`<div class="top"><img class="bg" src="${G[0].i}" alt=""><header>${logo}<nav><a>Scripts</a><a>How it works</a><a>Community</a></nav><a class="b3 s">Get key</a></header><section class="h"><h1>Run any game with one loader</h1><p>Copy it, paste it into your executor and play. PC and mobile.</p><button class="b3">Copy loader</button> <button class="b3 w">Get a key</button></section></div><section class="w"><h2>Pick your game</h2><div class="g">${G.map(g=>`<article class="c">${img(g)}<div><b>${g.n}</b><p>Version 1.0</p></div></article>`).join("")}</div></section>`;
+const show=n=>{document.querySelectorAll(".v").forEach(e=>e.classList.toggle("on",e.id==="v"+n));document.querySelectorAll(".pick button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===n));scrollTo(0,0)};
+document.querySelectorAll(".pick button").forEach(b=>b.onclick=()=>{show(b.dataset.v);location.hash=b.dataset.v});
+const go=()=>{const h=location.hash.slice(1);if("123".includes(h)&&h)show(h)};onhashchange=go;go();
+</script></body></html>
