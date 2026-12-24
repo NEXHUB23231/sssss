@@ -89,7 +89,7 @@ function ScriptDetails({ s }: { s: Script }) {
               <h2 className="text-lg font-semibold">Loader</h2>
               <CopyButton text={loaderCode(s)} label="Copy loader" done="Copied" kind="main" small />
             </div>
-            <code className="block overflow-x-auto rounded-md bg-black/40 p-4 font-mono text-sm">{loaderCode(s)}</code>
+            <code className="block break-all rounded-md bg-black/40 p-4 font-mono text-sm">{loaderCode(s)}</code>
             {s.needs_key && <p className="mt-3 text-sm text-mute">{s.place_ids.length > 0 && "The same loader works in every game here. "}It asks for a key. <Link to="/key" className="text-link hover:underline">Get one here</Link>, no account needed.</p>}
           </Card>
           <Card><h2 className="mb-3 text-lg font-semibold">About</h2><p className="whitespace-pre-wrap break-words text-mute">{s.description || "No description yet."}</p></Card>

@@ -43,7 +43,7 @@
 @utility field {
   @apply w-full rounded-md border border-line2 bg-bg px-3.5 py-2.5 text-ink transition-colors placeholder:text-faint hover:border-white/50 focus:border-white focus:outline-none;
 }
-/* breaks out of the page column to the full window width */
-@utility bleed { margin-inline: calc(50% - 50vw); padding-inline: max(1.25rem, calc(50vw - 34.75rem)); }
+/* paints the section's colour across the whole window, content stays in the column */
+@utility bleed { box-shadow: 0 0 0 100vmax var(--brand); clip-path: inset(0 -100vmax); }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

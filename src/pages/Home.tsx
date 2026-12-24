@@ -69,7 +69,7 @@ export function Home() {
               <CopyButton text={loaderCode()} label="Copy loader" kind="white" />
               <Link to="/key" className="inline-flex min-h-12 items-center rounded-md border-2 border-current px-5 font-semibold transition-colors hover:bg-white/15">Get a key</Link>
             </div>
-            <code tabIndex={0} aria-label="Loader code" className="mt-6 block overflow-x-auto whitespace-nowrap rounded-md bg-black/25 px-4 py-3 font-mono text-sm">{loaderCode()}</code>
+            <code className="mt-6 block break-all rounded-md bg-black/25 px-4 py-3 font-mono text-sm">{loaderCode()}</code>
           </div>
           <LoaderPreview scripts={scripts.data ?? []} />
         </div>
@@ -109,7 +109,7 @@ export function HowItWorks() {
       <h1 className="text-4xl font-extrabold sm:text-5xl">How it works</h1>
       <Card className="mt-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Loader for every game</h2><CopyButton text={loaderCode()} label="Copy loader" done="Copied" kind="main" small /></div>
-        <code className="block overflow-x-auto rounded-md bg-black/40 p-4 font-mono text-sm">{loaderCode()}</code>
+        <code className="block break-all rounded-md bg-black/40 p-4 font-mono text-sm">{loaderCode()}</code>
       </Card>
       <ol className="mt-10 divide-y divide-line border-y border-line">
         {steps.map(([title, text], i) => (
