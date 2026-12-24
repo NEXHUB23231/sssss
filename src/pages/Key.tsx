@@ -104,8 +104,8 @@ function Checkpoints() {
     if (ran.current) return; // a checkpoint return may only be reported once
     ran.current = true;
     void (async () => {
-      const s = params.get("s") ?? recall(), pass = params.get("pass");
-      const proof = params.get("token") ?? "";
+      const s = params.get("s") ?? recall(), pass = params.get("pass") ?? "";
+      const proof = params.get("token") ?? params.get("hash") ?? "";
       if (params.size) setParams({}, { replace: true }); // keep one-time codes out of the address bar
       try {
         setPlans(await ask<Plans>("plans"));
@@ -115,7 +115,7 @@ function Checkpoints() {
       }
       if (!s) return;
       try {
-        if (pass) await ask("finish", { s, pass, token: proof }).catch((e: Error) => toast(e.message, true));
+        if (pass || proof) await ask("finish", { s, pass, token: proof }).catch((e: Error) => toast(e.message, true));
         const now = await ask<Progress>("status", { s });
         if (now.expires_at && Date.parse(now.expires_at) <= Date.now()) { remember(null); return; }
         remember(s); setToken(s); setState(now);

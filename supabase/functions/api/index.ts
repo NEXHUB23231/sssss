@@ -8,10 +8,10 @@
 //   /api/key/start[?device=]                 new key session (the loader sends its HWID)
 //   /api/key/status?s=                       progress, and the key once it is ready
 //   /api/key/open?s=&hours=24|48             link of the next checkpoint
-//   /api/key/finish?s=&pass=[&token=]        return visit from a checkpoint
+//   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
-import { lockerLink, workinkProof } from "./providers.ts";
+import { linkvertiseProof, lockerLink, workinkProof } from "./providers.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
       if (!r.link) return json(r); // the key, or an error
       const back = `${settings.site_url}/key?s=${q("s")}&pass=${r.pass}`;
       try {
-        const secret = r.provider === "lootlabs" ? await db("rpc/key_secret", {}) : "";
+        const secret = await db("rpc/key_secret", { p_provider: r.provider });
         return json({ ok: true, url: await lockerLink(r.provider, r.link, back, secret) });
       } catch (e) {
         console.error(e);
@@ -84,7 +84,8 @@ Deno.serve(async (req) => {
       const args = { p_token: q("s"), p_pass: q("pass") };
       const expect = await db("rpc/key_expect", args);
       if (!expect.ok) return json(expect);
-      const w = expect.provider === "workink" ? await workinkProof(q("token")) : null;
+      const w = expect.provider === "workink" ? await workinkProof(q("token"))
+        : expect.provider === "linkvertise" ? await linkvertiseProof(q("token", 200), await db("rpc/key_secret", { p_provider: "linkvertise" })) : null;
       return json(await db("rpc/key_pass", { ...args, p_proof: w?.proof ?? "", p_link_id: w?.link ?? "" }));
     }
     return fail("Unknown address");
