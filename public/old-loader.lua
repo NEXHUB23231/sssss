@@ -1,6 +1,6 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS: message for people who still run the OLD loader
-	Put this file where the old loader is, in place of the whole old code.
+	NEXUS SCRIPTS: message for people who still run the OLD loader (v8 on Junkie)
+	Served at https://nexsushub-scripts.vercel.app/old-loader.lua
 	It shows the new loader's code with a copy button, and can start it right away.
 =========================================================================== ]]
 
