@@ -26,7 +26,7 @@ export async function lockerLink(provider: string, link: string, back: string, s
   if (!secret) throw new Error("lootlabs: no API token saved");
   const r = await get(`${LOOTLABS}/url_encryptor`, {
     method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json" },
+    headers: { "content-type": "application/json", accept: "application/json", authorization: `Bearer ${secret}` },
     body: JSON.stringify({ destination_url: back, api_token: secret }),
   });
   if (!r?.message || r.type === "error") throw new Error(`lootlabs: ${r?.message ?? "no answer"}`);
