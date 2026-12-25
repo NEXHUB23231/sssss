@@ -48,7 +48,7 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
         {k.roblox_id ? <Account id={k.roblox_id} name={k.roblox_name} /> : <span className="text-mute">Works in every script</span>}
         <Badge tone="active">Active</Badge>
       </div>
-      <div className="mt-5 flex items-center gap-3 rounded-2xl border border-line2 bg-black/40 p-3 pl-4 max-sm:flex-col max-sm:items-stretch sm:pl-5">
+      <div className="mt-5 flex items-center gap-3 rounded-2xl border border-line2 bg-[#050d21]/70 p-3 pl-4 max-sm:flex-col max-sm:items-stretch sm:pl-5">
         <code className="min-w-0 flex-1 font-mono text-lg [overflow-wrap:anywhere] font-semibold sm:text-xl">{k.key}</code>
         <CopyButton text={k.key} label="Copy key" done="Copied" kind="main" small />
       </div>
@@ -57,7 +57,7 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
           <span key={label} className="min-w-12"><span className="block text-3xl font-semibold leading-none tabular-nums">{String(Math.floor(left / ms) % mod).padStart(2, "0")}</span><span className="mt-1 block text-sm text-mute">{label}</span></span>))}</div>
         <span className="text-sm text-mute">Works until {dateTime(k.expires_at)}</span>
       </div>
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-brand" style={{ width: `${(left / total) * 100}%` }} /></div>
+      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-beam" style={{ width: `${(left / total) * 100}%` }} /></div>
     </div>
   );
 }
@@ -70,8 +70,8 @@ function Path({ done, total, hours, service }: { done: number; total: number; ho
       const last = i === total, ready = i < done, next = i === done;
       return (
         <li key={name} aria-current={next ? "step" : undefined} className={`relative flex items-center gap-4 pb-6 last:pb-0 ${ready || next ? "" : "text-mute"}`}>
-          {!last && <span aria-hidden="true" className={`absolute bottom-0 left-[1.1875rem] top-10 w-0.5 ${ready ? "bg-white" : "bg-white/15"}`} />}
-          <span className={`grid size-10 shrink-0 place-items-center rounded-full border-2 font-semibold tabular-nums ${ready || (last && next) ? "border-white bg-white text-black" : next ? "border-white" : "border-white/20"}`}>
+          {!last && <span aria-hidden="true" className={`absolute bottom-0 left-[1.1875rem] top-10 w-0.5 ${ready ? "bg-[#64d2ff]" : "bg-white/15"}`} />}
+          <span className={`grid size-10 shrink-0 place-items-center rounded-full border-2 font-semibold tabular-nums ${ready || (last && next) ? "border-transparent bg-brand bg-origin-border text-white" : next ? "border-[#64d2ff] shadow-[0_0_0_5px_#64d2ff26]" : "border-white/20"}`}>
             {last ? <KeyRound size={18} aria-hidden="true" /> : ready ? <Check size={20} strokeWidth={3} aria-label="Done" /> : i + 1}</span>
           <span className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{name}</span>
             <span className="text-sm text-mute">{last ? "Opens every script" : ready ? "Done" : next ? "Next" : "Waiting"}</span></span>

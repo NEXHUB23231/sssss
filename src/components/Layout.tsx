@@ -19,7 +19,7 @@ function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-bg/75 backdrop-blur-xl">
       <div className="mx-auto flex h-18 max-w-6xl items-center gap-4 px-5">
-        <Link to="/" aria-label="NEXUS SCRIPTS home" className="shrink-0"><img src="/logo-grey.png" alt="" width={1598} height={298} className="h-6 w-auto max-[400px]:h-5 sm:h-7" /></Link>
+        <Link to="/" aria-label="NEXUS SCRIPTS home" className="shrink-0"><img src="/logo.png" alt="" width={1598} height={298} className="h-6 w-auto max-[400px]:h-5 sm:h-7" /></Link>
         <nav aria-label="Main" className="mx-auto hidden gap-1 lg:flex">{links}</nav>
         <div className="flex items-center gap-2 max-lg:ml-auto">
           <LinkButton to="/key" small className="max-[360px]:hidden">Get key</LinkButton>
@@ -41,7 +41,7 @@ function Footer() {
   const { settings } = useApp();
   return (
     <footer className="mt-24 border-t border-line text-sm text-mute"><div className="mx-auto max-w-6xl px-5 py-10">
-      <img src="/logo-grey.png" alt="NEXUS HUB" className="mb-6 h-8 w-auto opacity-90" />
+      <img src="/logo.png" alt="NEXUS HUB" className="mb-6 h-8 w-auto opacity-90" />
       <div className="flex flex-wrap items-center justify-between gap-6">
       <p className="max-w-md">NEXUS SCRIPTS is an independent project and is not affiliated with Roblox Corporation. Using scripts can break the Roblox Terms of Use, so your account may be at risk.</p>
       <nav aria-label="Footer" className="flex flex-wrap gap-5">
