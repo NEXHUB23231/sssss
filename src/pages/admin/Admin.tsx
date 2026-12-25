@@ -1,5 +1,5 @@
 import { SERVICE, ServiceIcon, type Offer, type Service } from "../../components/Service";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { rpc, run, supabase } from "../../lib/supabase";
@@ -38,22 +38,39 @@ export default function Admin() {
   );
 }
 
+/** Fresh numbers every 20 seconds while the tab is open. */
+function useEvery20s(...reload: (() => Promise<void>)[]) {
+  const latest = useRef(reload);
+  useEffect(() => { latest.current = reload; });
+  useEffect(() => { const t = setInterval(() => { if (!document.hidden) latest.current.forEach((f) => void f()); }, 20_000); return () => clearInterval(t); }, []);
+}
+
 // ------------------------------------------------------------------ statistics
-type Stats = { users: number; users_week: number; active_keys: number; loads: number; pending: number; tickets: number; keys_by_day: { day: string; n: number }[]; top_scripts: { name: string; loads: number }[] };
+type Stats = { users: number; users_week: number; active_keys: number; loads: number; pending: number; tickets: number; keys_by_day: { day: string; n: number }[] };
 function Statistics() {
   const load = useLoad(() => rpc<Stats>("admin_stats"));
+  const scripts = useLoad(() => run<Script[]>(supabase.from("scripts").select().eq("status", "published").order("loads", { ascending: false }).order("name").limit(1000)));
+  const covers = useCovers();
+  useEvery20s(load.reload, scripts.reload);
+  const list = scripts.data, top = Math.max(1, ...(list ?? []).map((t) => t.loads));
   return <Loaded load={load}>{(s) => {
     const facts: [string, number][] = [["Users", s.users], ["New this week", s.users_week], ["Active keys", s.active_keys], ["Script loads", s.loads], ["Open tickets", s.tickets]];
-    const max = Math.max(1, ...s.keys_by_day.map((d) => d.n)), top = Math.max(1, ...s.top_scripts.map((t) => t.loads));
+    const max = Math.max(1, ...s.keys_by_day.map((d) => d.n));
     return (
       <div className="space-y-5">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k} className="panel flex flex-col-reverse rounded-2xl p-5"><dt className="text-sm text-mute">{k}</dt><dd className="font-display text-3xl font-bold">{v.toLocaleString("en-US")}</dd></div>)}</dl>
-        <div className="grid gap-5 lg:grid-cols-2">
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
           <Card><h2 className="mb-5 text-lg font-semibold">Keys generated, last 14 days</h2>
             <ol className="flex h-40 items-end gap-1.5">{s.keys_by_day.map((d) => (
               <li key={d.day} title={`${date(d.day)}: ${d.n}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><span className="text-xs text-mute">{d.n || ""}</span><span className="w-full rounded-t bg-brand" style={{ height: `${(d.n / max) * 78}%`, minHeight: 2 }} /><span className="text-xs text-mute">{Number(d.day.slice(8))}</span></li>))}</ol></Card>
           <Card><h2 className="mb-5 text-lg font-semibold">Most loaded scripts</h2>
-            {s.top_scripts.length === 0 ? <p className="text-mute">Nobody has run a script yet.</p> : <ul className="space-y-3">{s.top_scripts.map((t) => <li key={t.name}><p className="mb-1 flex justify-between gap-3"><span>{t.name}</span><span className="text-mute">{t.loads}</span></p><div className="h-1.5 rounded bg-brand" style={{ width: `${(t.loads / top) * 100}%` }} /></li>)}</ul>}</Card>
+            {!list ? <p className="text-mute">{scripts.error || "Loading"}</p> : <ol className="space-y-4">{list.map((t, i) => (
+              <li key={t.id} className="flex items-center gap-3">
+                <span className="w-6 shrink-0 text-center font-semibold tabular-nums text-mute">{i + 1}</span><Picture src={covers[t.slug]} />
+                <span className="min-w-0 flex-1"><span className="flex justify-between gap-3"><span className="truncate font-medium">{t.name}</span><span className="shrink-0 tabular-nums">{t.loads.toLocaleString("en-US")} <span className="text-mute">{t.loads === 1 ? "load" : "loads"}</span></span></span>
+                  <span className="mt-1.5 block h-1.5 rounded bg-white/[0.07]"><span className="block h-full rounded bg-brand" style={{ width: `${(t.loads / top) * 100}%` }} /></span>
+                  <span className="mt-1 block text-xs text-mute">{t.last_used_at ? `Last used ${ago(t.last_used_at)}` : "Not used since tracking started"}</span></span>
+              </li>))}</ol>}</Card>
         </div>
       </div>);
   }}</Loaded>;
@@ -241,6 +258,7 @@ function Keys() {
 type Use = { device: string; loads: number; last_used: string; script: { name: string; slug: string; game_name: string }; key: { key: string; roblox_id: string | null; roblox_name: string | null; key_devices: Device[] } };
 function Activity() {
   const load = useLoad(() => run<Use[]>(supabase.from("key_scripts").select("device, loads, last_used, script:scripts(name, slug, game_name), key:access_keys(key, roblox_id, roblox_name, key_devices(device, roblox_id, roblox_name, executor, last_seen))").order("last_used", { ascending: false }).limit(100) as never));
+  useEvery20s(load.reload);
   const covers = useCovers();
   const rows = (load.data ?? []).map((u) => { const d = u.key.key_devices.find((x) => x.device === u.device); return { ...u, id: d?.roblox_id ?? u.key.roblox_id, name: d?.roblox_name ?? u.key.roblox_name, executor: d?.executor }; });
   const avatars = useAvatars(rows.flatMap((r) => r.id ?? []));
