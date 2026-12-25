@@ -10,8 +10,8 @@ import { CopyButton } from "./ui";
 export function Cover({ script, className = "", eager }: { script: Script; className?: string; eager?: boolean }) {
   const src = useCovers()[script.slug];
   return (
-    <span className={`grid aspect-video w-full place-items-center overflow-hidden bg-[#12233f] ${className}`}>
-      {src ? <img src={src} alt="" width={768} height={432} loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" className="size-full object-cover" />
+    <span className={`grid aspect-video w-full place-items-center overflow-hidden bg-white/[0.07] ${className}`}>
+      {src ? <img src={src} alt="" width={768} height={432} loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" className="size-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transform-none" />
         : <span className="px-4 text-center text-lg font-semibold text-white/60">{script.game_name || script.name}</span>}
     </span>
   );
@@ -31,7 +31,7 @@ export function ScriptCard({ script: s }: { script: Script }) {
   const game = s.game_name && s.game_name !== s.name ? `${s.game_name}, ` : "";
   const premiere = useCountdown(s);
   return (
-    <li className="panel group relative flex flex-col p-2.5 transition-colors hover:border-link/70">
+    <li className="panel group relative flex flex-col p-2.5 transition hover:-translate-y-1 hover:border-brand/70 motion-reduce:transform-none">
       <div className="relative">
         <Cover script={s} className="rounded-xl" />
         <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium">{s.needs_key ? <><KeyRound size={12} className="text-warn" />Key</> : <span className="text-ok">No key</span>}</span>

@@ -40,17 +40,16 @@ function Navbar() {
 function Footer() {
   const { settings } = useApp();
   return (
-    <footer className="mt-24 border-t border-line text-sm text-mute"><div className="mx-auto max-w-6xl px-5 py-10">
-      <img src="/logo.png" alt="NEXUS HUB" className="mb-6 h-8 w-auto opacity-90" />
-      <div className="flex flex-wrap items-center justify-between gap-6">
-      <p className="max-w-md">NEXUS SCRIPTS is an independent project and is not affiliated with Roblox Corporation. Using scripts can break the Roblox Terms of Use, so your account may be at risk.</p>
-      <nav aria-label="Footer" className="flex flex-wrap gap-5">
-        <Link className="hover:text-ink" to="/scripts">Scripts</Link>
-        <Link className="hover:text-ink" to="/account/support">Support</Link>
-        {settings?.discord_url && <a className="hover:text-ink" href={settings.discord_url} target="_blank" rel="noreferrer">Discord</a>}
-        {settings?.youtube_url && <a className="hover:text-ink" href={settings.youtube_url} target="_blank" rel="noreferrer">YouTube</a>}
-      </nav>
+    <footer className="mt-24 border-t border-line bg-black/20 text-mute"><div className="mx-auto max-w-6xl px-5 py-12">
+      <div className="grid gap-10 sm:grid-cols-[1.6fr_1fr_1fr]">
+        <div><img src="/logo.png" alt="NEXUS HUB" className="h-8 w-auto" /><p className="mt-5 max-w-sm">Scripts for Roblox games, one loader and one key.</p></div>
+        <nav aria-label="Website"><p className="mb-3 font-semibold text-ink">Website</p><ul className="space-y-2">{[...LINKS.slice(1), ["/key", "Get key"]].map(([to, label]) => <li key={to}><Link className="hover:text-ink" to={to}>{label}</Link></li>)}</ul></nav>
+        <nav aria-label="Help"><p className="mb-3 font-semibold text-ink">Help</p><ul className="space-y-2">
+          <li><Link className="hover:text-ink" to="/account/support">Support</Link></li><li><Link className="hover:text-ink" to="/account">Your account</Link></li>
+          {settings?.discord_url && <li><a className="hover:text-ink" href={settings.discord_url} target="_blank" rel="noreferrer">Discord</a></li>}
+          {settings?.youtube_url && <li><a className="hover:text-ink" href={settings.youtube_url} target="_blank" rel="noreferrer">YouTube</a></li>}</ul></nav>
       </div>
+      <p className="mt-10 border-t border-line pt-6 text-sm">NEXUS SCRIPTS is an independent project and is not affiliated with Roblox Corporation. Using scripts can break the Roblox Terms of Use, so your account may be at risk.</p>
     </div></footer>
   );
 }

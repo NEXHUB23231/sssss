@@ -123,9 +123,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [userId, refresh]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = profile?.theme ?? "nexus";
     document.documentElement.dataset.compact = String(profile?.compact ?? false);
-  }, [profile?.theme, profile?.compact]);
+  }, [profile?.compact]);
+  const look = settings?.look;
+  useEffect(() => {
+    if (!look) return;
+    document.documentElement.dataset.look = look;
+    try { localStorage.setItem("nexus-look", look); } catch { /* private mode */ }
+  }, [look]);
 
   return (
     <AppContext.Provider value={{ ready, session, profile, settings, unread, refresh, reloadSettings }}>

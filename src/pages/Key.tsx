@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
+import { Captcha } from "../components/Captcha";
 import { hasAdBlocker } from "../lib/adblock";
 import { Check, KeyRound, ShieldAlert } from "lucide-react";
 import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
@@ -48,7 +49,7 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
         {k.roblox_id ? <Account id={k.roblox_id} name={k.roblox_name} /> : <span className="text-mute">Works in every script</span>}
         <Badge tone="active">Active</Badge>
       </div>
-      <div className="mt-5 flex items-center gap-3 rounded-2xl border border-line2 bg-[#040a15]/70 p-3 pl-4 max-sm:flex-col max-sm:items-stretch sm:pl-5">
+      <div className="mt-5 flex items-center gap-3 rounded-2xl border border-line2 bg-[#060709]/70 p-3 pl-4 max-sm:flex-col max-sm:items-stretch sm:pl-5">
         <code className="min-w-0 flex-1 font-mono text-lg [overflow-wrap:anywhere] font-semibold sm:text-xl">{k.key}</code>
         <CopyButton text={k.key} label="Copy key" done="Copied" kind="main" small />
       </div>
@@ -70,8 +71,8 @@ function Path({ done, total, hours, service }: { done: number; total: number; ho
       const last = i === total, ready = i < done, next = i === done;
       return (
         <li key={name} aria-current={next ? "step" : undefined} className={`relative flex items-center gap-4 pb-6 last:pb-0 ${ready || next ? "" : "text-mute"}`}>
-          {!last && <span aria-hidden="true" className={`absolute bottom-0 left-[1.1875rem] top-10 w-0.5 ${ready ? "bg-[#a6d6fb]" : "bg-white/15"}`} />}
-          <span className={`grid size-10 shrink-0 place-items-center rounded-full border-2 font-semibold tabular-nums ${ready || (last && next) ? "border-transparent bg-brand bg-origin-border text-onbrand" : next ? "border-[#a6d6fb] shadow-[0_0_0_5px_#a6d6fb26]" : "border-white/20"}`}>
+          {!last && <span aria-hidden="true" className={`absolute bottom-0 left-[1.1875rem] top-10 w-0.5 ${ready ? "bg-brand" : "bg-white/15"}`} />}
+          <span className={`grid size-10 shrink-0 place-items-center rounded-full border-2 font-semibold tabular-nums ${ready || (last && next) ? "border-transparent bg-brand bg-origin-border text-onbrand" : next ? "border-brand shadow-[0_0_0_5px_color-mix(in_oklab,var(--brand)_16%,transparent)]" : "border-white/20"}`}>
             {last ? <KeyRound size={18} aria-hidden="true" /> : ready ? <Check size={20} strokeWidth={3} aria-label="Done" /> : i + 1}</span>
           <span className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{name}</span>
             <span className="text-sm text-mute">{last ? "Opens every script" : ready ? "Done" : next ? "Next" : "Waiting"}</span></span>
@@ -137,9 +138,11 @@ export function KeyPage() {
 }
 
 type Wall = { vpn: boolean; adblock: boolean };
+type Guard = Wall & { captcha: boolean };
 /** What the visitor has to turn off before a checkpoint opens. The server checks the VPN again on its own. */
-async function findWall(): Promise<Wall | undefined> {
-  const [guard, adblock] = await Promise.all([ask<Wall>("guard"), hasAdBlocker()]);
+async function findWall(onGuard?: (g: Guard) => void): Promise<Wall | undefined> {
+  const [guard, adblock] = await Promise.all([ask<Guard>("guard"), hasAdBlocker()]);
+  onGuard?.(guard);
   const wall = { vpn: guard.vpn, adblock: guard.adblock && adblock };
   return wall.vpn || wall.adblock ? wall : undefined;
 }
@@ -168,6 +171,8 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   const [state, setState] = useState<Progress>();
   const [error, setError] = useState("");
   const [wall, setWall] = useState<Wall>();
+  const [captcha, setCaptcha] = useState(false);
+  const [human, setHuman] = useState(false);
   const [choice, setChoice] = useState<Service>();
   const [hours, setHours] = useState<24 | 48>(24);
   const [editing, setEditing] = useState(false);
@@ -178,7 +183,7 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   useEffect(() => {
     if (ran.current) return; // a checkpoint return may only be reported once
     ran.current = true;
-    findWall().then(setWall).catch(() => {});
+    findWall((g) => setCaptcha(g.captcha)).then(setWall).catch(() => {});
     void (async () => {
       const s = params.get("s") ?? recall(), pass = params.get("pass") ?? "";
       const proof = params.get("token") ?? params.get("hash") ?? "";
@@ -206,22 +211,25 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   useEffect(() => { if (key && userId) rpc("check_key", { p_key: key }).then(() => attached.current?.()).catch(() => {}); }, [key, userId]);
 
   const service = plans?.services.find((x) => x.id === choice) ?? plans?.services[0];
+  const session = async () => {
+    const s = token ?? (await ask<{ token: string }>("start")).token;
+    remember(s); setToken(s);
+    return s;
+  };
   const open = (hours: number) => act(async () => {
     const now = await findWall();
     if (now) { setWall(now); return; }
-    const s = token ?? (await ask<{ token: string }>("start")).token;
-    remember(s); setToken(s);
+    const s = await session();
     const r = await ask<{ url?: string } & Progress>("open", { s, hours: String(hours), provider: service?.id ?? "" });
     if (r.url) window.location.href = r.url;
     else setState(r);
   });
   const find = (name: string) => act(async () => {
-    const s = token ?? (await ask<{ token: string }>("start")).token;
-    remember(s); setToken(s);
+    const s = await session();
     setState(await ask<Progress>("account", { s, name }));
     setEditing(false);
   });
-  const reset = () => { remember(null); setToken(null); setState(undefined); };
+  const reset = () => { setHuman(false); remember(null); setToken(null); setState(undefined); };
 
   if (error) return <Empty title="Keys are not available">{error}</Empty>;
   if (!plans) return <Loading />;
@@ -255,8 +263,9 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
     <TwoColumns side={<Card>
       <h2 className="mb-5 text-lg font-semibold">Your way to the key</h2>
       <Path done={0} total={steps} hours={hours} service={service.id} />
-      <Button className="mt-6 w-full" busy={busy} disabled={!known} onClick={() => open(hours)}>Open {steps > 1 ? "checkpoint 1" : "the checkpoint"}</Button>
-      <p className="mt-3 text-center text-sm text-mute">{known ? `${SERVICE[service.id].name} brings you back here by itself.` : "Add your Roblox username first."}</p>
+      {captcha && <div className="mt-6"><Captcha passed={human} onPass={() => setHuman(true)} start={session} ask={ask} /></div>}
+      <Button className="mt-4 w-full" busy={busy} disabled={!known || (captcha && !human)} onClick={() => open(hours)}>Open {steps > 1 ? "checkpoint 1" : "the checkpoint"}</Button>
+      <p className="mt-3 text-center text-sm text-mute">{!known ? "Add your Roblox username first." : captcha && !human ? "Tick the box to open it." : `${SERVICE[service.id].name} brings you back here by itself.`}</p>
     </Card>}>
       <section className="panel divide-y divide-line">
         <div className="p-5 sm:p-7">{known

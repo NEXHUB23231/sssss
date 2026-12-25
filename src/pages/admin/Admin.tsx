@@ -1,42 +1,58 @@
 import { SERVICE, ServiceIcon, type Offer, type Service } from "../../components/Service";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Activity as Pulse, BarChart3, Code2, Globe2, KeyRound, LifeBuoy, Megaphone, Play, Plus, Route, Settings as Gear, Users as People, type LucideIcon } from "lucide-react";
 import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
 import { ExecutorName } from "../../components/Executor";
 import { WorldMap } from "../../components/WorldMap";
-import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
+import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Look, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, useTitle } from "../../components/ui";
 import { useCovers } from "../../lib/covers";
 import { RobloxAvatar, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
 
 // The server checks every action again; hiding tabs here is only for convenience.
-const TABS = [
-  ["stats", "Statistics", Statistics, false], ["tickets", "Tickets", Tickets, false],
-  ["scripts", "Scripts", Scripts, true], ["users", "Users", Users, true], ["keys", "Keys", Keys, true], ["activity", "Activity", Activity, true],
-  ["checkpoints", "Checkpoints", Checkpoints, true],
-  ["announcements", "Announcements", Announcements, true], ["settings", "Settings", SiteSettings, true],
-] as const;
+type Tab = { id: string; label: string; about: string; icon: LucideIcon; view: () => ReactNode; staff?: boolean };
+const GROUPS: { name: string; tabs: Tab[] }[] = [
+  { name: "Today", tabs: [
+    { id: "stats", label: "Overview", about: "How the site is doing. The numbers refresh by themselves.", icon: BarChart3, view: Overview, staff: true },
+    { id: "activity", label: "Activity", about: "Who started which script, newest first.", icon: Pulse, view: Activity },
+    { id: "tickets", label: "Tickets", about: "Questions from members.", icon: LifeBuoy, view: Tickets, staff: true }] },
+  { name: "People", tabs: [
+    { id: "keys", label: "Keys", about: "Every key, the player it belongs to and the device it is locked to.", icon: KeyRound, view: Keys },
+    { id: "users", label: "Users", about: "Accounts on this website.", icon: People, view: Users }] },
+  { name: "Website", tabs: [
+    { id: "scripts", label: "Scripts", about: "Add scripts, set their status and plan premieres.", icon: Code2, view: Scripts },
+    { id: "announcements", label: "Announcements", about: "News for the home page and the loader.", icon: Megaphone, view: Announcements },
+    { id: "checkpoints", label: "Checkpoints", about: "The links people finish to get a key.", icon: Route, view: Checkpoints },
+    { id: "settings", label: "Settings", about: "Colours, protection and links.", icon: Gear, view: SiteSettings }] },
+];
 const must = (error: { message: string } | null) => { if (error) throw new Error(error.message); };
 
 export default function Admin() {
   const { tab = "stats" } = useParams();
   const { profile } = useApp();
-  const tabs = TABS.filter((t) => !t[3] || profile!.role === "admin");
-  const current = tabs.find((t) => t[0] === tab);
-  useTitle("Admin");
+  const groups = GROUPS.map((g) => ({ ...g, tabs: g.tabs.filter((t) => t.staff || profile!.role === "admin") })).filter((g) => g.tabs.length);
+  const current = groups.flatMap((g) => g.tabs).find((t) => t.id === tab);
+  useTitle(current ? `${current.label}, admin` : "Admin");
   if (!current) return <Navigate to="/admin" replace />;
-  const Tab = current[2];
   return (
-    <>
-      <h1 className="text-3xl font-bold">Admin panel</h1>
-      <nav aria-label="Admin" className="panel my-6 flex flex-wrap gap-1 rounded-2xl p-2">
-        {tabs.map(([id, label]) => <NavLink key={id} to={id === "stats" ? "/admin" : `/admin/${id}`} end className={({ isActive }) => `shrink-0 rounded-xl px-3.5 py-2 font-medium ${isActive ? "bg-brand/20" : "text-mute hover:text-ink"}`}>{label}</NavLink>)}
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
+      <nav aria-label="Admin" className="panel p-3 max-lg:grid max-lg:grid-cols-3 max-lg:gap-1 sm:max-lg:grid-cols-5 lg:sticky lg:top-24">
+        {groups.map((g) => (
+          <div key={g.name} className="max-lg:contents lg:not-first:mt-5">
+            <p className="mb-1.5 px-3 text-sm text-faint max-lg:hidden">{g.name}</p>
+            {g.tabs.map(({ id, label, icon: Icon }) => (
+              <NavLink key={id} to={id === "stats" ? "/admin" : `/admin/${id}`} end className={({ isActive }) => `flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-medium transition-colors max-lg:flex-col max-lg:gap-1 max-lg:px-1 max-lg:text-center max-lg:text-xs ${isActive ? "bg-brand text-onbrand" : "text-mute hover:bg-white/[0.06] hover:text-ink"}`}>
+                <Icon size={18} aria-hidden="true" className="shrink-0" />{label}</NavLink>))}
+          </div>))}
       </nav>
-      <Tab />
-    </>
+      <div className="min-w-0">
+        <header className="mb-6"><h1 className="text-3xl font-semibold sm:text-4xl">{current.label}</h1><p className="mt-1.5 text-mute">{current.about}</p></header>
+        <current.view />
+      </div>
+    </div>
   );
 }
 
@@ -47,26 +63,46 @@ function useEvery20s(...reload: (() => Promise<void>)[]) {
   useEffect(() => { const t = setInterval(() => { if (!document.hidden) latest.current.forEach((f) => void f()); }, 20_000); return () => clearInterval(t); }, []);
 }
 
-// ------------------------------------------------------------------ statistics
+// ------------------------------------------------------------------ overview
 type Stats = { users: number; users_week: number; active_keys: number; loads: number; pending: number; tickets: number; keys_by_day: { day: string; n: number }[] };
-function Statistics() {
+function Tile({ icon: Icon, value, label, more }: { icon: LucideIcon; value: number; label: string; more: string }) {
+  return (
+    <div className="panel p-5">
+      <span className="grid size-10 place-items-center rounded-xl bg-brand text-onbrand"><Icon size={20} aria-hidden="true" /></span>
+      <p className="mt-4 text-3xl font-semibold leading-none tabular-nums">{value.toLocaleString("en-US")}</p>
+      <p className="mt-2 font-medium">{label}</p><p className="text-sm text-mute">{more}</p>
+    </div>
+  );
+}
+function Overview() {
+  const { profile } = useApp();
   const load = useLoad(() => rpc<Stats>("admin_stats"));
   const scripts = useLoad(() => run<Script[]>(supabase.from("scripts").select().eq("status", "published").order("loads", { ascending: false }).order("name").limit(1000)));
   const covers = useCovers();
   const countries = useLoad(() => rpc<{ country: string; n: number }[]>("admin_countries"));
-  useEvery20s(load.reload, scripts.reload, countries.reload);
+  const uses = useLoad(() => loadUses(6));
+  useEvery20s(load.reload, scripts.reload, countries.reload, uses.reload);
   const list = scripts.data, top = Math.max(1, ...(list ?? []).map((t) => t.loads));
+  const places = countries.data ?? [], players = places.reduce((n, c) => n + c.n, 0);
   return <Loaded load={load}>{(s) => {
-    const facts: [string, number][] = [["Users", s.users], ["New this week", s.users_week], ["Active keys", s.active_keys], ["Script loads", s.loads], ["Open tickets", s.tickets]];
-    const max = Math.max(1, ...s.keys_by_day.map((d) => d.n));
+    const max = Math.max(1, ...s.keys_by_day.map((d) => d.n)), today = s.keys_by_day.at(-1)?.n ?? 0;
     return (
       <div className="space-y-5">
-        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k} className="panel flex flex-col-reverse rounded-2xl p-5"><dt className="text-sm text-mute">{k}</dt><dd className="font-display text-3xl font-bold">{v.toLocaleString("en-US")}</dd></div>)}</dl>
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+          <Tile icon={KeyRound} value={today} label="Keys today" more={`${s.active_keys} active now`} />
+          <Tile icon={Globe2} value={players} label="Players" more={`From ${places.length} ${places.length === 1 ? "country" : "countries"}`} />
+          <Tile icon={Play} value={s.loads} label="Script loads" more={`${list?.length ?? 0} scripts online`} />
+          <Tile icon={LifeBuoy} value={s.tickets} label="Open tickets" more={`${s.users} ${s.users === 1 ? "member" : "members"}, ${s.users_week} new this week`} />
+        </div>
         <Card><h2 className="mb-1 text-lg font-semibold">Players by country</h2>{countries.data ? <WorldMap rows={countries.data} /> : <p className="text-mute">{countries.error || "Loading"}</p>}</Card>
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
-          <Card><h2 className="mb-5 text-lg font-semibold">Keys generated, last 14 days</h2>
-            <ol className="flex h-40 items-end gap-1.5">{s.keys_by_day.map((d) => (
-              <li key={d.day} title={`${date(d.day)}: ${d.n}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><span className="text-xs text-mute">{d.n || ""}</span><span className="w-full rounded-t bg-brand" style={{ height: `${(d.n / max) * 78}%`, minHeight: 2 }} /><span className="text-xs text-mute">{Number(d.day.slice(8))}</span></li>))}</ol></Card>
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
+          <div className="space-y-5">
+            <Card><h2 className="mb-5 text-lg font-semibold">Keys, last 14 days</h2>
+              <ol className="flex h-44 items-end gap-1.5">{s.keys_by_day.map((d) => (
+                <li key={d.day} title={`${date(d.day)}: ${d.n}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><span className="text-xs text-mute">{d.n || ""}</span><span className={`w-full rounded-md ${d.n ? "bg-brand" : "bg-white/10"}`} style={{ height: `${(d.n / max) * 78}%`, minHeight: 4 }} /><span className="text-xs text-mute">{Number(d.day.slice(8))}</span></li>))}</ol></Card>
+            {profile!.role === "admin" && <Card><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Latest activity</h2><NavLink to="/admin/activity" className="text-link">See all</NavLink></div>
+              {!uses.data ? <p className="text-mute">{uses.error || "Loading"}</p> : uses.data.length === 0 ? <p className="text-mute">Nobody has started a script yet.</p> : <UseRows rows={uses.data} small />}</Card>}
+          </div>
           <Card><h2 className="mb-5 text-lg font-semibold">Most loaded scripts</h2>
             {!list ? <p className="text-mute">{scripts.error || "Loading"}</p> : <ol className="space-y-4">{list.map((t, i) => (
               <li key={t.id} className="flex items-center gap-3">
@@ -99,7 +135,7 @@ const NEW: Draft = { id: "", name: "", slug: "", description: "", category: "gam
 
 /** A moment as the browser's date field wants it, in the admin's own time. */
 const local = (iso: string | null) => iso ? new Date(Date.parse(iso) - new Date(iso).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "";
-const Picture = ({ src }: { src?: string }) => <span className="h-12 w-[5.4rem] shrink-0 overflow-hidden rounded-lg bg-[#12233f]">{src && <img src={src} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>;
+const Picture = ({ src }: { src?: string }) => <span className="h-12 w-[5.4rem] shrink-0 overflow-hidden rounded-lg bg-white/[0.07]">{src && <img src={src} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>;
 function Scripts() {
   const covers = useCovers();
   const setState = (s: Script, state: State) => act(async () => { await rpc("admin_script_state", { p_id: s.id, p_state: state, p_release_at: s.release_at }); await load.reload(); }, `${s.name}: ${STATE_LABEL[state]}`);
@@ -205,7 +241,7 @@ function Used({ list, covers }: { list: KeyRow["key_scripts"]; covers: Record<st
   return (
     <ul aria-label="Scripts used" className="flex flex-wrap gap-x-6 gap-y-3 border-t border-line pt-4 lg:order-last lg:col-span-3">{rows.map((x) => (
       <li key={x.device + x.script.slug} className="flex items-center gap-3">
-        <span className="h-10 w-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-[#12233f]">{covers[x.script.slug] && <img src={covers[x.script.slug]} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>
+        <span className="h-10 w-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-white/[0.07]">{covers[x.script.slug] && <img src={covers[x.script.slug]} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>
         <span><span className="block text-sm font-medium">{x.script.name}</span><span className="block text-xs text-mute">Started {x.loads === 1 ? "once" : `${x.loads} times`}, {x.loads === 1 ? "" : "last "}{ago(x.last_used)}</span></span>
       </li>))}
     </ul>
@@ -260,26 +296,42 @@ function Keys() {
 
 // ------------------------------------------------------------------ activity
 type Use = { device: string; loads: number; last_used: string; script: { name: string; slug: string; game_name: string }; key: { key: string; roblox_id: string | null; roblox_name: string | null; key_devices: Device[] } };
-function Activity() {
-  const load = useLoad(() => run<Use[]>(supabase.from("key_scripts").select("device, loads, last_used, script:scripts(name, slug, game_name), key:access_keys(key, roblox_id, roblox_name, key_devices(device, roblox_id, roblox_name, executor, last_seen))").order("last_used", { ascending: false }).limit(100) as never));
-  useEvery20s(load.reload);
+const loadUses = async (limit: number) => {
+  const list = await run<Use[]>(supabase.from("key_scripts").select("device, loads, last_used, script:scripts(name, slug, game_name), key:access_keys(key, roblox_id, roblox_name, key_devices(device, roblox_id, roblox_name, executor, last_seen))").order("last_used", { ascending: false }).limit(limit) as never);
+  return list.map((u) => { const d = u.key.key_devices.find((x) => x.device === u.device); return { ...u, id: d?.roblox_id ?? u.key.roblox_id, name: d?.roblox_name ?? u.key.roblox_name, executor: d?.executor }; });
+};
+type UseRow = Awaited<ReturnType<typeof loadUses>>[number];
+function UseRows({ rows, small }: { rows: UseRow[]; small?: boolean }) {
   const covers = useCovers();
-  const rows = (load.data ?? []).map((u) => { const d = u.key.key_devices.find((x) => x.device === u.device); return { ...u, id: d?.roblox_id ?? u.key.roblox_id, name: d?.roblox_name ?? u.key.roblox_name, executor: d?.executor }; });
   const avatars = useAvatars(rows.flatMap((r) => r.id ?? []));
-  const [find, setFind] = useState("");
-  const text = find.trim().toLowerCase();
-  const shown = rows.filter((r) => !text || [r.name, r.executor, r.key.key, r.script.name, r.script.game_name].some((v) => v?.toLowerCase().includes(text)));
-  return <Loaded load={load}>{() => rows.length === 0 ? <Empty title="No activity yet">Players appear here after they start a script.</Empty> : <div className="space-y-4">
-    <input type="search" aria-label="Search activity" placeholder="Search by player, script or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
-    {shown.length === 0 ? <Empty title="Nothing found" /> : <ul className="panel divide-y divide-line">{shown.map((r) => (
-      <li key={r.key.key + r.device + r.script.slug} className="grid items-center gap-x-6 gap-y-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[1fr_1fr_9rem]">
+  const key = (r: UseRow) => r.key.key + r.device + r.script.slug;
+  if (small) return (
+    <ul className="space-y-4">{rows.map((r) => (
+      <li key={key(r)} className="flex items-center gap-3"><RobloxAvatar src={avatars[r.id ?? ""]} name={r.name} />
+        <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.name ?? "Player not known"}</span><ExecutorName name={r.executor} /></span>
+        <span className="min-w-0 text-right text-sm"><span className="block truncate">{r.script.name}</span><time dateTime={r.last_used} className="text-mute">{ago(r.last_used)}</time></span></li>))}</ul>);
+  return (
+    <ul className="panel divide-y divide-line">{rows.map((r) => (
+      <li key={key(r)} className="grid items-center gap-x-6 gap-y-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-[1fr_1fr_9rem]">
         <span className="flex min-w-0 items-center gap-3"><RobloxAvatar src={avatars[r.id ?? ""]} name={r.name} /><span className="min-w-0">
           {r.id ? <a href={`https://www.roblox.com/users/${r.id}/profile`} target="_blank" rel="noreferrer" className="block truncate font-medium hover:underline">{r.name ?? r.id}</a> : <span className="block font-medium text-mute">Player not known</span>}
           <ExecutorName name={r.executor} /></span></span>
         <span className="flex min-w-0 items-center gap-3"><Picture src={covers[r.script.slug]} /><span className="min-w-0"><span className="block truncate font-medium">{r.script.name}</span><span className="block text-sm text-mute">Started {r.loads === 1 ? "once" : `${r.loads} times`}</span></span></span>
-        <time dateTime={r.last_used} title={dateTime(r.last_used)} className="text-sm text-mute lg:text-right">{ago(r.last_used)}<span className="block text-xs text-faint">{dateTime(r.last_used)}</span></time>
-      </li>))}</ul>}
-  </div>}</Loaded>;
+        <time dateTime={r.last_used} title={dateTime(r.last_used)} className="text-sm text-mute xl:text-right">{ago(r.last_used)}<span className="block text-xs text-faint">{dateTime(r.last_used)}</span></time>
+      </li>))}</ul>);
+}
+function Activity() {
+  const load = useLoad(() => loadUses(100));
+  useEvery20s(load.reload);
+  const [find, setFind] = useState("");
+  const text = find.trim().toLowerCase();
+  return <Loaded load={load}>{(rows) => {
+    const shown = rows.filter((r) => !text || [r.name, r.executor, r.key.key, r.script.name, r.script.game_name].some((v) => v?.toLowerCase().includes(text)));
+    return rows.length === 0 ? <Empty title="No activity yet">Players appear here after they start a script.</Empty> : <div className="space-y-4">
+      <input type="search" aria-label="Search activity" placeholder="Search by player, script or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
+      {shown.length === 0 ? <Empty title="Nothing found" /> : <UseRows rows={shown} />}
+    </div>;
+  }}</Loaded>;
 }
 
 // ------------------------------------------------------------------ announcements
@@ -321,24 +373,41 @@ function SettingsForm({ start }: { start: Settings }) {
   const save = (e: FormEvent) => {
     e.preventDefault();
     void act(async () => {
-      const { site_url, discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance, block_vpn, block_adblock } = f;
-      must((await supabase.from("site_settings").update({ site_url: site_url.replace(/\/+$/, ""), discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance, block_vpn, block_adblock }).eq("id", true)).error);
+      const { site_url, discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance, block_vpn, block_adblock, captcha, look } = f;
+      must((await supabase.from("site_settings").update({ site_url: site_url.replace(/\/+$/, ""), discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance, block_vpn, block_adblock, captcha, look }).eq("id", true)).error);
       if (newKey.trim()) { await rpc("admin_vpn_key", { p_key: newKey }); setNewKey(""); await vpnKey.reload(); }
       await reloadSettings();
     }, "Settings saved");
   };
   const url = (label: string, k: "site_url" | "discord_url" | "youtube_url", hint?: string) => <Field label={label} hint={hint}>{(id) => <input id={id} type="url" className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}</Field>;
   const num = (label: string, k: "max_devices" | "daily_points", min: number, max: number) => <Field label={label}>{(id) => <input id={id} type="number" required min={min} max={max} className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} />}</Field>;
-  return <Card><form onSubmit={save} className="space-y-5">
-    {url("Website address", "site_url", "“Get key” in the loader copies this address with /key added")}
-    {url("Discord invite", "discord_url")}{url("YouTube channel", "youtube_url")}
-    <div className="grid gap-4 sm:grid-cols-2">{num("Devices per key (HWID)", "max_devices", 1, 10)}{num("Daily points", "daily_points", 0, 1000)}</div>
-    <Toggle label="Block VPN and proxy on Get key" hint="Visitors have to turn it off before a checkpoint opens" on={f.block_vpn} onChange={(block_vpn) => setF({ ...f, block_vpn })} />
-    <Toggle label="Block ad blockers on Get key" hint="uBlock, AdBlock, Brave Shields and DNS blockers" on={f.block_adblock} onChange={(block_adblock) => setF({ ...f, block_adblock })} />
-    {f.block_vpn && <Field label="proxycheck.io key (optional)" hint="Free account on proxycheck.io: 1,000 VPN checks a day instead of 100. Over the limit nobody is blocked">{(id) => <input id={id} type="password" autoComplete="off" className="field font-mono" placeholder={vpnKey.data ? "Saved. Type a new one to replace it" : "Not set"} value={newKey} onChange={(e) => setNewKey(e.target.value)} />}</Field>}
-    <Toggle label="Maintenance mode" hint="Pauses every loader until you turn it off" on={f.maintenance} onChange={(maintenance) => setF({ ...f, maintenance })} />
-    <Button type="submit" busy={busy}>Save settings</Button></form></Card>;
+  const title = (text: string) => <h2 className="text-lg font-semibold">{text}</h2>;
+  return <form onSubmit={save} className="space-y-5">
+    <Card><fieldset><legend className="mb-4 text-lg font-semibold">Colours of the website</legend>
+      <div className="grid gap-3 sm:grid-cols-3">{LOOKS.map(([id, name, page, button]) => (
+        <label key={id} className={`cursor-pointer rounded-xl border-2 p-2.5 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white ${f.look === id ? "border-brand" : "border-line hover:border-line2"}`}>
+          <input type="radio" name="look" className="sr-only" checked={f.look === id} onChange={() => { setF({ ...f, look: id }); document.documentElement.dataset.look = id; }} />
+          <span className="grid h-20 place-items-center rounded-lg" style={{ background: page }}><span className="h-7 w-24 rounded-full" style={{ background: button }} /></span>
+          <span className="mt-2 block px-1 font-medium">{name}</span></label>))}</div>
+      <p className="mt-3 text-sm text-mute">You see the change right away. Visitors see it after you save.</p></fieldset></Card>
+    <Card className="space-y-5">{title("Protection of Get key")}
+      <Toggle label="“I am not a robot” check" hint="A short puzzle before the first checkpoint" on={f.captcha} onChange={(captcha) => setF({ ...f, captcha })} />
+      <Toggle label="Block VPN and proxy" hint="Visitors have to turn it off before a checkpoint opens" on={f.block_vpn} onChange={(block_vpn) => setF({ ...f, block_vpn })} />
+      <Toggle label="Block ad blockers" hint="uBlock, AdBlock, Brave Shields and DNS blockers" on={f.block_adblock} onChange={(block_adblock) => setF({ ...f, block_adblock })} />
+      {f.block_vpn && <Field label="proxycheck.io key (optional)" hint="Free account on proxycheck.io: 1,000 VPN checks a day instead of 100. Over the limit nobody is blocked">{(id) => <input id={id} type="password" autoComplete="off" className="field font-mono" placeholder={vpnKey.data ? "Saved. Type a new one to replace it" : "Not set"} value={newKey} onChange={(e) => setNewKey(e.target.value)} />}</Field>}
+    </Card>
+    <Card className="space-y-5">{title("Links")}
+      {url("Website address", "site_url", "“Get key” in the loader copies this address with /key added")}
+      <div className="grid gap-4 sm:grid-cols-2">{url("Discord invite", "discord_url")}{url("YouTube channel", "youtube_url")}</div></Card>
+    <Card className="space-y-5">{title("Keys and loader")}
+      <div className="grid gap-4 sm:grid-cols-2">{num("Devices per key (HWID)", "max_devices", 1, 10)}{num("Daily points", "daily_points", 0, 1000)}</div>
+      <Toggle label="Maintenance mode" hint="Pauses every loader until you turn it off" on={f.maintenance} onChange={(maintenance) => setF({ ...f, maintenance })} /></Card>
+    <Button type="submit" busy={busy}>Save settings</Button></form>;
 }
+const LOOKS: [Look, string, string, string][] = [
+  ["navy", "Navy and light blue", "linear-gradient(180deg, #0a1a33, #040a15)", "linear-gradient(120deg, #a6d6fb, #6daeea)"],
+  ["steel", "Black, white, grey, blue", "linear-gradient(180deg, #303d4e, #060709)", "linear-gradient(110deg, #ffffff, #d3dbe5 38%, #7fb0ea)"],
+  ["blue", "Strong blue", "linear-gradient(180deg, #0f37a0, #050d21)", "linear-gradient(120deg, #8fd0ff, #4a97ff)"]];
 
 // ------------------------------------------------------------------ checkpoints (work.ink / lootlabs)
 type Checkpoint = { id: string; position: number; provider: Service; url: string; link_id: string | null; enabled: boolean };

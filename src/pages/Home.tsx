@@ -4,6 +4,7 @@ import { ChevronDown, Megaphone } from "lucide-react";
 import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
 import { useApp, useLoad } from "../lib/state";
 import { ago, isPremiere, type Announcement, type Script } from "../lib/types";
+import { EXECUTORS, ExecutorIcon } from "../components/Executor";
 import { Cover, ScriptGrid } from "../components/ScriptCard";
 import { Card, CopyButton, Empty, LinkButton, Loaded, buttonClass, useTitle } from "../components/ui";
 
@@ -19,7 +20,7 @@ function News() {
     <section aria-label="Announcement" className="mx-auto mb-10 flex max-w-3xl items-start gap-4 rounded-2xl border border-link/45 bg-panel/90 p-5 text-left">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-onbrand"><Megaphone size={19} aria-hidden="true" /></span>
       <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-semibold leading-snug">{n.title}</h2>
-        {n.body && <p className="mt-1 whitespace-pre-line break-words text-[#cbd8f2]">{n.body}</p>}
+        {n.body && <p className="mt-1 whitespace-pre-line break-words text-white/80">{n.body}</p>}
         <time dateTime={n.created_at} className="mt-2 block text-sm text-mute">{ago(n.created_at)}</time></div>
     </section>
   );
@@ -43,7 +44,7 @@ function Stats() {
   const n = (v?: number) => v === undefined ? "–" : v.toLocaleString("en-US");
   const items = [[n(stats.data?.scripts), "scripts"], [n(stats.data?.games), "games"], [n(stats.data?.users), stats.data?.users === 1 ? "member" : "members"]];
   return (
-    <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[#cbd8f2]">
+    <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-white/80">
       <li className="flex items-center gap-2"><span className={`size-2 rounded-full ${health ? dot[health] : "bg-white/40"}`} />{health ? `Key server ${health.toLowerCase()}` : "Checking key server"}</li>
       {items.map(([value, label]) => <li key={label}><strong className="font-semibold text-white">{value}</strong> {label}</li>)}
     </ul>
@@ -62,6 +63,7 @@ function Questions() {
     ["What does the loader send?", "Your Roblox name and id, the name of your executor, the scripts you start, a scrambled device id and your country. They are stored with your key so it can be locked to you and so support can help."],
     ["Why are there checkpoints?", "They pay for the work on the scripts and keep the keys free."],
     ...(settings?.block_vpn || settings?.block_adblock ? [["Why can I not use a VPN or an ad blocker?", "The checkpoints do not count with them, so the key page asks you to turn them off first. Your address is checked with proxycheck.io. You can turn them back on once you have your key."]] : []),
+    ...(settings?.captcha ? [["Why do I have to solve a puzzle?", "It stops programs that collect keys in bulk. You drag one piece into place, once per key."]] : []),
     ["What if my game is not listed?", "The loader will tell you that the game is not supported yet. New games are added to the library as they are finished."],
   ];
   return (
@@ -85,7 +87,7 @@ export function Home() {
       <News />
       <section className="pt-6 text-center sm:pt-12">
         <h1 className="mx-auto max-w-3xl text-[clamp(2.5rem,6.4vw,4.4rem)] font-semibold leading-[1.04]">One loader for all your games</h1>
-        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-[#cbd8f2]">Paste it once. It finds the Roblox game you are in, checks your key and starts the right script on PC or mobile.</p>
+        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-white/80">Paste it once. It finds the Roblox game you are in, checks your key and starts the right script on PC or mobile.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3"><CopyButton text={loaderCode()} label="Copy loader" kind="main" /><LinkButton to="/key" kind="ghost">Get a key</LinkButton></div>
         <Stats />
         {list.length >= 5 && <div className="fan mt-14 pb-16 sm:mt-16">{list.slice(0, 5).map((s) => (
@@ -104,6 +106,12 @@ export function Home() {
         <ol className="panel mt-7 grid divide-line max-md:divide-y md:grid-cols-3 md:divide-x">{STEPS.map(([title, text], i) => (
           <li key={title} className="p-6 sm:p-7"><span className="grid size-9 place-items-center rounded-full bg-brand text-onbrand font-semibold">{i + 1}</span><h3 className="mt-4 text-xl font-semibold">{title}</h3><p className="mt-2 text-mute">{text}</p></li>))}
         </ol>
+      </section>
+      <section className="panel mt-24 grid items-center gap-8 overflow-hidden p-7 sm:p-10 lg:grid-cols-[1fr_1.35fr]">
+        <div><h2 className="text-3xl font-semibold sm:text-4xl">Runs in your executor</h2>
+          <p className="mt-3 text-mute">Windows, Mac, Android and iPhone. The loader gives phones their own version of each script.</p>
+          <LinkButton to="/executors" kind="ghost" className="mt-6">See all {EXECUTORS.length} executors</LinkButton></div>
+        <ul className="flex flex-wrap gap-3 lg:justify-end">{EXECUTORS.filter((e) => e.icon !== false).slice(0, 16).map((e) => <li key={e.id} title={e.name} className="transition-transform hover:-translate-y-1"><ExecutorIcon name={e.name} size={56} /><span className="sr-only">{e.name}</span></li>)}</ul>
       </section>
       <Questions />
       {settings?.discord_url && <section className="mt-24 flex flex-wrap items-center justify-between gap-6 rounded-[1.75rem] border border-line2 bg-white/[0.06] p-8 sm:p-10">

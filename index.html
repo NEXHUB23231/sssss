@@ -13,6 +13,7 @@
     <title>NEXUS SCRIPTS</title>
   </head>
   <body>
+    <script>try { document.documentElement.dataset.look = localStorage.getItem("nexus-look") || "navy"; } catch (e) {}</script>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

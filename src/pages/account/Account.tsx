@@ -198,17 +198,13 @@ function Security() {
   );
 }
 
-const THEMES = [["nexus", "Dark blue", "#8cc5f4", "#5c9cdc", "#040a15"], ["graphite", "Lighter blue", "#8cc5f4", "#5c9cdc", "#1b3a66"]];
 function Appearance() {
   const { profile, refresh } = useApp();
   const me = profile!;
   const { act } = useAction();
-  const save = (patch: { theme?: string; compact?: boolean }) => act(async () => { must((await supabase.from("profiles").update(patch).eq("id", me.id)).error); await refresh(); });
+  const save = (patch: { compact: boolean }) => act(async () => { must((await supabase.from("profiles").update(patch).eq("id", me.id)).error); await refresh(); });
   return (
     <div className="space-y-5">
-      <Card><h2 className="mb-4 text-lg font-semibold">Theme</h2><div className="grid gap-3 sm:grid-cols-3">{THEMES.map(([id, name, a, b, bg]) => (
-        <button key={id} aria-pressed={me.theme === id} onClick={() => save({ theme: id })} className={`rounded-xl border p-3 text-left transition ${me.theme === id ? "border-brand" : "border-line hover:border-brand/50"}`}>
-          <span className="mb-3 block h-16 rounded border border-line" style={{ background: `linear-gradient(90deg, ${a} 40%, ${b} 40% 46%, ${bg} 46%)` }} /><span className="font-medium">{name}</span></button>))}</div></Card>
       <Card><Toggle label="Compact layout" hint="Smaller text and spacing" on={me.compact} onChange={(compact) => save({ compact })} /></Card>
     </div>
   );

@@ -21,7 +21,7 @@ export function ServiceIcon({ id, size = 28 }: { id: Service; size?: number }) {
 
 export const checkpoints = (n: number) => `${n} checkpoint${n === 1 ? "" : "s"}`;
 export const choiceClass = (on: boolean) =>
-  `flex min-h-16 cursor-pointer items-center gap-4 rounded-xl border-2 px-4 py-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white ${on ? "border-brand bg-[linear-gradient(120deg,#8cc5f42e,#8cc5f412)]" : "border-line hover:border-line2"}`;
+  `flex min-h-16 cursor-pointer items-center gap-4 rounded-xl border-2 px-4 py-3 transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-white ${on ? "border-brand bg-brand/15" : "border-line hover:border-line2"}`;
 
 export function ServicePicker({ options, value, hours, onChange }: { options: Offer[]; value: Service; hours: 24 | 48; onChange: (s: Service) => void }) {
   if (options.length < 2) return null; // nothing to choose, the list of checkpoints names the service
@@ -34,7 +34,7 @@ export function ServicePicker({ options, value, hours, onChange }: { options: Of
             <input type="radio" name="service" className="sr-only" checked={o.id === value} onChange={() => onChange(o.id)} />
             <ServiceIcon id={o.id} size={40} />
             <span className="min-w-0 flex-1"><span className="block font-semibold">{SERVICE[o.id].name}</span><span className="text-sm text-mute">{checkpoints(n)}</span></span>
-            <span aria-hidden="true" className="flex gap-1.5">{Array.from({ length: n }, (_, i) => <span key={i} className={`size-2 rounded-full ${o.id === value ? "bg-[#a6d6fb]" : "bg-white/25"}`} />)}</span>
+            <span aria-hidden="true" className="flex gap-1.5">{Array.from({ length: n }, (_, i) => <span key={i} className={`size-2 rounded-full ${o.id === value ? "bg-brand" : "bg-white/25"}`} />)}</span>
           </label>); })}
       </div>
     </fieldset>

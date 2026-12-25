@@ -8,25 +8,35 @@
   --color-bg: var(--bg);
   --color-panel: var(--panel);
   --color-brand: var(--brand);
-  --color-onbrand: #06152b;
-  --color-link: #a3d3fa;
+  --color-onbrand: #0a0f16;
+  --color-link: #a9cdf6;
   --color-ink: #ffffff;
-  --color-mute: #adbddb;
-  --color-faint: #8094ba;
-  --color-line: rgb(150 195 240 / 0.17);
-  --color-line2: rgb(150 195 240 / 0.32);
+  --color-mute: #b0b9c6;
+  --color-faint: #828d9c;
+  --color-line: rgb(200 215 235 / 0.14);
+  --color-line2: rgb(200 215 235 / 0.28);
   --color-ok: #4fe08f;
   --color-warn: #ffc857;
   --color-bad: #ff7084;
 }
 
+/* the look of the whole site: navy unless the admin picked another one */
 :root {
-  --bg: #040a15; --panel: #0a1526; --brand: #8cc5f4; --glow: #15396a; color-scheme: dark;
+  --bg: #040a15; --panel: #0a1526; --brand: #8cc5f4; --glow: #15396a; --sheen: #2a5a94; color-scheme: dark;
   --blue: linear-gradient(120deg, #a6d6fb, #6daeea); /* buttons, marks and everything chosen; dark text on it */
   --beam: linear-gradient(90deg, #b8e0fc, #5c9cdc); /* bars and lines */
   --page: linear-gradient(180deg, #0a1a33, #060f1f 36rem, #040a15 80rem);
 }
-:root[data-theme="graphite"] { --bg: #0c1a30; --panel: #142744; --glow: #24538f; --page: linear-gradient(180deg, #1b3a66, #11233f 36rem, #0c1a30 80rem); }
+:root[data-look="steel"] {
+  --bg: #060709; --panel: #11151b; --brand: #a9c8ec; --glow: #42566f; --sheen: #55708f;
+  --blue: linear-gradient(110deg, #ffffff, #d3dbe5 38%, #7fb0ea); --beam: linear-gradient(90deg, #ffffff, #aab7c6 45%, #5b9be8);
+  --page: linear-gradient(180deg, #232d3a, #10151c 30rem, #060709 72rem);
+}
+:root[data-look="blue"] {
+  --bg: #050d21; --panel: #0c1c3f; --brand: #64b5ff; --glow: #1c62ff; --sheen: #2f6fe0;
+  --blue: linear-gradient(120deg, #8fd0ff, #4a97ff); --beam: linear-gradient(90deg, #64d2ff, #2272f3);
+  --page: linear-gradient(180deg, #0a2260, #071536 34rem, #050d21 78rem);
+}
 :root[data-compact="true"]   { font-size: 14px; }
 
 @layer base {
@@ -45,7 +55,7 @@
 }
 
 @utility font-display { letter-spacing: -0.025em; }
-@utility panel { background: linear-gradient(165deg, color-mix(in oklab, var(--panel) 80%, #2a5a94), var(--panel) 45%, color-mix(in oklab, var(--panel) 72%, var(--bg))); border: 1px solid var(--color-line); border-radius: 1.25rem; }
+@utility panel { background: linear-gradient(165deg, color-mix(in oklab, var(--panel) 80%, var(--sheen)), var(--panel) 45%, color-mix(in oklab, var(--panel) 72%, var(--bg))); border: 1px solid var(--color-line); border-radius: 1.25rem; }
 @utility field {
   @apply w-full rounded-xl border border-line2 bg-black/30 px-4 py-2.5 text-ink transition-colors placeholder:text-faint hover:border-white/35 focus:border-link focus:outline-none;
 }
@@ -72,3 +82,9 @@
 /* solid brand areas carry the gradient */
 .bg-brand { background-image: var(--blue); }
 .bg-beam { background-image: var(--beam); }
+
+/* the handle of the "not a robot" puzzle */
+.slide { appearance: none; display: block; width: 100%; height: 3rem; border: 1px solid var(--color-line2); border-radius: 999px; background: rgb(0 0 0 / 0.35); cursor: grab; touch-action: none; }
+.slide:active { cursor: grabbing; }
+.slide::-webkit-slider-thumb { appearance: none; width: 4rem; height: 2.75rem; border-radius: 999px; background: var(--blue); }
+.slide::-moz-range-thumb { width: 4rem; height: 2.75rem; border: 0; border-radius: 999px; background: var(--blue); }

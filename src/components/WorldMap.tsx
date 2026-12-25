@@ -3,7 +3,7 @@ import world from "./world.json"; // Natural Earth 1:110m (public domain), drawn
 
 const names = new Intl.DisplayNames(["en"], { type: "region" });
 const nameOf = (code: string) => { try { return code === "T1" ? "Tor network" : names.of(code) ?? code; } catch { return code; } };
-const NONE = "#16294a", SHADES = ["#3a6ea8", "#6aa6dc", "#a3d3fa", "#e6f5ff"]; // dark panel: lighter means more players
+const NONE = "rgb(255 255 255 / 0.09)", SHADES = ["color-mix(in oklab, var(--brand) 42%, var(--panel))", "color-mix(in oklab, var(--brand) 72%, var(--panel))", "var(--brand)", "#ffffff"]; // dark panel: lighter means more players
 
 export function WorldMap({ rows }: { rows: { country: string; n: number }[] }) {
   const [over, setOver] = useState("");
@@ -15,14 +15,14 @@ export function WorldMap({ rows }: { rows: { country: string; n: number }[] }) {
   const people = (n: number) => `${n.toLocaleString("en-US")} ${n === 1 ? "player" : "players"}`;
   if (!total) return <p className="text-mute">Nobody has started the loader yet.</p>;
   const hover = (code: string) => ({ onMouseEnter: () => setOver(code), onMouseLeave: () => setOver(""), onClick: () => setOver(code) });
-  const look = (code: string) => ({ fill: shade(code), stroke: over === code ? "#fff" : "#0a1526", strokeWidth: over === code ? 1.2 : 0.6 });
+  const look = (code: string) => ({ fill: shade(code), stroke: over === code ? "#fff" : "var(--panel)", strokeWidth: over === code ? 1.2 : 0.6 });
   return (
     <>
       <p aria-live="polite" className="min-h-6 text-mute">{over ? <><strong className="font-semibold text-ink">{nameOf(over)}</strong>, {count.has(over) ? people(count.get(over)!) : "no players yet"}</> : `${people(total)} from ${rows.length} ${rows.length === 1 ? "country" : "countries"}`}</p>
       <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]">
         <div>
           <svg viewBox="0 18 960 436" role="img" aria-label="World map of players by country. The list next to it has the same numbers." className="block w-full">
-            {world.shapes.map(([code, d], i) => <path key={i} d={d} {...(code ? { ...hover(code), ...look(code) } : { fill: NONE, stroke: "#0a1526", strokeWidth: 0.6 })} />)}
+            {world.shapes.map(([code, d], i) => <path key={i} d={d} {...(code ? { ...hover(code), ...look(code) } : { fill: NONE, stroke: "var(--panel)", strokeWidth: 0.6 })} />)}
             {(world.dots as [string, number, number][]).filter(([code]) => count.has(code)).map(([code, x, y]) => <circle key={code} cx={x} cy={y} r={5} {...hover(code)} {...look(code)} />)}
           </svg>
           <p aria-hidden="true" className="mt-2 flex items-center justify-end gap-2 text-xs text-mute">1{SHADES.map((c) => <span key={c} className="h-2.5 w-7 rounded-sm" style={{ background: c }} />)}{max > 1 ? max : ""} players</p>

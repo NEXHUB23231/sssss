@@ -2,10 +2,12 @@ import type { Service } from "../components/Service";
 export type Role = "member" | "vip" | "moderator" | "admin";
 export type Category = "game" | "universal" | "utility";
 
+/** Colours of the website, chosen in the admin panel. */
+export type Look = "navy" | "steel" | "blue";
 export type Settings = {
   site_url: string; discord_url: string; youtube_url: string;
   max_devices: number; streak_for_48h: number; daily_points: number; maintenance: boolean;
-  min_seconds: number; block_vpn: boolean; block_adblock: boolean;
+  min_seconds: number; block_vpn: boolean; block_adblock: boolean; captcha: boolean; look: Look;
 };
 export type Profile = {
   id: string; username: string; avatar_url: string | null; bio: string; role: Role; points: number;

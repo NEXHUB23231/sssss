@@ -9,6 +9,8 @@
 //   /api/script?s=&key=&device=&mobile=0|1   the script (only with a valid key)
 //   /api/key/plans                           services and how many checkpoints each needs
 //   /api/key/guard                           must this visitor turn off a VPN or ad blocker first
+//   /api/key/captcha?s=                      a new puzzle, or human: true when this session has passed
+//   /api/key/human?s=&x=                     the answer to the puzzle
 //   /api/key/start[?device=&rid=&rname=]     new key session (the loader sends its HWID and player)
 //   /api/key/account?s=&name=                the Roblox account the key is for
 //   /api/key/status?s=                       progress, and the key once it is ready
@@ -16,6 +18,7 @@
 //   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
+import { puzzle } from "./captcha.ts";
 import { avatars, findPlayer } from "./avatars.ts";
 import { covers } from "./covers.ts";
 import { clientIp, country, usesVpn } from "./guard.ts";
@@ -65,7 +68,7 @@ Deno.serve(async (req) => {
       return new Response(lua, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
     }
 
-    const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock");
+    const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha");
     if (route === "health") return json({ ok: true, maintenance: settings.maintenance });
     if (settings.maintenance) return fail("NEXUS SCRIPTS is under maintenance. Try again later");
 
@@ -109,7 +112,17 @@ Deno.serve(async (req) => {
 
     if (route === "key/plans") return json(await db("rpc/key_plans", {}));
     if (route === "key/status") return json(await db("rpc/key_status", { p_token: q("s") }));
-    if (route === "key/guard") return json({ ok: true, vpn: settings.block_vpn && await usesVpn(clientIp(req), db), adblock: settings.block_adblock });
+    if (route === "key/guard") return json({ ok: true, vpn: settings.block_vpn && await usesVpn(clientIp(req), db), adblock: settings.block_adblock, captcha: settings.captcha });
+    if (route === "key/captcha") {
+      const p = await puzzle();
+      const r = await db("rpc/captcha_new", { p_token: q("s"), p_x: p.x });
+      return json(r.ok && !r.human ? { ...r, ...p.view } : r);
+    }
+    if (route === "key/human") {
+      const x = Number(q("x") || "NaN");
+      const human = await db("rpc/captcha_answer", { p_token: q("s"), p_x: Number.isFinite(x) ? x : null });
+      return human ? json({ ok: true }) : fail("That was not the right place. Try this one");
+    }
     if (route === "key/start") {
       const r = await db("rpc/key_start", { p_device: q("device", 200), p_ip: clientIp(req) });
       if (r.ok && /^[1-9][0-9]{0,19}$/.test(q("rid")) && /^[A-Za-z0-9_]{1,30}$/.test(q("rname"))) {
@@ -126,6 +139,7 @@ Deno.serve(async (req) => {
     }
     if (route === "key/open") {
       if (settings.block_vpn && await usesVpn(clientIp(req), db)) return fail("Turn off your VPN or proxy to get a key");
+      if (settings.captcha && !(await db("rpc/captcha_passed", { p_token: q("s") }))) return fail("Tick “I am not a robot” first");
       const r = await db("rpc/key_open", { p_token: q("s"), p_hours: Number(q("hours")) || 0, p_provider: q("provider") });
       if (!r.link) return json(r); // the key, or an error
       const back = `${settings.site_url}/key?s=${q("s")}&pass=${r.pass}`;
