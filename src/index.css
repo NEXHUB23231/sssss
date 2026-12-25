@@ -88,3 +88,10 @@
 .slide:active { cursor: grabbing; }
 .slide::-webkit-slider-thumb { appearance: none; width: 4rem; height: 2.75rem; border-radius: 999px; background: var(--blue); }
 .slide::-moz-range-thumb { width: 4rem; height: 2.75rem; border: 0; border-radius: 999px; background: var(--blue); }
+
+/* a new key: the check mark pops in with a few sparks, once */
+.burst { position: relative; animation: pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+.burst > i { position: absolute; left: 50%; top: 50%; width: 0.4rem; height: 0.4rem; margin: -0.2rem; border-radius: 999px; background: var(--brand); opacity: 0; animation: spark 0.8s 0.15s ease-out; transform: rotate(var(--a)) translateY(-1.5rem); }
+@keyframes pop { from { transform: scale(0.4); opacity: 0; } }
+@keyframes spark { 0% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-4.2rem) scale(0.3); } }
+@media (prefers-reduced-motion: reduce) { .burst, .burst > i { animation: none; } }

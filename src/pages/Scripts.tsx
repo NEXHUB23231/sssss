@@ -1,11 +1,12 @@
 import { useMemo, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft, ExternalLink, KeyRound, Search } from "lucide-react";
+import { useCovers } from "../lib/covers";
 import { loaderCode, run, supabase } from "../lib/supabase";
 import { useLoad } from "../lib/state";
-import { CATEGORY_LABEL, ago, date, dateTime, isPremiere, until, type Script } from "../lib/types";
+import { CATEGORY_LABEL, STATE_LABEL, ago, date, dateTime, isPremiere, until, type Category, type Script, type State } from "../lib/types";
 import { Cover, ScriptGrid, StateLabel, useCountdown } from "../components/ScriptCard";
-import { Button, Card, CopyButton, Empty, LinkButton, Loaded, useTitle } from "../components/ui";
+import { Button, Card, Choices, CopyButton, Empty, LinkButton, Loaded, PageHead, buttonClass, useTitle } from "../components/ui";
 import { loadScripts } from "./Home";
 
 const SORTS: Record<string, [string, (a: Script, b: Script) => number]> = {
@@ -19,20 +20,22 @@ export function Library() {
   useTitle("Scripts");
   const [params, setParams] = useSearchParams();
   const scripts = useLoad(loadScripts);
-  const q = params.get("q") ?? "", cat = params.get("category") ?? "", sort = params.get("sort") ?? "updated";
+  const q = params.get("q") ?? "", cat = params.get("category") ?? "", sort = params.get("sort") ?? "updated", state = params.get("status") ?? "";
   const set = (name: string, value: string) => setParams((p) => { value ? p.set(name, value) : p.delete(name); return p; }, { replace: true });
 
   const list = useMemo(() => {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return (scripts.data ?? [])
-      .filter((s) => (!cat || s.category === cat) && words.every((w) => `${s.name} ${s.game_name} ${s.description}`.toLowerCase().includes(w)))
+      .filter((s) => (!cat || s.category === cat) && (!state || (state === "premiere" ? isPremiere(s) : !isPremiere(s) && s.state === state)) && words.every((w) => `${s.name} ${s.game_name} ${s.description}`.toLowerCase().includes(w)))
       .sort((a, b) => Number(isPremiere(b)) - Number(isPremiere(a)) || (SORTS[sort] ?? SORTS.updated)[1](a, b));
-  }, [scripts.data, q, cat, sort]);
+  }, [scripts.data, q, cat, sort, state]);
+  const all = scripts.data ?? [], cats = (Object.keys(CATEGORY_LABEL) as Category[]).filter((c) => all.some((s) => s.category === c));
+  const states = [["", "All", all.length], ...(["working", "updating", "offline"] as State[]).map((x) => [x, STATE_LABEL[x], all.filter((s) => !isPremiere(s) && s.state === x).length]), ["premiere", "Premieres", all.filter(isPremiere).length]] as [string, string, number][];
 
   return (
     <>
-      <h1 className="text-4xl font-semibold sm:text-5xl">Script library</h1>
-      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+      <PageHead title="Script library" action={<CopyButton text={loaderCode()} label="Copy loader" kind="main" />}>One loader starts every script here. Join the game first, it finds the right one.</PageHead>
+      <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mute" />
           <input type="search" value={q} onChange={(e) => set("q", e.target.value)} placeholder="Search scripts or games" aria-label="Search scripts or games" className="field pl-11!" />
@@ -41,15 +44,13 @@ export function Library() {
           {Object.entries(SORTS).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}
         </select>
       </div>
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Category">
-        {[["", "All"], ...Object.entries(CATEGORY_LABEL)].map(([id, label]) => (
-          <button key={id} aria-pressed={cat === id} onClick={() => set("category", id)}
-            className={`min-h-10 rounded-full border px-3.5 text-sm font-semibold transition-colors ${cat === id ? "border-white bg-white text-black" : "border-line2 text-mute hover:border-white hover:text-ink"}`}>{label}</button>
-        ))}
+      <div className="mt-4 flex flex-wrap gap-x-8 gap-y-3">
+        {(states.filter(([id, , n]) => id && n > 0).length > 1 || state) && <Choices label="Status" options={states.filter(([id, , n]) => !id || n > 0 || state === id)} value={state} onChange={(v) => set("status", v)} />}
+        {(cats.length > 1 || cat) && <Choices label="Category" options={[["", "Any type"], ...cats.map((c) => [c, CATEGORY_LABEL[c]] as [string, string])]} value={cat} onChange={(v) => set("category", v)} />}
       </div>
       <div className="mt-8">
         <Loaded load={scripts}>{() => list.length === 0
-          ? <Empty title="No scripts found">{(q || cat) && <Button kind="ghost" small className="mt-3" onClick={() => setParams({})}>Clear filters</Button>}</Empty>
+          ? <Empty title="No scripts found">{(q || cat || state) && <Button kind="ghost" small className="mt-3" onClick={() => setParams({})}>Clear filters</Button>}</Empty>
           : <ScriptGrid scripts={list} />}
         </Loaded>
       </div>
@@ -77,20 +78,37 @@ function ScriptDetails({ s }: { s: Script }) {
     ["Updated", date(s.updated_at)], ["Added", date(s.created_at)], ["Author", s.author_name],
     ["Loads", s.loads.toLocaleString("en-US")], ["Last used", s.last_used_at ? ago(s.last_used_at) : "Not yet"], ["Key", s.needs_key ? "Required" : "Not needed"],
   ];
+  const cover = useCovers()[s.slug], more = useLoad(loadScripts);
+  const others = (more.data ?? []).filter((x) => x.id !== s.id).sort((a, b) => Number(b.category === s.category) - Number(a.category === s.category) || b.loads - a.loads).slice(0, 3);
+  const usable = !premiere && s.state !== "offline";
   return (
     <>
-      <Link to="/scripts" className="inline-flex items-center gap-2 text-mute hover:text-ink"><ArrowLeft size={16} />All scripts</Link>
-      <h1 className="mt-5 text-4xl font-semibold sm:text-5xl">{s.name}</h1>
-      <div className="mt-8 grid items-start gap-5 lg:grid-cols-[1fr_20rem]">
+      <Link to="/scripts" className="inline-flex min-h-10 items-center gap-2 text-mute hover:text-ink"><ArrowLeft size={16} />All scripts</Link>
+      <section className="panel relative mt-4 overflow-hidden">
+        {cover && <img src={cover} alt="" referrerPolicy="no-referrer" className="absolute inset-0 size-full scale-125 object-cover opacity-30 blur-3xl" />}
+        <div className="relative grid items-center gap-7 p-5 sm:p-8 lg:grid-cols-[1.15fr_1fr] lg:gap-10">
+          <Cover script={s} eager className="rounded-2xl ring-1 ring-white/20" />
+          <div>
+            <p className="font-medium">{premiere ? <>Premiere in <span className="tabular-nums">{until(s.release_at!)}</span></> : <StateLabel script={s} />}</p>
+            <h1 className="mt-3 text-4xl font-semibold sm:text-5xl">{s.name}</h1>
+            <p className="mt-4 text-white/80">{s.loads > 0 ? `Started ${s.loads.toLocaleString("en-US")} ${s.loads === 1 ? "time" : "times"}` : "Not started yet"}{s.last_used_at && `, last ${ago(s.last_used_at)}`}. Updated {ago(s.updated_at)}.</p>
+            <div className="mt-7 flex flex-wrap gap-3 max-sm:flex-col">
+              {usable && <CopyButton text={loaderCode(s)} label="Copy loader" kind="main" />}
+              {s.place_ids.length > 0 && <a className={buttonClass("ghost")} href={`https://www.roblox.com/games/${s.place_ids[0]}`} target="_blank" rel="noreferrer"><ExternalLink size={16} aria-hidden="true" />Open the game</a>}
+              {s.needs_key && <LinkButton to="/key" kind="ghost"><KeyRound size={16} aria-hidden="true" />Get key</LinkButton>}
+            </div>
+          </div>
+        </div>
+      </section>
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-5">
-          <Cover script={s} eager className="rounded-[1.25rem] ring-1 ring-white/15" />
           {premiere && <Card className="border-link/60!"><h2 className="text-lg font-semibold">Premiere in <span className="tabular-nums">{until(s.release_at!)}</span></h2><p className="mt-1 text-mute">The script unlocks on {dateTime(s.release_at!)}, your time. Get your key close to that time so it does not run out.</p></Card>}
           {!premiere && s.state === "updating" && <Card className="border-warn/50!"><h2 className="text-lg font-semibold">This script is being updated</h2><p className="mt-1 text-mute">It still starts, but some features may not work until the update is out.</p></Card>}
           {!premiere && s.state === "offline" && <Card className="border-bad/50!"><h2 className="text-lg font-semibold">This script is offline</h2><p className="mt-1 text-mute">The loader will not start it until it is fixed.</p></Card>}
           <Card>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Loader</h2>
-              <CopyButton text={loaderCode(s)} label="Copy loader" done="Copied" kind="main" small />
+              <CopyButton text={loaderCode(s)} label="Copy" small />
             </div>
             <code className="block break-all rounded-xl bg-black/40 p-4 font-mono text-sm">{loaderCode(s)}</code>
             {s.needs_key && <p className="mt-3 text-sm text-mute">{s.place_ids.length > 0 && "The same loader works in every game here. "}It asks for a key. <Link to="/key" className="text-link hover:underline">Get one here</Link>, no account needed.</p>}
@@ -99,9 +117,9 @@ function ScriptDetails({ s }: { s: Script }) {
         </div>
         <Card>
           <dl className="space-y-3">{info.map(([k, v]) => <div key={k} className="flex justify-between gap-4"><dt className="text-mute">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}</dl>
-          {s.place_ids.length > 0 && <a className="mt-5 block text-link hover:underline" href={`https://www.roblox.com/games/${s.place_ids[0]}`} target="_blank" rel="noreferrer">Open the game on Roblox</a>}
         </Card>
       </div>
+      {others.length > 0 && <section className="mt-14"><div className="mb-5 flex items-center justify-between gap-4"><h2 className="text-2xl font-semibold">More scripts</h2><Link to="/scripts" className="text-link">See all</Link></div><ScriptGrid scripts={others} /></section>}
     </>
   );
 }

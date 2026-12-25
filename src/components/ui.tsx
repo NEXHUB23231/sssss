@@ -50,6 +50,21 @@ export const Card = ({ children, className = "" }: { children: ReactNode; classN
   <section className={`panel p-5 sm:p-6 ${className}`}>{children}</section>
 );
 
+/** Title of a page, one line about it and, on the right, its main action. */
+export const PageHead = ({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) => (
+  <div className="mb-9 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+    <div className="min-w-0"><h1 className="text-4xl font-semibold sm:text-5xl">{title}</h1>{children && <p className="mt-3 max-w-2xl text-pretty text-mute sm:text-lg">{children}</p>}</div>{action}
+  </div>
+);
+/** Buttons that choose one of a few options. */
+export function Choices<T extends string>({ label, options, value, onChange }: { label: string; options: [T, string, number?][]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap gap-2">{options.map(([id, text, n]) => (
+      <button key={id} type="button" aria-pressed={value === id} onClick={() => onChange(id)} className={buttonClass(value === id ? "main" : "ghost", true)}>{text}{n !== undefined && <span className="tabular-nums opacity-70">{n}</span>}</button>))}
+    </div>
+  );
+}
+
 /** Label + control. The child gets the id through a render function. */
 export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: (id: string) => ReactNode }) {
   const id = useId();

@@ -2,12 +2,14 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 import { useApp } from "../lib/state";
+import { useKeyLabel } from "../lib/keytime";
 import { Avatar, LinkButton } from "./ui";
 
 const LINKS = [["/", "Home"], ["/scripts", "Scripts"], ["/executors", "Executors"], ["/how-it-works", "How it works"], ["/community", "Community"]];
 
 function Navbar() {
-  const { session, profile, unread } = useApp();
+  const { session, profile, unread, settings } = useApp();
+  const keyLabel = useKeyLabel(settings?.key_grace_hours ?? 24);
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
@@ -22,7 +24,7 @@ function Navbar() {
         <Link to="/" aria-label="NEXUS SCRIPTS home" className="shrink-0"><img src="/logo.png" alt="" width={1598} height={298} className="h-6 w-auto max-[400px]:h-5 sm:h-7" /></Link>
         <nav aria-label="Main" className="mx-auto hidden gap-1 lg:flex">{links}</nav>
         <div className="flex items-center gap-2 max-lg:ml-auto">
-          <LinkButton to="/key" small className="max-[360px]:hidden">Get key</LinkButton>
+          <LinkButton to="/key" small className="tabular-nums max-[360px]:hidden">{keyLabel}</LinkButton>
           {session && profile ? (
             <Link to="/account" aria-label={`Account${unread ? `, ${unread} unread` : ""}`} className="relative">
               <Avatar name={profile.username} url={profile.avatar_url} size={40} />

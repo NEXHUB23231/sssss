@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, Megaphone } from "lucide-react";
 import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
@@ -6,7 +6,7 @@ import { useApp, useLoad } from "../lib/state";
 import { ago, isPremiere, type Announcement, type Script } from "../lib/types";
 import { EXECUTORS, ExecutorIcon } from "../components/Executor";
 import { Cover, ScriptGrid } from "../components/ScriptCard";
-import { Card, CopyButton, Empty, LinkButton, Loaded, buttonClass, useTitle } from "../components/ui";
+import { Card, CopyButton, Empty, LinkButton, Loaded, PageHead, buttonClass, useTitle } from "../components/ui";
 
 export const loadScripts = () =>
   run<Script[]>(supabase.from("scripts").select().eq("status", "published").order("updated_at", { ascending: false }).limit(1000));
@@ -126,28 +126,38 @@ export function HowItWorks() {
   useTitle("How it works");
   const { settings } = useApp();
   const devices = settings?.max_devices ?? 1;
-  const steps = [
-    ["Copy the loader", <>There is one loader for every supported game.</>],
-    ["Run it in your executor", <>Join a game from the library, paste the loader and execute it. See the <Link className="text-link hover:underline" to="/executors">supported executors</Link>. It finds the right script and the PC or mobile version.</>],
-    ["Get a key", <>Press “Get key” in the window and open the copied link, or go to the <Link className="text-link hover:underline" to="/key">key page</Link>. Finish the checkpoints. You do not need an account.</>],
+  const steps: [string, ReactNode, ReactNode?][] = [
+    ["Copy the loader", <>There is one loader for every supported game. You never need a second one.</>],
+    ["Run it in your executor", <>Join a game from the library, paste the loader and execute it. It finds the right script and the PC or mobile version.</>, <><LinkButton to="/scripts" kind="ghost" small>See the games</LinkButton><LinkButton to="/executors" kind="ghost" small>Supported executors</LinkButton></>],
+    ["Get a key", <>Press “Get key” in the window and open the copied link, or go to the key page. Finish the checkpoints. You do not need an account.</>, <LinkButton to="/key" kind="ghost" small>Get key</LinkButton>],
     ["Paste the key", <>It is remembered until it expires and works on {devices === 1 ? "one device" : `up to ${devices} devices`}. An expired key can be renewed, so you keep the same one.</>],
-  ] as const;
+  ];
+  const problems = [
+    ["This game is not supported yet", "We have no script for this game. Join one from the library and run the loader there."],
+    ["This key is locked to another device (HWID)", "A key belongs to the first device it was used on. Get a separate key for the second one, or ask support to reset it."],
+    ["This key expired", "Press Get key in the loader and finish the checkpoints. The same key works again, you do not have to paste a new one."],
+    ["That was too fast", "The checkpoint ended before its steps could be done. Open it again and finish every step."],
+    ["Turn off your VPN or ad blocker", "Checkpoints do not count with them. Turn them off, get your key and turn them back on."],
+    ["Nothing happens after I run it", "Wait until the game has fully loaded and run it again. If it stays quiet, update your executor."],
+  ];
   return (
-    <div className="mx-auto max-w-3xl">
-      <h1 className="text-4xl font-semibold sm:text-5xl">How it works</h1>
-      <Card className="mt-8">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-semibold">Loader for every game</h2><CopyButton text={loaderCode()} label="Copy loader" done="Copied" kind="main" small /></div>
-        <code className="block break-all rounded-xl bg-black/40 p-4 font-mono text-sm">{loaderCode()}</code>
-      </Card>
-      <ol className="panel mt-6 divide-y divide-line px-6">
-        {steps.map(([title, text], i) => (
-          <li key={title} className="grid grid-cols-[3.5rem_1fr] py-6">
-            <span className="grid size-9 place-items-center rounded-full bg-brand text-onbrand font-semibold">{i + 1}</span>
-            <div><h2 className="text-xl font-bold">{title}</h2><p className="mt-1.5 text-mute">{text}</p></div>
-          </li>
-        ))}
-      </ol>
-      <p className="mt-10 text-mute">Something not loading? <Link className="text-link hover:underline" to="/account/support">Open a support ticket</Link>.</p>
-    </div>
+    <>
+      <PageHead title="How it works">From the loader to a running script in four steps.</PageHead>
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">
+        <ol className="panel px-5 sm:px-8">{steps.map(([title, text, links], i) => (
+          <li key={title} className="relative grid grid-cols-[3.5rem_1fr] py-7">
+            {i < steps.length - 1 && <span aria-hidden="true" className="absolute -bottom-7 left-[1.1875rem] top-[4.25rem] w-0.5 bg-white/12" />}
+            <span className="relative grid size-10 place-items-center rounded-full bg-brand font-semibold text-onbrand">{i + 1}</span>
+            <div><h2 className="pt-1 text-xl font-semibold">{title}</h2><p className="mt-1.5 text-mute">{text}</p>{links && <div className="mt-4 flex flex-wrap gap-2">{links}</div>}</div>
+          </li>))}
+        </ol>
+        <Card className="lg:sticky lg:top-24"><h2 className="text-lg font-semibold">Loader for every game</h2>
+          <code className="mt-4 block break-all rounded-xl bg-black/40 p-4 font-mono text-sm">{loaderCode()}</code>
+          <CopyButton text={loaderCode()} label="Copy loader" kind="main" className="mt-4 w-full" /></Card>
+      </div>
+      <section className="mt-14"><h2 className="text-2xl font-semibold sm:text-3xl">When something goes wrong</h2>
+        <ul className="mt-6 grid gap-4 md:grid-cols-2">{problems.map(([title, text]) => <li key={title} className="panel p-5"><h3 className="text-lg font-semibold leading-snug">{title}</h3><p className="mt-1.5 text-mute">{text}</p></li>)}</ul>
+        <p className="mt-6 text-mute">Something else? <Link className="text-link" to="/account/support">Open a support ticket</Link>.</p></section>
+    </>
   );
 }

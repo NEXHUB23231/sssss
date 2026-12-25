@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Captcha } from "../components/Captcha";
 import { hasAdBlocker } from "../lib/adblock";
-import { Check, KeyRound, RotateCw, ShieldAlert } from "lucide-react";
+import { Check, ChevronDown, KeyRound, LoaderCircle, RotateCw, ShieldAlert } from "lucide-react";
+import { setKeyUntil } from "../lib/keytime";
+import { Cover } from "../components/ScriptCard";
+import { loadScripts } from "./Home";
 import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
 import { useAction, useApp, useLoad, useToast } from "../lib/state";
 import { dateTime, keyState, until, type AccessKey } from "../lib/types";
 import { SERVICE, ServiceIcon, ServicePicker, checkpoints, choiceClass, type Offer, type Service } from "../components/Service";
 import { RobloxAvatar, useAvatars } from "../components/Roblox";
-import { Badge, Button, Card, CopyButton, Empty, Field, Loading, useTitle } from "../components/ui";
+import { Badge, Button, Card, CopyButton, Empty, Field, Loading, PageHead, useTitle } from "../components/ui";
 
 export const loadKeys = (userId: string) =>
   run<AccessKey[]>(supabase.from("access_keys").select().eq("user_id", userId).order("created_at", { ascending: false }).limit(10));
@@ -42,23 +45,26 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
   const done = left === 0;
   useEffect(() => { if (done) onExpire(); }, [done, onExpire]);
   const total = k.hours * 36e5;
-  const parts = [[36e5, 1000, "hours"], [6e4, 60, "min"], [1e3, 60, "sec"]] as const;
+  useEffect(() => setKeyUntil(k.expires_at), [k.expires_at]);
+  const parts = [[36e5, 1000, 2], [6e4, 60, 2], [1e3, 60, 2]] as const;
+  const share = Math.min(1, left / total), round = 2 * Math.PI * 54;
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         {k.roblox_id ? <Account id={k.roblox_id} name={k.roblox_name} /> : <span className="text-mute">Works in every script</span>}
         <Badge tone="active">Active</Badge>
       </div>
-      <div className="mt-5 flex items-center gap-3 rounded-2xl border border-line2 bg-[#060709]/70 p-3 pl-4 max-sm:flex-col max-sm:items-stretch sm:pl-5">
-        <code className="min-w-0 flex-1 font-mono text-lg [overflow-wrap:anywhere] font-semibold sm:text-xl">{k.key}</code>
-        <CopyButton text={k.key} label="Copy key" done="Copied" kind="main" small />
+      <div className="mt-6 flex items-center gap-x-8 gap-y-6 max-sm:flex-col">
+        <div role="timer" aria-label="Time left" className="relative grid size-40 shrink-0 place-items-center">
+          <svg viewBox="0 0 120 120" aria-hidden="true" className="absolute inset-0 -rotate-90"><circle cx="60" cy="60" r="54" fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="7" />
+            <circle cx="60" cy="60" r="54" fill="none" stroke="var(--brand)" strokeWidth="7" strokeLinecap="round" strokeDasharray={round} strokeDashoffset={round * (1 - share)} /></svg>
+          <span className="text-center"><span className="block text-2xl font-semibold tabular-nums">{parts.map(([ms, mod, n]) => String(Math.floor(left / ms) % mod).padStart(n, "0")).join(":")}</span><span className="text-sm text-mute">left</span></span>
+        </div>
+        <div className="w-full min-w-0 flex-1">
+          <code className="block rounded-2xl border border-line2 bg-black/40 p-4 font-mono text-lg font-semibold [overflow-wrap:anywhere] sm:text-xl">{k.key}</code>
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2"><CopyButton text={k.key} label="Copy key" done="Copied" kind="main" className="max-sm:w-full" /><span className="text-sm text-mute max-sm:mx-auto">Works until {dateTime(k.expires_at)}</span></div>
+        </div>
       </div>
-      <div className="mt-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <div role="timer" aria-label="Time left" className="flex gap-4">{parts.map(([ms, mod, label]) => (
-          <span key={label} className="min-w-12"><span className="block text-3xl font-semibold leading-none tabular-nums">{String(Math.floor(left / ms) % mod).padStart(2, "0")}</span><span className="mt-1 block text-sm text-mute">{label}</span></span>))}</div>
-        <span className="text-sm text-mute">Works until {dateTime(k.expires_at)}</span>
-      </div>
-      <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full rounded-full bg-beam" style={{ width: `${Math.min(100, (left / total) * 100)}%` }} /></div>
     </div>
   );
 }
@@ -79,6 +85,43 @@ function Path({ done, total, hours, service, renew }: { done: number; total: num
           {!last && service && <span className={ready || next ? "" : "opacity-45"}><ServiceIcon id={service} size={26} /></span>}
         </li>);
     })}</ol>
+  );
+}
+const STAGES = ["Account", "Checkpoints", "Your key"];
+/** Where the visitor is on the whole way. */
+function Stages({ at }: { at: number }) {
+  return (
+    <ol aria-label="Progress" className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">{STAGES.map((name, i) => (
+      <li key={name} aria-current={i === at ? "step" : undefined}>
+        <span className={`block h-1.5 rounded-full ${i <= at ? "bg-beam" : "bg-white/10"} ${i === at && at < 2 ? "opacity-60" : ""}`} />
+        <span className={`mt-2.5 flex items-center gap-2 text-sm sm:text-base ${i === at ? "font-semibold" : "text-mute"}`}>{i < at || at === 2 ? <Check size={16} strokeWidth={3} aria-label="Done" className="shrink-0 text-brand" /> : null}{name}</span>
+      </li>))}
+    </ol>
+  );
+}
+/** Reasons a checkpoint does not count, each with the fix. */
+function Trouble() {
+  const list = [
+    ["Finish every step", "Do all tasks on the checkpoint page and press its last button. It then sends you back here by itself."],
+    ["Take your time", "A checkpoint that ends within seconds looks like a bypass and does not count."],
+    ["Stay in one browser", "Your progress is saved in this browser. Do not switch to another one or to a private window."],
+    ["Open it from here", "Each link works once. If it did not count, come back and open the checkpoint again."],
+  ];
+  return (
+    <details className="panel group"><summary className="flex items-center justify-between gap-4 p-5 font-semibold">Checkpoint did not count?<ChevronDown size={18} aria-hidden="true" className="shrink-0 text-mute transition-transform group-open:rotate-180" /></summary>
+      <ul className="grid gap-x-8 gap-y-4 px-5 pb-6 sm:grid-cols-2">{list.map(([title, text]) => <li key={title}><p className="font-medium">{title}</p><p className="mt-0.5 text-sm text-mute">{text}</p></li>)}</ul>
+      <p className="border-t border-line px-5 py-4 text-sm text-mute">Still stuck? <Link to="/account/support" className="text-link">Open a support ticket</Link>.</p></details>
+  );
+}
+/** Something to use the new key in. */
+function PlayNow() {
+  const { data } = useLoad(loadScripts);
+  const list = (data ?? []).filter((x) => x.state === "working" && x.place_ids.length > 0 && !(x.release_at && Date.parse(x.release_at) > Date.now())).sort((a, b) => b.loads - a.loads).slice(0, 4);
+  if (!list.length) return null;
+  return (
+    <section className="mt-12"><h2 className="text-2xl font-semibold">Use it in these games</h2>
+      <ul className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">{list.map((x) => (
+        <li key={x.id}><Link to={`/scripts/${x.slug}`} className="group block"><Cover script={x} className="rounded-xl ring-1 ring-white/15" /><span className="mt-2.5 block font-semibold leading-snug group-hover:underline">{x.name}</span></Link></li>))}</ul></section>
   );
 }
 /** Choices on the left, the path to the key on the right. */
@@ -161,9 +204,8 @@ export function KeyPage() {
   const { profile } = useApp();
   return (
     <div>
-      <h1 className="text-4xl font-semibold sm:text-5xl">Get your key</h1>
-      <p className="mt-3 max-w-xl text-mute">One key opens every script in the library. You need no account here, just your Roblox username.</p>
-      <div className="mt-9 space-y-5">
+      <PageHead title="Get your key">One key opens every script in the library. You need no account here, just your Roblox username.</PageHead>
+      <div className="space-y-5">
         {profile && profile.role !== "member" ? <VipKeys userId={profile.id} /> : <Checkpoints />}
       </div>
     </div>
@@ -210,13 +252,15 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   const [choice, setChoice] = useState<Service>();
   const [hours, setHours] = useState<24 | 48>(24);
   const [editing, setEditing] = useState(false);
+  const [checking, setChecking] = useState(() => params.has("pass") || params.has("token") || params.has("hash"));
+  const [fresh, setFresh] = useState<"key" | "step">(); // what the visitor has just earned
   const ran = useRef(false);
   const attached = useRef(onAttached);
   attached.current = onAttached;
 
   const renew = useCallback(async (key: string) => {
     const r = await startRenewal(key);
-    remember(r.token); remember(key, LAST_KEY); setHuman(false); setToken(r.token); setState(r.state);
+    remember(r.token); remember(key, LAST_KEY); setKeyUntil(r.state.expired_at); setFresh(undefined); setHuman(false); setToken(r.token); setState(r.state);
     if (r.state.hours === 48) setHours(48);
   }, []);
   useEffect(() => {
@@ -234,18 +278,18 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
         return;
       }
       const last = wanted ?? recall(LAST_KEY);
-      const again = () => { remember(null); return last ? renew(last).catch((e: Error) => { remember(null, LAST_KEY); if (wanted) toast(e.message, true); }) : undefined; };
+      const again = () => { remember(null); return last ? renew(last).catch((e: Error) => { remember(null, LAST_KEY); setKeyUntil(null); if (wanted) toast(e.message, true); }) : undefined; };
       if (!s || (wanted && !pass && !proof)) { await again(); return; }
       try {
-        if (pass || proof) await ask("finish", { s, pass, token: proof }).catch((e: Error) => toast(e.message, true));
+        if (pass || proof) await ask<Progress>("finish", { s, pass, token: proof }).then((r) => setFresh(r.key ? "key" : "step")).catch((e: Error) => toast(e.message, true));
         const now = await ask<Progress>("status", { s });
-        if (now.key && Date.parse(now.expires_at!) <= Date.now()) { await renew(now.key).catch(() => { remember(null); remember(null, LAST_KEY); }); return; }
+        if (now.key && Date.parse(now.expires_at!) <= Date.now()) { await renew(now.key).catch(() => { remember(null); remember(null, LAST_KEY); setKeyUntil(null); }); return; }
         remember(s); setToken(s); setState(now);
         if (now.renew && now.hours === 48) setHours(48);
       } catch {
         await again();
       }
-    })();
+    })().finally(() => setChecking(false));
   }, [params, setParams, toast, renew, wanted]);
 
   // a signed-in visitor also finds the key in the dashboard
@@ -272,40 +316,50 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
     setState(await ask<Progress>("account", { s, name }));
     setEditing(false);
   });
-  const reset = () => { setHuman(false); remember(null); remember(null, LAST_KEY); setToken(null); setState(undefined); };
+  const reset = () => { setKeyUntil(null); setFresh(undefined); setHuman(false); remember(null); remember(null, LAST_KEY); setToken(null); setState(undefined); };
   const old = state?.renew ?? null;
   const startOver = () => (old ? act(() => renew(old)) : reset());
   const expired = useCallback(() => { if (key) renew(key).catch(reset); }, [key, renew]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) return <Empty title="Keys are not available">{error}</Empty>;
+  if (checking) return <Card className="py-16! text-center"><LoaderCircle size={40} aria-hidden="true" className="mx-auto animate-spin text-brand" /><h2 role="status" className="mt-5 text-2xl font-semibold">Checking your checkpoint</h2><p className="mt-2 text-mute">This takes a few seconds. Do not close the page.</p></Card>;
   if (!plans) return <Loading />;
-  if (state?.key && state.expires_at) return (
+  if (state?.key && state.expires_at) return (<div>
+    <Stages at={2} />
     <TwoColumns side={<Card>
       <h2 className="text-lg font-semibold">Use it in the game</h2>
       <ol className="mt-4 space-y-4">{["Join a supported game and open your executor.", "Paste the loader and run it.", "Paste the key into the window that opens."].map((text, i) => <li key={text} className="flex gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full border border-line2 text-sm font-semibold">{i + 1}</span><span className="pt-0.5 text-mute">{text}</span></li>)}</ol>
       <CopyButton text={loaderCode()} label="Copy loader" className="mt-5 w-full" />
     </Card>}>
       <Card>
+        {fresh === "key" && <div role="status" className="mb-7 flex items-center gap-5 border-b border-line pb-7">
+          <span className="burst grid size-14 shrink-0 place-items-center rounded-full bg-brand text-onbrand"><Check size={30} strokeWidth={3} aria-hidden="true" />{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ "--a": `${i * 36}deg` } as CSSProperties} />)}</span>
+          <span><span className="block text-2xl font-semibold sm:text-3xl">Your key is ready</span><span className="mt-1 block text-mute">Copy it and paste it into the loader window.</span></span></div>}
         <ActiveKey k={{ key: state.key, hours: state.hours, expires_at: state.expires_at, roblox_id: state.roblox_id, roblox_name: state.roblox_name }} onExpire={expired} />
         <p className="mt-5 border-t border-line pt-4 text-sm text-mute">{state.device ? "Locked to the device you opened the loader on (HWID)." : "The key locks to the first device you use it on (HWID)."} This browser remembers it, other people do not see it. When it expires you can renew it here and keep the same key.</p>
       </Card>
     </TwoColumns>
-  );
+    <PlayNow />
+  </div>);
   if (wall) return <TurnOff wall={wall} />;
   const known = state?.roblox_id && !editing;
-  if (state && state.step > 0) { const left = state.total - state.step; return (
+  if (state && state.step > 0) { const left = state.total - state.step; return (<div className="space-y-5">
+    <Stages at={1} />
     <TwoColumns side={<Card><h2 className="mb-5 text-lg font-semibold">{state.step} of {state.total} done</h2><Path done={state.step} total={state.total} hours={state.hours} service={state.service} renew={!!old} /></Card>}>
       <Card>{!known ? <AccountForm busy={busy} onFind={find} /> : <>
         <Account id={state.roblox_id!} name={state.roblox_name} />
-        <h2 className="mt-7 text-3xl font-semibold">{left === 1 ? "One more checkpoint" : `${left} more checkpoints`}</h2>
-        <p className="mt-2 text-mute">Checkpoint {state.step} is done and saved. {state.service && SERVICE[state.service].name} brings you back here by itself after each one.</p>
+        <div className="mt-7 flex gap-1.5" role="img" aria-label={`${state.step} of ${state.total} checkpoints done`}>{Array.from({ length: state.total }, (_, i) => <span key={i} className={`h-2.5 flex-1 rounded-full ${i < state.step ? "bg-beam" : "bg-white/10"}`} />)}</div>
+        {fresh === "step" && <p role="status" className="mt-6 flex items-center gap-3 font-semibold text-ok"><span className="burst grid size-8 place-items-center rounded-full bg-ok text-black"><Check size={18} strokeWidth={3} aria-hidden="true" /></span>Checkpoint {state.step} counted</p>}
+        <h2 className="mt-5 text-3xl font-semibold">{left === 1 ? "One more checkpoint" : `${left} more checkpoints`}</h2>
+        <p className="mt-2 text-mute">Your progress is saved in this browser. {state.service && SERVICE[state.service].name} brings you back here by itself after each one.</p>
         <Button busy={busy} className="mt-6 w-full" onClick={() => open(state.hours)}>{state.service && <ServiceIcon id={state.service} size={22} />}Open checkpoint {state.step + 1}</Button>
         <button type="button" className="mt-4 min-h-10 text-sm text-mute underline underline-offset-4 hover:text-ink" onClick={startOver}>Start over with another service or length</button>
       </>}</Card>
-    </TwoColumns>); }
+    </TwoColumns><Trouble /></div>); }
   if (!service) return <Empty title="Keys are not available yet">Checkpoints are being set up. Check back soon.</Empty>;
   const steps = hours === 48 ? service.steps_48 : service.steps_24;
-  return (
+  return (<div className="space-y-5">
+    <Stages at={known ? 1 : 0} />
     <TwoColumns side={<Card>
       <h2 className="mb-5 text-lg font-semibold">{old ? "Your way to more time" : "Your way to the key"}</h2>
       <Path done={0} total={steps} hours={hours} service={service.id} renew={!!old} />
@@ -332,7 +386,8 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
         {!old && <RenewForm busy={busy} onRenew={(key) => void act(() => renew(key))} />}
       </section>
     </TwoColumns>
-  );
+    <Trouble />
+  </div>);
 }
 
 /** VIP and staff: one key per account, so the account's key replaces the checkpoints instead of showing next to them. */
