@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
-import { KeyRound } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CalendarClock, KeyRound } from "lucide-react";
 import { loaderCode } from "../lib/supabase";
 import { useCovers } from "../lib/covers";
-import { ago, type Script } from "../lib/types";
+import { STATE_LABEL, ago, isPremiere, until, type Script } from "../lib/types";
 import { CopyButton } from "./ui";
 
 /** The game's picture; its name on a plain panel while there is none. */
@@ -16,21 +17,36 @@ export function Cover({ script, className = "", eager }: { script: Script; class
   );
 }
 
+/** Redraws every second until the premiere. */
+export function useCountdown(s: Script) {
+  const [, tick] = useState(0);
+  const on = isPremiere(s);
+  useEffect(() => { if (!on) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t); }, [on]);
+  return on;
+}
+const DOT = { working: "bg-ok", updating: "bg-warn", offline: "bg-bad" };
+export const StateLabel = ({ script: s }: { script: Script }) => <span className="inline-flex items-center gap-1.5"><span className={`size-2 rounded-full ${DOT[s.state]}`} />{STATE_LABEL[s.state]}</span>;
+
 export function ScriptCard({ script: s }: { script: Script }) {
   const game = s.game_name && s.game_name !== s.name ? `${s.game_name}, ` : "";
+  const premiere = useCountdown(s);
   return (
     <li className="panel group relative flex flex-col p-2.5 transition-colors hover:border-link/70">
       <div className="relative">
         <Cover script={s} className="rounded-xl" />
         <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium">{s.needs_key ? <><KeyRound size={12} className="text-warn" />Key</> : <span className="text-ok">No key</span>}</span>
-        <time dateTime={s.updated_at} className="absolute right-2.5 top-2.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium">{ago(s.updated_at)}</time>
+        {premiere
+          ? <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold tabular-nums"><CalendarClock size={12} />Premiere in {until(s.release_at!)}</span>
+          : <time dateTime={s.updated_at} className="absolute right-2.5 top-2.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium">Updated {ago(s.updated_at)}</time>}
+        {!premiere && <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium"><StateLabel script={s} /></span>}
       </div>
       <div className="flex flex-1 items-end justify-between gap-3 px-2.5 pb-2 pt-4">
         <div className="min-w-0">
           <h3 className="text-lg font-semibold leading-snug"><Link to={`/scripts/${s.slug}`} className="after:absolute after:inset-0 after:rounded-[1.25rem]">{s.name}</Link></h3>
-          <p className="mt-0.5 text-sm text-mute">{game}{s.loads > 0 ? `${s.loads.toLocaleString("en-US")} loads` : `${game ? "v" : "V"}ersion ${s.version}`}</p>
+          <p className="mt-0.5 text-sm text-mute">{game}{s.loads > 0 ? `${s.loads.toLocaleString("en-US")} ${s.loads === 1 ? "load" : "loads"}` : `${game ? "v" : "V"}ersion ${s.version}`}</p>
+          {s.last_used_at && <p className="text-sm text-mute">Last used {ago(s.last_used_at)}</p>}
         </div>
-        <CopyButton text={loaderCode(s)} label="Copy" small className="relative z-10 shrink-0" />
+        {!premiere && <CopyButton text={loaderCode(s)} label="Copy" small className="relative z-10 shrink-0" />}
       </div>
     </li>
   );

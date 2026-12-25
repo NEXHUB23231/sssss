@@ -1,10 +1,10 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Plus, Search } from "lucide-react";
 import { loaderCode, run, supabase } from "../lib/supabase";
 import { useLoad } from "../lib/state";
-import { CATEGORY_LABEL, date, type Script } from "../lib/types";
-import { Cover, ScriptGrid } from "../components/ScriptCard";
+import { CATEGORY_LABEL, ago, date, dateTime, isPremiere, until, type Script } from "../lib/types";
+import { Cover, ScriptGrid, StateLabel, useCountdown } from "../components/ScriptCard";
 import { Button, Card, CopyButton, Empty, LinkButton, Loaded, useTitle } from "../components/ui";
 import { loadScripts } from "./Home";
 
@@ -26,7 +26,7 @@ export function Library() {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     return (scripts.data ?? [])
       .filter((s) => (!cat || s.category === cat) && words.every((w) => `${s.name} ${s.game_name} ${s.description}`.toLowerCase().includes(w)))
-      .sort((SORTS[sort] ?? SORTS.updated)[1]);
+      .sort((a, b) => Number(isPremiere(b)) - Number(isPremiere(a)) || (SORTS[sort] ?? SORTS.updated)[1](a, b));
   }, [scripts.data, q, cat, sort]);
 
   return (
@@ -73,10 +73,12 @@ export function ScriptPage() {
 }
 
 function ScriptDetails({ s }: { s: Script }) {
-  const info: [string, string][] = [
+  const premiere = useCountdown(s);
+  const info: [string, ReactNode][] = [
+    ["Status", premiere ? "Premiere soon" : <StateLabel script={s} />],
     ["Game", s.game_name || "Any game"], ["Category", CATEGORY_LABEL[s.category]], ["Version", s.version],
     ["Updated", date(s.updated_at)], ["Added", date(s.created_at)], ["Author", s.author_name],
-    ["Loads", s.loads.toLocaleString("en-US")], ["Key", s.needs_key ? "Required" : "Not needed"],
+    ["Loads", s.loads.toLocaleString("en-US")], ["Last used", s.last_used_at ? ago(s.last_used_at) : "Not yet"], ["Key", s.needs_key ? "Required" : "Not needed"],
   ];
   return (
     <>
@@ -85,6 +87,9 @@ function ScriptDetails({ s }: { s: Script }) {
       <div className="mt-8 grid items-start gap-5 lg:grid-cols-[1fr_20rem]">
         <div className="min-w-0 space-y-5">
           <Cover script={s} eager className="rounded-[1.25rem] ring-1 ring-white/15" />
+          {premiere && <Card className="border-link/60!"><h2 className="text-lg font-semibold">Premiere in <span className="tabular-nums">{until(s.release_at!)}</span></h2><p className="mt-1 text-mute">The script unlocks on {dateTime(s.release_at!)}, your time. Get your key close to that time so it does not run out.</p></Card>}
+          {!premiere && s.state === "updating" && <Card className="border-warn/50!"><h2 className="text-lg font-semibold">This script is being updated</h2><p className="mt-1 text-mute">It still starts, but some features may not work until the update is out.</p></Card>}
+          {!premiere && s.state === "offline" && <Card className="border-bad/50!"><h2 className="text-lg font-semibold">This script is offline</h2><p className="mt-1 text-mute">The loader will not start it until it is fixed.</p></Card>}
           <Card>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">Loader</h2>

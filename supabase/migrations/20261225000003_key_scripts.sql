@@ -13,8 +13,8 @@ grant all on public.key_scripts to service_role;
 grant select on public.key_scripts to authenticated;
 create policy "admin key scripts" on public.key_scripts for select using (app.is_admin());
 
-drop function public.loader_seen(text, text, text, text, text);
-create function public.loader_seen(p_key text, p_device text, p_roblox_id text, p_roblox_name text, p_executor text, p_slug text default '') returns boolean
+-- The version without p_slug stays; nothing calls it any more.
+create function public.loader_seen(p_key text, p_device text, p_roblox_id text, p_roblox_name text, p_executor text, p_slug text) returns boolean
 language plpgsql security definer set search_path = '' as $$
 declare rid text := substring(p_roblox_id from '^[0-9]{1,20}$'); rname text := substring(p_roblox_name from '^[A-Za-z0-9_]{1,30}$'); d public.key_devices;
 begin

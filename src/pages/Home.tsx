@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
 import { useApp, useLoad } from "../lib/state";
-import type { Script } from "../lib/types";
+import { isPremiere, type Script } from "../lib/types";
 import { Cover, ScriptGrid } from "../components/ScriptCard";
 import { Card, CopyButton, Empty, LinkButton, Loaded, buttonClass, useTitle } from "../components/ui";
 
@@ -62,7 +62,8 @@ export function Home() {
   useTitle("");
   const scripts = useLoad(loadScripts);
   const { settings } = useApp();
-  const list = scripts.data ?? [];
+  const all = scripts.data ?? [], list = all.filter((s) => !isPremiere(s));
+  const soon = all.filter(isPremiere).sort((a, b) => a.release_at!.localeCompare(b.release_at!));
   return (
     <>
       <section className="pt-6 text-center sm:pt-12">
@@ -73,6 +74,7 @@ export function Home() {
         {list.length >= 5 && <div className="fan mt-14 pb-16 sm:mt-16">{list.slice(0, 5).map((s) => (
           <Link key={s.id} to={`/scripts/${s.slug}`} aria-label={s.name}><Cover script={s} eager className="aspect-[16/10]! rounded-[1.15rem] shadow-[0_30px_70px_#000a] ring-1 ring-white/20" /></Link>))}</div>}
       </section>
+      {soon.length > 0 && <section className="mt-14"><h2 className="mb-6 text-3xl font-semibold sm:text-4xl">Upcoming premieres</h2><ScriptGrid scripts={soon.slice(0, 3)} /></section>}
       <section className="mt-14">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-3xl font-semibold sm:text-4xl">Latest scripts</h2>

@@ -74,6 +74,7 @@ export function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (
 }
 
 const TONE: Record<string, string> = {
+  working: "text-ok bg-ok/10", updating: "text-warn bg-warn/10", offline: "text-bad bg-bad/10", premiere: "text-link bg-brand/15",
   active: "text-ok bg-ok/10", approved: "text-ok bg-ok/10", published: "text-ok bg-ok/10", answered: "text-ok bg-ok/10",
   pending: "text-warn bg-warn/10", open: "text-warn bg-warn/10", draft: "text-warn bg-warn/10",
   revoked: "text-bad bg-bad/10", rejected: "text-bad bg-bad/10", suspended: "text-bad bg-bad/10",

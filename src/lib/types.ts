@@ -16,7 +16,17 @@ export type Script = {
   id: string; slug: string; name: string; description: string; category: Category; game_name: string;
   place_ids: string[]; universe_id: string | null; version: string; needs_key: boolean;
   status: "draft" | "published"; author_name: string; loads: number; created_at: string; updated_at: string;
+  state: State; release_at: string | null; last_used_at: string | null;
 };
+export type State = "working" | "updating" | "offline";
+export const STATE_LABEL: Record<State, string> = { working: "Working", updating: "Updating", offline: "Offline" };
+export const isPremiere = (s: Script) => !!s.release_at && Date.parse(s.release_at) > Date.now();
+/** "2d 4h", "3h 12m", "4m 09s" until a moment. */
+export function until(value: string) {
+  const s = Math.max(0, Math.floor((Date.parse(value) - Date.now()) / 1000));
+  const d = Math.floor(s / 86400), h = Math.floor(s / 3600) % 24, m = Math.floor(s / 60) % 60;
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${String(s % 60).padStart(2, "0")}s`;
+}
 export type AccessKey = {
   id: string; key: string; user_id: string | null; hours: number; created_at: string;
   expires_at: string; revoked_at: string | null; last_used_at: string | null; method: Service | "rank" | "admin" | "free";

@@ -4,15 +4,16 @@ import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Plus, TriangleAlert } from "lucide-react";
 import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
-import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, type AccessKey, type Announcement, type Role, type Script, type Settings, type Submission, type Ticket } from "../../lib/types";
+import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Role, type Script, type Settings, type Submission, type Ticket } from "../../lib/types";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, useTitle } from "../../components/ui";
+import { useCovers } from "../../lib/covers";
 import { RobloxAvatar, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
 
 // The server checks every action again; hiding tabs here is only for convenience.
 const TABS = [
   ["stats", "Statistics", Statistics, false], ["submissions", "Submissions", Submissions, false], ["tickets", "Tickets", Tickets, false],
-  ["scripts", "Scripts", Scripts, true], ["users", "Users", Users, true], ["keys", "Keys", Keys, true],
+  ["scripts", "Scripts", Scripts, true], ["users", "Users", Users, true], ["keys", "Keys", Keys, true], ["activity", "Activity", Activity, true],
   ["checkpoints", "Checkpoints", Checkpoints, true],
   ["announcements", "Announcements", Announcements, true], ["settings", "Settings", SiteSettings, true],
 ] as const;
@@ -101,23 +102,28 @@ function Tickets() {
 
 // ------------------------------------------------------------------ scripts
 type Source = { pc_code: string | null; pc_url: string | null; mobile_code: string | null; mobile_url: string | null };
-type Draft = { id: string; name: string; slug: string; description: string; category: string; game_name: string; place_ids: string; universe_id: string; version: string; needs_key: boolean; status: string; pc_code: string; pc_url: string; mobile_code: string; mobile_url: string };
-const NEW: Draft = { id: "", name: "", slug: "", description: "", category: "game", game_name: "", place_ids: "", universe_id: "", version: "1.0", needs_key: true, status: "published", pc_code: "", pc_url: "", mobile_code: "", mobile_url: "" };
+type Draft = { id: string; name: string; slug: string; description: string; category: string; game_name: string; place_ids: string; universe_id: string; version: string; needs_key: boolean; status: string; state: State; release_at: string; pc_code: string; pc_url: string; mobile_code: string; mobile_url: string };
+const NEW: Draft = { id: "", name: "", slug: "", description: "", category: "game", game_name: "", place_ids: "", universe_id: "", version: "1.0", needs_key: true, status: "published", state: "working", release_at: "", pc_code: "", pc_url: "", mobile_code: "", mobile_url: "" };
 
+/** A moment as the browser's date field wants it, in the admin's own time. */
+const local = (iso: string | null) => iso ? new Date(Date.parse(iso) - new Date(iso).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "";
+const Picture = ({ src }: { src?: string }) => <span className="h-12 w-[5.4rem] shrink-0 overflow-hidden rounded-lg bg-[#16203a]">{src && <img src={src} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>;
 function Scripts() {
+  const covers = useCovers();
+  const setState = (s: Script, state: State) => act(async () => { await rpc("admin_script_state", { p_id: s.id, p_state: state, p_release_at: s.release_at }); await load.reload(); }, `${s.name}: ${STATE_LABEL[state]}`);
   const load = useLoad(() => run<Script[]>(supabase.from("scripts").select().order("updated_at", { ascending: false }).limit(1000)));
   const [draft, setDraft] = useState<Draft>();
   const { act, busy } = useAction();
   const edit = (s: Script) => act(async () => {
     const src = await run<Source | null>(supabase.from("script_sources").select().eq("script_id", s.id).maybeSingle());
-    setDraft({ ...NEW, ...s, place_ids: s.place_ids.join(", "), universe_id: s.universe_id ?? "", pc_code: src?.pc_code ?? "", pc_url: src?.pc_url ?? "", mobile_code: src?.mobile_code ?? "", mobile_url: src?.mobile_url ?? "" });
+    setDraft({ ...NEW, ...s, place_ids: s.place_ids.join(", "), universe_id: s.universe_id ?? "", release_at: local(s.release_at), pc_code: src?.pc_code ?? "", pc_url: src?.pc_url ?? "", mobile_code: src?.mobile_code ?? "", mobile_url: src?.mobile_url ?? "" });
   });
   const remove = (s: Script) => confirm(`Delete "${s.name}"? This cannot be undone.`) && act(async () => { must((await supabase.from("scripts").delete().eq("id", s.id)).error); await load.reload(); }, "Script deleted");
   return <>
     <Button small className="mb-4" onClick={() => setDraft(NEW)}><Plus size={16} />Add script</Button>
     <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No scripts yet" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((s) => (
-      <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"><span className="min-w-0"><span className="font-medium">{s.name}</span> <span className="text-mute">v{s.version}</span> <Badge tone={s.status}>{s.status}</Badge><span className="block text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {s.loads} loads</span></span>
-        <span className="flex gap-2"><Button kind="ghost" small busy={busy} onClick={() => edit(s)}>Edit</Button><Button kind="danger" small busy={busy} onClick={() => remove(s)}>Delete</Button></span></li>))}</ul>}</Loaded>
+      <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"><span className="flex min-w-0 items-center gap-4"><Picture src={covers[s.slug]} /><span className="min-w-0"><span className="font-medium">{s.name}</span> <span className="text-mute">v{s.version}</span> {s.status === "draft" && <Badge tone="draft">Draft</Badge>}{isPremiere(s) && <Badge tone="premiere">Premiere {dateTime(s.release_at!)}</Badge>}<span className="block text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {s.loads} {s.loads === 1 ? "load" : "loads"}, {s.last_used_at ? `last used ${ago(s.last_used_at)}` : "not used yet"}</span></span></span>
+        <span className="flex flex-wrap items-center gap-2"><select aria-label={`Status of ${s.name}`} className="field w-36! py-2!" disabled={busy} value={s.state} onChange={(e) => setState(s, e.target.value as State)}>{Object.entries(STATE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><Button kind="ghost" small busy={busy} onClick={() => edit(s)}>Edit</Button><Button kind="danger" small busy={busy} onClick={() => remove(s)}>Delete</Button></span></li>))}</ul>}</Loaded>
     {draft && <Modal wide title={draft.id ? "Edit script" : "Add script"} onClose={() => setDraft(undefined)}><ScriptForm start={draft} onSaved={() => { setDraft(undefined); void load.reload(); }} /></Modal>}
   </>;
 }
@@ -128,7 +134,10 @@ function ScriptForm({ start, onSaved }: { start: Draft; onSaved: () => void }) {
   const set = (k: keyof Draft) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (await act(() => rpc("admin_save_script", { p: { ...f, place_ids: f.place_ids.split(/[\s,]+/).filter(Boolean) } }), "Script saved")) onSaved();
+    if (await act(async () => {
+      const id = await rpc<string>("admin_save_script", { p: { ...f, place_ids: f.place_ids.split(/[\s,]+/).filter(Boolean) } });
+      await rpc("admin_script_state", { p_id: id, p_state: f.state, p_release_at: f.release_at ? new Date(f.release_at).toISOString() : null });
+    }, "Script saved")) onSaved();
   };
   const text = (label: string, k: keyof Draft, extra: object = {}, hint?: string) => <Field label={label} hint={hint}>{(id) => <input id={id} className="field" value={f[k] as string} onChange={set(k)} {...extra} />}</Field>;
   const code = (label: string, k: "pc_code" | "mobile_code") => <div className="sm:col-span-2"><Field label={label}>{(id) => <textarea id={id} rows={5} spellCheck={false} className="field font-mono text-sm" value={f[k]} onChange={set(k)} />}</Field></div>;
@@ -141,7 +150,9 @@ function ScriptForm({ start, onSaved }: { start: Draft; onSaved: () => void }) {
       {text("Game name", "game_name", { maxLength: 80 })}
       {text("Place IDs", "place_ids", {}, "Separate several with commas")}
       {text("GameId (universe)", "universe_id", { pattern: "[0-9]*" }, "Optional backup when a game has many places")}
-      <Field label="Status">{(id) => <select id={id} className="field" value={f.status} onChange={set("status")}><option value="published">Published</option><option value="draft">Draft</option></select>}</Field>
+      <Field label="Script status" hint="Offline stops the loader from starting it">{(id) => <select id={id} className="field" value={f.state} onChange={set("state")}>{Object.entries(STATE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Field>
+      {text("Premiere", "release_at", { type: "datetime-local" }, "Your time. Until then people see a countdown. Leave empty to release now")}
+      <Field label="Visibility">{(id) => <select id={id} className="field" value={f.status} onChange={set("status")}><option value="published">Published</option><option value="draft">Draft, hidden</option></select>}</Field>
       <div className="sm:col-span-2"><Field label="Description">{(id) => <textarea id={id} rows={3} maxLength={4000} className="field" value={f.description} onChange={set("description")} />}</Field></div>
       <div className="sm:col-span-2"><Toggle label="Requires a key" on={f.needs_key} onChange={(needs_key) => setF({ ...f, needs_key })} /></div>
       <p className="rounded-xl bg-brand/10 p-4 text-sm sm:col-span-2">Pasted code is handed out only with a valid key. A link to a public repo can be opened by anyone who finds it. If both are filled in, the code is used.</p>
@@ -178,7 +189,7 @@ function Users() {
 
 // ------------------------------------------------------------------ keys
 type Device = { device: string; roblox_id: string | null; roblox_name: string | null; executor: string | null; last_seen: string | null };
-type KeyRow = AccessKey & { owner: { username: string } | null; key_devices: Device[] };
+type KeyRow = AccessKey & { owner: { username: string } | null; key_devices: Device[]; key_scripts: { device: string; loads: number; last_used: string; script: { name: string; slug: string; game_name: string } }[] };
 const METHOD = { rank: "Rank, no checkpoints", admin: "Made by admin", free: "Free, before checkpoints" };
 
 function Player({ k, d, avatars }: { k: KeyRow; d?: Device; avatars: Record<string, string> }) {
@@ -196,9 +207,23 @@ function Player({ k, d, avatars }: { k: KeyRow; d?: Device; avatars: Record<stri
   );
 }
 
+/** The scripts a key was used for, newest first. */
+function Used({ list, covers }: { list: KeyRow["key_scripts"]; covers: Record<string, string> }) {
+  const rows = [...list].sort((a, b) => b.last_used.localeCompare(a.last_used));
+  return (
+    <ul aria-label="Scripts used" className="flex flex-wrap gap-x-6 gap-y-3 border-t border-line pt-4 lg:order-last lg:col-span-3">{rows.map((x) => (
+      <li key={x.device + x.script.slug} className="flex items-center gap-3">
+        <span className="h-10 w-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-[#16203a]">{covers[x.script.slug] && <img src={covers[x.script.slug]} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>
+        <span><span className="block text-sm font-medium">{x.script.name}</span><span className="block text-xs text-mute">Started {x.loads === 1 ? "once" : `${x.loads} times`}, {x.loads === 1 ? "" : "last "}{ago(x.last_used)}</span></span>
+      </li>))}
+    </ul>
+  );
+}
+
 function Keys() {
-  const load = useLoad(() => run<KeyRow[]>(supabase.from("access_keys").select("*, owner:profiles!access_keys_user_id_fkey(username), key_devices(device, roblox_id, roblox_name, executor, last_seen)").order("created_at", { ascending: false }).limit(100) as never));
+  const load = useLoad(() => run<KeyRow[]>(supabase.from("access_keys").select("*, owner:profiles!access_keys_user_id_fkey(username), key_devices(device, roblox_id, roblox_name, executor, last_seen), key_scripts(device, loads, last_used, script:scripts(name, slug, game_name))").order("created_at", { ascending: false }).limit(100) as never));
   const avatars = useAvatars((load.data ?? []).flatMap((k) => [k.roblox_id ?? [], ...k.key_devices.map((d) => d.roblox_id ?? [])].flat()));
+  const covers = useCovers();
   const [find, setFind] = useState("");
   const { act, busy } = useAction();
   const [f, setF] = useState({ hours: 24, count: 1, username: "" });
@@ -219,9 +244,9 @@ function Keys() {
     <Loaded load={load}>{(list) => {
       if (list.length === 0) return <Empty title="No keys yet" />;
       const text = find.trim().toLowerCase();
-      const shown = list.filter((k) => !text || [k.key, k.roblox_name, k.owner?.username, k.method, ...k.key_devices.flatMap((d) => [d.roblox_name, d.executor])].some((v) => v?.toLowerCase().includes(text)));
+      const shown = list.filter((k) => !text || [k.key, k.roblox_name, k.owner?.username, k.method, ...k.key_devices.flatMap((d) => [d.roblox_name, d.executor]), ...k.key_scripts.flatMap((x) => [x.script.name, x.script.game_name])].some((v) => v?.toLowerCase().includes(text)));
       return <div className="space-y-4">
-        <input type="search" aria-label="Search keys" placeholder="Search by player, key or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
+        <input type="search" aria-label="Search keys" placeholder="Search by player, game, key or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
         {shown.length === 0 ? <Empty title="Nothing found">Only the 100 newest keys are searched.</Empty> : <ul className="space-y-3">{shown.map((k) => {
           const state = keyState(k);
           return <li key={k.id} className="panel grid items-center gap-x-6 gap-y-4 p-4 sm:p-5 lg:grid-cols-[15rem_minmax(0,1fr)_auto]">
@@ -231,6 +256,7 @@ function Keys() {
               <p className="flex items-center gap-2 text-sm">{k.method in SERVICE ? <><ServiceIcon id={k.method as Service} size={20} />{SERVICE[k.method as Service].name}</> : METHOD[k.method as keyof typeof METHOD]}{k.owner && <span className="text-mute">Account: {k.owner.username}</span>}</p>
               <p className="text-sm text-mute">Created {dateTime(k.created_at)}, {state === "active" ? "expires" : "valid until"} {dateTime(k.expires_at)}</p>
             </div>
+            {k.key_scripts.length > 0 && <Used list={k.key_scripts} covers={covers} />}
             <div className="flex flex-wrap gap-2 lg:justify-end">{state === "active" && k.key_devices.length > 0 && <Button kind="ghost" small busy={busy} onClick={() => resetHwid(k)}>Reset HWID</Button>}{state === "active" && <Button kind="danger" small busy={busy} onClick={() => revoke(k)}>Revoke</Button>}{k.key_devices.length > 0 && <Button kind="danger" small busy={busy} onClick={() => banHwid(k)}>Ban HWID</Button>}</div>
           </li>;
         })}</ul>}
@@ -238,6 +264,29 @@ function Keys() {
     }}</Loaded>
     {bans.data && bans.data.length > 0 && <Card><h2 className="mb-2 text-lg font-semibold">Banned devices</h2><ul className="divide-y divide-line">{bans.data.map((b) => <li key={b.device} className="flex items-center justify-between gap-3 py-2.5"><span><code className="font-mono text-sm">{b.device.slice(0, 16)}</code> <span className="text-sm text-mute">{date(b.created_at)}</span></span><Button kind="ghost" small busy={busy} onClick={() => unban(b.device)}>Unban</Button></li>)}</ul></Card>}
   </div>;
+}
+
+// ------------------------------------------------------------------ activity
+type Use = { device: string; loads: number; last_used: string; script: { name: string; slug: string; game_name: string }; key: { key: string; roblox_id: string | null; roblox_name: string | null; key_devices: Device[] } };
+function Activity() {
+  const load = useLoad(() => run<Use[]>(supabase.from("key_scripts").select("device, loads, last_used, script:scripts(name, slug, game_name), key:access_keys(key, roblox_id, roblox_name, key_devices(device, roblox_id, roblox_name, executor, last_seen))").order("last_used", { ascending: false }).limit(100) as never));
+  const covers = useCovers();
+  const rows = (load.data ?? []).map((u) => { const d = u.key.key_devices.find((x) => x.device === u.device); return { ...u, id: d?.roblox_id ?? u.key.roblox_id, name: d?.roblox_name ?? u.key.roblox_name, executor: d?.executor }; });
+  const avatars = useAvatars(rows.flatMap((r) => r.id ?? []));
+  const [find, setFind] = useState("");
+  const text = find.trim().toLowerCase();
+  const shown = rows.filter((r) => !text || [r.name, r.executor, r.key.key, r.script.name, r.script.game_name].some((v) => v?.toLowerCase().includes(text)));
+  return <Loaded load={load}>{() => rows.length === 0 ? <Empty title="No activity yet">Players appear here after they start a script.</Empty> : <div className="space-y-4">
+    <input type="search" aria-label="Search activity" placeholder="Search by player, script or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
+    {shown.length === 0 ? <Empty title="Nothing found" /> : <ul className="panel divide-y divide-line">{shown.map((r) => (
+      <li key={r.key.key + r.device + r.script.slug} className="grid items-center gap-x-6 gap-y-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[1fr_1fr_9rem]">
+        <span className="flex min-w-0 items-center gap-3"><RobloxAvatar src={avatars[r.id ?? ""]} name={r.name} /><span className="min-w-0">
+          {r.id ? <a href={`https://www.roblox.com/users/${r.id}/profile`} target="_blank" rel="noreferrer" className="block truncate font-medium hover:underline">{r.name ?? r.id}</a> : <span className="block font-medium text-mute">Player not known</span>}
+          <span className="block truncate text-sm text-mute">{r.executor ?? "Unknown executor"}</span></span></span>
+        <span className="flex min-w-0 items-center gap-3"><Picture src={covers[r.script.slug]} /><span className="min-w-0"><span className="block truncate font-medium">{r.script.name}</span><span className="block text-sm text-mute">Started {r.loads === 1 ? "once" : `${r.loads} times`}</span></span></span>
+        <time dateTime={r.last_used} title={dateTime(r.last_used)} className="text-sm text-mute lg:text-right">{ago(r.last_used)}<span className="block text-xs text-faint">{dateTime(r.last_used)}</span></time>
+      </li>))}</ul>}
+  </div>}</Loaded>;
 }
 
 // ------------------------------------------------------------------ announcements
