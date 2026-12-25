@@ -1,3 +1,4 @@
+import type { Service } from "../components/Service";
 export type Role = "member" | "vip" | "moderator" | "admin";
 export type Category = "game" | "universal" | "utility";
 
@@ -18,7 +19,7 @@ export type Script = {
 };
 export type AccessKey = {
   id: string; key: string; user_id: string | null; hours: number; created_at: string;
-  expires_at: string; revoked_at: string | null; last_used_at: string | null;
+  expires_at: string; revoked_at: string | null; last_used_at: string | null; method: Service | "rank" | "admin" | "free";
 };
 export type Submission = {
   id: string; display_name: string; slug: string; version: string; description: string; category: Category;

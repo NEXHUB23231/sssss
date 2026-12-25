@@ -3,7 +3,8 @@
 //   /api/loader[?s=slug]                     the Lua loader itself
 //   /api/find?place=&universe=[&s=slug]      which script fits this game
 //   /api/covers                              game pictures from Roblox, by script slug
-//   /api/check?key=&device=                  is the key valid on this device
+//   /api/avatars?ids=1,2                     Roblox profile pictures by user id
+//   /api/check?key=&device=[&rid=&rname=&exec=]  is the key valid on this device
 //   /api/script?s=&key=&device=&mobile=0|1   the script (only with a valid key)
 //   /api/key/plans                           services and how many checkpoints each needs
 //   /api/key/start[?device=]                 new key session (the loader sends its HWID)
@@ -12,6 +13,7 @@
 //   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
+import { avatars } from "./avatars.ts";
 import { covers } from "./covers.ts";
 import { linkvertiseProof, lockerLink, workinkProof } from "./providers.ts";
 
@@ -61,11 +63,24 @@ Deno.serve(async (req) => {
       if (!script) return fail("This game is not supported yet");
       return json({ ok: true, ...script, site: settings.site_url });
     }
-    if (route === "check") return json(await db("rpc/loader_check", { p_key: q("key"), p_device: q("device", 200) }));
+    if (route === "avatars") return json({ ok: true, avatars: await avatars(q("ids", 2200).split(",")) });
+
+    // who uses the key, for the admin panel; a problem here never stops the player
+    const seen = async () => {
+      if (!q("key") || !q("rid")) return;
+      await db("rpc/loader_seen", { p_key: q("key"), p_device: q("device", 200), p_roblox_id: q("rid"), p_roblox_name: q("rname"), p_executor: q("exec") }).catch((e) => console.error(e));
+    };
+    if (route === "check") {
+      const r = await db("rpc/loader_check", { p_key: q("key"), p_device: q("device", 200) });
+      if (r.ok) await seen();
+      return json(r);
+    }
     if (route === "script") {
-      return json(await db("rpc/loader_script", {
+      const r = await db("rpc/loader_script", {
         p_slug: q("s"), p_key: q("key"), p_device: q("device", 200), p_mobile: q("mobile") === "1",
-      }));
+      });
+      if (r.ok) await seen();
+      return json(r);
     }
 
     if (route === "key/plans") return json(await db("rpc/key_plans", {}));

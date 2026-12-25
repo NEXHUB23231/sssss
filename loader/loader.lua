@@ -1,5 +1,5 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v10
+	NEXUS SCRIPTS loader  v11
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- WindUI key window; keys are checked by the website's server
 	- loads the PC or mobile version, and reloads itself after a teleport
@@ -11,7 +11,7 @@ local API  = "__API__"
 local SLUG = "__SLUG__" -- empty: pick the script by game
 
 local CONFIG = {
-	version       = "v10",
+	version       = "v11",
 	tries         = 3,    -- download attempts before giving up
 	oncePerServer = true, -- block a second load on the same server
 	windui        = "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
@@ -64,6 +64,20 @@ local function deviceId()
 	return tostring(id or "")
 end
 
+-- shown to the site's owner next to the key: Roblox account and executor
+local function whoIsPlaying()
+	local id, name, executor = "", "", ""
+	pcall(function()
+		local player = game:GetService("Players").LocalPlayer
+		id, name = idToText(player.UserId), player.Name
+	end)
+	pcall(function()
+		local title, version = identifyexecutor()
+		executor = tostring(title) .. (version and " " .. tostring(version) or "")
+	end)
+	return id, name, executor
+end
+
 -- download text from a link, retrying a few times; nil + reason on failure
 local function fetch(url)
 	local reason
@@ -103,7 +117,7 @@ end
 
 -- ---------------------------------------------------------------------------
 -- key window; returns the accepted key, or nil if the window could not open
-local function askKey(found, device)
+local function askKey(found, device, rid, rname, exec)
 	local source, reason = fetch(CONFIG.windui)
 	local compiled = source and loadstring(source)
 	if not compiled then
@@ -124,7 +138,9 @@ local function askKey(found, device)
 		New = function()
 			return {
 				Verify = function(key)
-					local result = api("check", { key = tostring(key), device = device })
+					local result = api("check", {
+						key = tostring(key), device = device, rid = rid, rname = rname, exec = exec,
+					})
 					if result.ok then
 						accepted = tostring(key)
 						return true, "Key valid"
@@ -192,8 +208,9 @@ local function boot()
 	end
 
 	local device, key = deviceId(), ""
+	local rid, rname, exec = whoIsPlaying()
 	if found.needs_key then
-		key = askKey(found, device)
+		key = askKey(found, device, rid, rname, exec)
 		if not key then
 			return
 		end
@@ -203,6 +220,7 @@ local function boot()
 	notify("Loading " .. found.name .. " " .. found.version .. "...")
 	local script = api("script", {
 		s = found.slug, key = key, device = device, mobile = isMobile() and "1" or "0",
+		rid = rid, rname = rname, exec = exec,
 	})
 	if not script.ok then
 		notify(tostring(script.error))
