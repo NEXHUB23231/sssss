@@ -102,7 +102,8 @@ end
 
 -- ask the website; always returns a table with .ok, and .error when it failed
 local function api(route, params)
-	local parts = {}
+	-- the time makes every address new: the game remembers answers of addresses it has seen
+	local parts = { "t=" .. string.format("%.3f", os.clock()) .. "-" .. os.time() }
 	for name, value in pairs(params) do
 		table.insert(parts, name .. "=" .. HttpService:UrlEncode(value))
 	end
@@ -442,7 +443,7 @@ local function boot()
 	-- run the loader again after a teleport; the saved key is reused
 	if queue_on_teleport and not env.NexusQueued then
 		env.NexusQueued = true
-		pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. API .. "/loader" .. '"))()')
+		pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. API .. "/loader?t=" .. os.time() .. '"))()')
 	end
 
 	watchNews()
