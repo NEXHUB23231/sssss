@@ -1,13 +1,13 @@
 import { SERVICE, ServiceIcon, type Offer, type Service } from "../../components/Service";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { NavLink, Navigate, useParams } from "react-router-dom";
-import { Activity as Pulse, BarChart3, Code2, Globe2, KeyRound, LifeBuoy, Megaphone, Play, Plus, Route, Settings as Gear, Users as People, type LucideIcon } from "lucide-react";
+import { Link, NavLink, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Activity as Pulse, BarChart3, ChevronRight, CircleCheck, Code2, Globe2, KeyRound, LifeBuoy, Megaphone, Play, Plus, Route, Settings as Gear, Users as People, type LucideIcon } from "lucide-react";
 import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
-import { ExecutorName } from "../../components/Executor";
+import { ExecutorIcon, ExecutorName, EXECUTORS } from "../../components/Executor";
 import { WorldMap } from "../../components/WorldMap";
 import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, until, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Look, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
-import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, buttonClass, useTitle } from "../../components/ui";
+import { Avatar, Badge, Button, Card, Choices, CopyButton, Empty, Field, Loaded, Modal, Toggle, buttonClass, useTitle } from "../../components/ui";
 import { useCovers } from "../../lib/covers";
 import { RobloxAvatar, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
@@ -74,6 +74,36 @@ function Tile({ icon: Icon, value, label, more }: { icon: LucideIcon; value: num
     </div>
   );
 }
+/** Things only the owner can fix, each with the place to fix it. */
+function Attention({ stats, scripts }: { stats: Stats; scripts: Script[] }) {
+  const { settings } = useApp();
+  const links = useLoad(() => run<{ enabled: boolean }[]>(supabase.from("checkpoints").select("enabled")));
+  const names = (s: State) => scripts.filter((x) => x.state === s && !isPremiere(x)).map((x) => x.name).join(", ");
+  const list = ([
+    [settings?.maintenance, "Maintenance mode is on, so no loader works", "/admin/settings"],
+    [links.data && !links.data.some((c) => c.enabled), "No checkpoint is on, so nobody can get a key", "/admin/checkpoints"],
+    [stats.tickets > 0, `${stats.tickets} open ${stats.tickets === 1 ? "ticket" : "tickets"} to answer`, "/admin/tickets"],
+    [names("offline"), `Offline: ${names("offline")}`, "/admin/scripts"],
+    [names("updating"), `Marked as updating: ${names("updating")}`, "/admin/scripts"],
+    [settings && !settings.discord_url, "Add your Discord link, players do not see it yet", "/admin/settings"],
+  ] as [unknown, string, string][]).filter(([on]) => on);
+  return (
+    <Card><h2 className="text-lg font-semibold">Needs your attention</h2>
+      {list.length === 0 ? <p className="mt-3 flex items-center gap-2 text-ok"><CircleCheck size={18} aria-hidden="true" />Everything is fine</p>
+        : <ul className="mt-2 divide-y divide-line">{list.map(([, text, to]) => <li key={text}><Link to={to} className="flex min-h-12 items-center justify-between gap-4 py-2.5 hover:text-link"><span className="flex min-w-0 items-center gap-3"><span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-warn" />{text}</span><ChevronRight size={18} aria-hidden="true" className="shrink-0 text-mute" /></Link></li>)}</ul>}
+    </Card>
+  );
+}
+function ExecutorShare() {
+  const { data } = useLoad(() => rpc<Record<string, number>>("public_executor_counts"));
+  const list = Object.entries(data ?? {}).sort((a, b) => b[1] - a[1]), max = list[0]?.[1] ?? 1;
+  return (
+    <Card><h2 className="mb-5 text-lg font-semibold">Executors players use</h2>
+      {list.length === 0 ? <p className="text-mute">Nobody has started a script yet.</p> : <ol className="space-y-3.5">{list.slice(0, 6).map(([id, n]) => { const name = EXECUTORS.find((e) => e.id === id)?.name ?? id; return (
+        <li key={id} className="flex items-center gap-3"><ExecutorIcon name={name} size={32} /><span className="min-w-0 flex-1"><span className="flex justify-between gap-3 text-sm"><span className="font-medium capitalize">{name}</span><span className="tabular-nums text-mute">{n} {n === 1 ? "device" : "devices"}</span></span><span className="mt-1.5 block h-1.5 rounded bg-white/[0.07]"><span className="block h-full rounded bg-beam" style={{ width: `${(n / max) * 100}%` }} /></span></span></li>); })}</ol>}
+    </Card>
+  );
+}
 function Overview() {
   const { profile } = useApp();
   const load = useLoad(() => rpc<Stats>("admin_stats"));
@@ -88,12 +118,14 @@ function Overview() {
     const max = Math.max(1, ...s.keys_by_day.map((d) => d.n)), today = s.keys_by_day.at(-1)?.n ?? 0;
     return (
       <div className="space-y-5">
+        {profile!.role === "admin" && <div className="flex flex-wrap gap-2"><Link to="/admin/scripts?new=1" className={buttonClass("ghost", true)}><Plus size={16} aria-hidden="true" />Add script</Link><Link to="/admin/announcements" className={buttonClass("ghost", true)}><Megaphone size={16} aria-hidden="true" />Announce something</Link><Link to="/admin/keys" className={buttonClass("ghost", true)}><KeyRound size={16} aria-hidden="true" />Generate a key</Link></div>}
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <Tile icon={KeyRound} value={today} label="Keys today" more={`${s.active_keys} active, ${s.expired_keys} waiting for renewal`} />
           <Tile icon={Globe2} value={players} label="Players" more={`From ${places.length} ${places.length === 1 ? "country" : "countries"}`} />
           <Tile icon={Play} value={s.loads} label="Script loads" more={`${list?.length ?? 0} scripts online`} />
           <Tile icon={LifeBuoy} value={s.tickets} label="Open tickets" more={`${s.users} ${s.users === 1 ? "member" : "members"}, ${s.users_week} new this week`} />
         </div>
+        {profile!.role === "admin" && <Attention stats={s} scripts={list ?? []} />}
         <Card><h2 className="mb-1 text-lg font-semibold">Players by country</h2>{countries.data ? <WorldMap rows={countries.data} /> : <p className="text-mute">{countries.error || "Loading"}</p>}</Card>
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
           <div className="space-y-5">
@@ -103,7 +135,7 @@ function Overview() {
             {profile!.role === "admin" && <Card><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Latest activity</h2><NavLink to="/admin/activity" className="text-link">See all</NavLink></div>
               {!uses.data ? <p className="text-mute">{uses.error || "Loading"}</p> : uses.data.length === 0 ? <p className="text-mute">Nobody has started a script yet.</p> : <UseRows rows={uses.data} small />}</Card>}
           </div>
-          <Card><h2 className="mb-5 text-lg font-semibold">Most loaded scripts</h2>
+          <div className="space-y-5"><Card><h2 className="mb-5 text-lg font-semibold">Most loaded scripts</h2>
             {!list ? <p className="text-mute">{scripts.error || "Loading"}</p> : <ol className="space-y-4">{list.map((t, i) => (
               <li key={t.id} className="flex items-center gap-3">
                 <span className="w-6 shrink-0 text-center font-semibold tabular-nums text-mute">{i + 1}</span><Picture src={covers[t.slug]} />
@@ -111,6 +143,7 @@ function Overview() {
                   <span className="mt-1.5 block h-1.5 rounded bg-white/[0.07]"><span className="block h-full rounded bg-beam" style={{ width: `${(t.loads / top) * 100}%` }} /></span>
                   <span className="mt-1 block text-xs text-mute">{t.last_used_at ? `Last used ${ago(t.last_used_at)}` : "Not used since tracking started"}</span></span>
               </li>))}</ol>}</Card>
+          <ExecutorShare /></div>
         </div>
       </div>);
   }}</Loaded>;
@@ -118,12 +151,14 @@ function Overview() {
 
 // ------------------------------------------------------------------ tickets
 function Tickets() {
-  const [all, setAll] = useState(false);
+  const [show, setShow] = useState<"todo" | "answered" | "closed">("todo");
   const [open, setOpen] = useState<Ticket>();
-  const load = useLoad(() => { const q = supabase.from("tickets").select().order("updated_at", { ascending: false }).limit(100); return run<Ticket[]>(all ? q : q.neq("status", "closed")); }, [all]);
+  const load = useLoad(() => run<Ticket[]>(supabase.from("tickets").select().order("updated_at", { ascending: false }).limit(200)));
+  useEvery20s(load.reload);
+  const group = (t: Ticket) => (t.status === "open" ? "todo" : t.status), n = (g: string) => (load.data ?? []).filter((t) => group(t) === g).length;
   return <div className="space-y-4">
-    <Card className="py-3!"><Toggle label="Show closed tickets" on={all} onChange={setAll} /></Card>
-    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No tickets" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((t) => <li key={t.id}><button onClick={() => setOpen(t)} className="flex w-full items-center justify-between gap-4 p-5 text-left hover:bg-white/[0.03]"><span className="min-w-0"><span className="block break-words font-medium">{t.subject}</span><span className="text-sm text-mute">{TICKET_LABEL[t.category]}, {dateTime(t.updated_at)}</span></span><Badge tone={t.status}>{t.status}</Badge></button></li>)}</ul>}</Loaded>
+    <Choices label="Show" options={[["todo", "To answer", n("todo")], ["answered", "Answered", n("answered")], ["closed", "Closed", n("closed")]]} value={show} onChange={setShow} />
+    <Loaded load={load}>{(all) => { const list = all.filter((t) => group(t) === show); return list.length === 0 ? <Empty title={show === "todo" ? "Nothing to answer" : "No tickets here"}>{show === "todo" && "New questions from members show up here."}</Empty> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((t) => <li key={t.id}><button onClick={() => setOpen(t)} className="flex w-full items-center justify-between gap-4 p-5 text-left hover:bg-white/[0.03]"><span className="min-w-0"><span className="block break-words font-medium">{t.subject}</span><span className="text-sm text-mute">{TICKET_LABEL[t.category]}, {ago(t.updated_at)}</span></span><Badge tone={t.status}>{t.status}</Badge></button></li>)}</ul>; }}</Loaded>
     {open && <Thread ticket={open} onClose={() => { setOpen(undefined); void load.reload(); }} />}
   </div>;
 }
@@ -140,7 +175,11 @@ function Scripts() {
   const covers = useCovers();
   const setState = (s: Script, state: State) => act(async () => { await rpc("admin_script_state", { p_id: s.id, p_state: state, p_release_at: s.release_at }); await load.reload(); }, `${s.name}: ${STATE_LABEL[state]}`);
   const load = useLoad(() => run<Script[]>(supabase.from("scripts").select().order("updated_at", { ascending: false }).limit(1000)));
-  const [draft, setDraft] = useState<Draft>();
+  const [params, setParams] = useSearchParams();
+  const [draft, setDraft] = useState<Draft | undefined>(() => (params.has("new") ? NEW : undefined));
+  useEffect(() => { if (params.has("new")) setParams({}, { replace: true }); }, [params, setParams]);
+  const [find, setFind] = useState(""), [show, setShow] = useState<State | "all" | "premiere" | "draft">("all");
+  const kind = (s: Script) => (s.status === "draft" ? "draft" : isPremiere(s) ? "premiere" : s.state), count = (k: string) => (load.data ?? []).filter((s) => kind(s) === k).length;
   const { act, busy } = useAction();
   const edit = (s: Script) => act(async () => {
     const src = await run<Source | null>(supabase.from("script_sources").select().eq("script_id", s.id).maybeSingle());
@@ -148,10 +187,11 @@ function Scripts() {
   });
   const remove = (s: Script) => confirm(`Delete "${s.name}"? This cannot be undone.`) && act(async () => { must((await supabase.from("scripts").delete().eq("id", s.id)).error); await load.reload(); }, "Script deleted");
   return <>
-    <Button small className="mb-4" onClick={() => setDraft(NEW)}><Plus size={16} />Add script</Button>
-    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No scripts yet" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((s) => (
+    <div className="mb-4 flex gap-3 max-sm:flex-col"><input type="search" aria-label="Search scripts" placeholder="Search by name or game" className="field" value={find} onChange={(e) => setFind(e.target.value)} /><Button onClick={() => setDraft(NEW)}><Plus size={16} />Add script</Button></div>
+    <div className="mb-4"><Choices label="Show" options={([["all", "All", load.data?.length ?? 0], ["working", "Working", count("working")], ["updating", "Updating", count("updating")], ["offline", "Offline", count("offline")], ["premiere", "Premieres", count("premiere")], ["draft", "Drafts", count("draft")]] as [typeof show, string, number][]).filter(([k, , n]) => k === "all" || n > 0 || k === show)} value={show} onChange={setShow} /></div>
+    <Loaded load={load}>{(every) => { const list = every.filter((s) => (show === "all" || kind(s) === show) && `${s.name} ${s.game_name}`.toLowerCase().includes(find.trim().toLowerCase())); return list.length === 0 ? <Empty title={every.length ? "Nothing found" : "No scripts yet"} /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((s) => (
       <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"><span className="flex min-w-0 items-center gap-4"><Picture src={covers[s.slug]} /><span className="min-w-0"><span className="font-medium">{s.name}</span> <span className="text-mute">v{s.version}</span> {s.status === "draft" && <Badge tone="draft">Draft</Badge>}{isPremiere(s) && <Badge tone="premiere">Premiere {dateTime(s.release_at!)}</Badge>}<span className="block text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {s.loads} {s.loads === 1 ? "load" : "loads"}, {s.last_used_at ? `last used ${ago(s.last_used_at)}` : "not used yet"}</span></span></span>
-        <span className="flex flex-wrap items-center gap-2"><select aria-label={`Status of ${s.name}`} className="field w-36! py-2!" disabled={busy} value={s.state} onChange={(e) => setState(s, e.target.value as State)}>{Object.entries(STATE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><Button kind="ghost" small busy={busy} onClick={() => edit(s)}>Edit</Button><Button kind="danger" small busy={busy} onClick={() => remove(s)}>Delete</Button></span></li>))}</ul>}</Loaded>
+        <span className="flex flex-wrap items-center gap-2"><select aria-label={`Status of ${s.name}`} className="field w-36! py-2!" disabled={busy} value={s.state} onChange={(e) => setState(s, e.target.value as State)}>{Object.entries(STATE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><Button kind="ghost" small busy={busy} onClick={() => edit(s)}>Edit</Button><Button kind="danger" small busy={busy} onClick={() => remove(s)}>Delete</Button></span></li>))}</ul>; }}</Loaded>
     {draft && <Modal wide title={draft.id ? "Edit script" : "Add script"} onClose={() => setDraft(undefined)}><ScriptForm start={draft} onSaved={() => { setDraft(undefined); void load.reload(); }} /></Modal>}
   </>;
 }
@@ -200,18 +240,21 @@ function Users() {
   const [search, setSearch] = useState("");
   const load = useLoad(() => rpc<UserRow[]>("admin_users", { p_search: search }), [search]);
   const { act, busy } = useAction();
+  const [rank, setRank] = useState<Role | "all" | "banned">("all");
+  const inRank = (u: UserRow, r: typeof rank) => r === "all" || (r === "banned" ? u.banned : u.role === r);
   const update = (u: UserRow, role: Role, banned: boolean) => act(async () => { await rpc("admin_update_user", { p_id: u.id, p_role: role, p_banned: banned }); await load.reload(); }, `${u.username} updated`);
   return <>
     <input type="search" aria-label="Search users" placeholder="Search by username or email" className="field mb-4" value={search} onChange={(e) => setSearch(e.target.value)} />
-    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No users found" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((u) => {
+    <div className="mb-4"><Choices label="Rank" options={([["all", "Everyone"], ...Object.entries(ROLE_LABEL), ["banned", "Suspended"]] as [typeof rank, string][]).map(([k, v]) => [k, v, (load.data ?? []).filter((u) => inRank(u, k)).length] as [typeof rank, string, number]).filter(([k, , n]) => k === "all" || n > 0 || k === rank)} value={rank} onChange={setRank} /></div>
+    <Loaded load={load}>{(all) => { const list = all.filter((u) => inRank(u, rank)); return list.length === 0 ? <Empty title="No users found" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((u) => {
       const self = u.id === profile!.id;
       return <li key={u.id} className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
-        <span className="mr-auto min-w-0"><span className="font-medium">{u.username}</span> {u.banned && <Badge tone="suspended">Suspended</Badge>}<span className="block break-all text-sm text-mute">{u.email} · joined {date(u.created_at)} · {u.points} points</span></span>
+        <Avatar name={u.username} size={44} /><span className="mr-auto min-w-0"><span className="font-medium">{u.username}</span> {u.banned && <Badge tone="suspended">Suspended</Badge>}<span className="block break-all text-sm text-mute">{u.email}</span><span className="block text-sm text-faint">Joined {date(u.created_at)}, {u.last_sign_in ? `last here ${ago(u.last_sign_in)}` : "never signed in"}, {u.points} points</span></span>
         {self ? <Badge tone={u.role}>{ROLE_LABEL[u.role]} (you)</Badge> : <>
           <select aria-label={`Rank of ${u.username}`} className="field w-36! py-2!" disabled={busy} value={u.role} onChange={(e) => update(u, e.target.value as Role, u.banned)}>{Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
           <Button kind={u.banned ? "ghost" : "danger"} small busy={busy} onClick={() => update(u, u.role, !u.banned)}>{u.banned ? "Restore" : "Suspend"}</Button></>}
       </li>;
-    })}</ul>}</Loaded>
+    })}</ul>; }}</Loaded>
   </>;
 }
 
@@ -333,14 +376,18 @@ function UseRows({ rows, small }: { rows: UseRow[]; small?: boolean }) {
       </li>))}</ul>);
 }
 function Activity() {
-  const load = useLoad(() => loadUses(100));
+  const load = useLoad(() => loadUses(300));
   useEvery20s(load.reload);
-  const [find, setFind] = useState("");
+  const [find, setFind] = useState(""), [game, setGame] = useState("");
   const text = find.trim().toLowerCase();
   return <Loaded load={load}>{(rows) => {
-    const shown = rows.filter((r) => !text || [r.name, r.executor, r.key, r.script.name, r.script.game_name].some((v) => v?.toLowerCase().includes(text)));
+    const today = rows.filter((r) => new Date(r.last_used).toDateString() === new Date().toDateString()), games = [...new Set(rows.map((r) => r.script.name))].sort();
+    const facts = [["players today", new Set(today.map((r) => r.id ?? r.device)).size], ["scripts used today", new Set(today.map((r) => r.script.slug)).size], ["in the last hour", new Set(rows.filter((r) => Date.now() - Date.parse(r.last_used) < 36e5).map((r) => r.id ?? r.device)).size]] as const;
+    const shown = rows.filter((r) => (!game || r.script.name === game) && (!text || [r.name, r.executor, r.key, r.script.name, r.script.game_name].some((v) => v?.toLowerCase().includes(text))));
     return rows.length === 0 ? <Empty title="No activity yet">Players appear here after they start a script.</Empty> : <div className="space-y-4">
-      <input type="search" aria-label="Search activity" placeholder="Search by player, script or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
+      <dl className="panel grid grid-cols-3">{facts.map(([label, n], i) => <div key={label} className={`flex flex-col-reverse justify-end p-4 sm:p-5 ${i ? "border-l border-line" : ""}`}><dt className="text-sm text-mute">{label}</dt><dd className="text-2xl font-semibold tabular-nums sm:text-3xl">{n}</dd></div>)}</dl>
+      <div className="flex gap-3 max-sm:flex-col"><input type="search" aria-label="Search activity" placeholder="Search by player, script or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
+        <select aria-label="Script" className="field sm:w-64!" value={game} onChange={(e) => setGame(e.target.value)}><option value="">Every script</option>{games.map((g) => <option key={g}>{g}</option>)}</select></div>
       {shown.length === 0 ? <Empty title="Nothing found" /> : <UseRows rows={shown} />}
     </div>;
   }}</Loaded>;
@@ -369,6 +416,7 @@ function Announcements() {
       <Field label="Text">{(id) => <textarea id={id} rows={3} maxLength={4000} className="field" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />}</Field>
       <Toggle label="Show to everyone" hint="On the home page and inside the loader. The loader shows the first 300 characters" on={f.global} onChange={(global) => setF({ ...f, global })} />
       {f.global && <Field label="Show for">{(id) => <select id={id} className="field sm:w-60!" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })}><option value="1">1 hour</option><option value="24">24 hours</option><option value="72">3 days</option><option value="168">7 days</option><option value="">Until I stop it</option></select>}</Field>}
+      {(f.title || f.body) && <div><p className="mb-1.5 text-sm font-medium">Players will see</p><div className="flex items-start gap-4 rounded-2xl border border-link/45 bg-black/25 p-5"><span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-onbrand"><Megaphone size={19} aria-hidden="true" /></span><div className="min-w-0"><p className="break-words text-lg font-semibold leading-snug">{f.title || "Title"}</p>{f.body && <p className="mt-1 whitespace-pre-line break-words text-white/80">{f.body}</p>}</div></div></div>}
       <Button type="submit" small busy={busy}>Publish announcement</Button></form></Card>
     <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No announcements yet" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((a) => <li key={a.id} className="flex flex-wrap items-center justify-between gap-4 p-5"><span className="min-w-0"><span className="block break-words font-medium">{a.title}</span><span className="text-sm text-mute">{date(a.created_at)}</span>{a === live && <span className="block text-sm text-ok">Shown to everyone {a.ends_at ? `until ${dateTime(a.ends_at)}` : "until you stop it"}</span>}</span><span className="flex gap-2"><Button kind="ghost" small busy={busy} onClick={() => show(a, a !== live)}>{a === live ? "Stop showing" : "Show to everyone"}</Button><Button kind="danger" small busy={busy} onClick={() => remove(a)}>Delete</Button></span></li>)}</ul>}</Loaded>
   </div>;
@@ -382,6 +430,7 @@ function SettingsForm({ start }: { start: Settings }) {
   const vpnKey = useLoad(() => rpc<boolean>("admin_vpn_key", { p_key: "" }));
   const [newKey, setNewKey] = useState("");
   const [f, setF] = useState({ ...start, site_url: start.site_url || location.origin });
+  const changed = !!newKey.trim() || (Object.keys(f) as (keyof typeof f)[]).some((k) => f[k] !== { ...start, site_url: start.site_url || location.origin }[k]);
   const save = (e: FormEvent) => {
     e.preventDefault();
     void act(async () => {
@@ -414,7 +463,7 @@ function SettingsForm({ start }: { start: Settings }) {
     <Card className="space-y-5">{title("Keys and loader")}
       <div className="grid gap-4 sm:grid-cols-2">{num("Devices per key (HWID)", "max_devices", 1, 10)}{num("Daily points", "daily_points", 0, 1000)}{num("Hours to renew an expired key", "key_grace_hours", 1, 720, "After this time the key is deleted by itself")}</div>
       <Toggle label="Maintenance mode" hint="Pauses every loader until you turn it off" on={f.maintenance} onChange={(maintenance) => setF({ ...f, maintenance })} /></Card>
-    <Button type="submit" busy={busy}>Save settings</Button></form>;
+    <div className={`z-10 flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3 pl-5 ${changed ? "sticky bottom-4 border-brand/60 bg-panel shadow-[0_12px_40px_#000a]" : "border-line"}`}><span role="status" className={changed ? "" : "text-mute"}>{changed ? "You have unsaved changes" : "Everything is saved"}</span><Button type="submit" busy={busy} disabled={!changed}>Save settings</Button></div></form>;
 }
 const LOOKS: [Look, string, string, string][] = [
   ["navy", "Navy and light blue", "linear-gradient(180deg, #0a1a33, #040a15)", "linear-gradient(120deg, #a6d6fb, #6daeea)"],
@@ -428,6 +477,7 @@ function Checkpoints() {
   const load = useLoad(async () => ({
     list: await run<Checkpoint[]>(supabase.from("checkpoints").select().order("position").order("created_at")),
     steps: await run<(Omit<Offer, "id"> & { provider: Service })[]>(supabase.from("checkpoint_services").select().order("provider", { ascending: false })),
+    stats: await rpc<{ provider: Service; opened: number; finished: number }[]>("admin_checkpoint_stats"),
     config: await rpc<{ lootlabs_set: boolean; linkvertise_set: boolean }>("admin_key_config"),
   }));
   const { settings, reloadSettings } = useApp();
@@ -447,9 +497,11 @@ function Checkpoints() {
     setSteps({}); await Promise.all([reloadSettings(), load.reload()]); }, "Saved"); };
   const num = (label: string, k: keyof typeof n, min: number, max: number) => <Field label={label}>{(id) => <input id={id} type="number" required min={min} max={max} className="field" value={n[k]} onChange={(e) => setN({ ...n, [k]: Number(e.target.value) })} />}</Field>;
   return (
-    <Loaded load={load}>{({ list, config, steps: saved }) => { const noToken = (c: Checkpoint) => c.provider !== "workink" && !config[`${c.provider}_set`]; return (
+    <Loaded load={load}>{({ list, config, steps: saved, stats }) => { const noToken = (c: Checkpoint) => c.provider !== "workink" && !config[`${c.provider}_set`]; return (
       <div className="space-y-5">
         {!list.some((c) => c.enabled && !noToken(c)) && <p className="rounded-xl bg-warn/10 p-4 text-warn">No active checkpoints, so nobody can get a key. Add your first link below.</p>}
+        {stats.length > 0 && <Card><h2 className="text-lg font-semibold">Who finishes, last 3 days</h2><ul className="mt-5 space-y-5">{stats.map((x) => { const share = Math.round((x.finished / x.opened) * 100); return (
+          <li key={x.provider} className="flex items-center gap-4"><ServiceIcon id={x.provider} size={40} /><span className="min-w-0 flex-1"><span className="flex flex-wrap justify-between gap-x-3"><span className="font-medium">{SERVICE[x.provider].name}</span><span className="text-mute">{x.opened} opened, {x.finished} got a key <strong className="ml-1 font-semibold text-ink tabular-nums">{share}%</strong></span></span><span className="mt-2 block h-2 rounded-full bg-white/10"><span className="block h-full rounded-full bg-beam" style={{ width: `${share}%` }} /></span></span></li>); })}</ul></Card>}
         <Card><form onSubmit={add} className="grid items-end gap-4 sm:grid-cols-[9rem_1fr_6rem_auto]">
           <Field label="Service">{(id) => <select id={id} className="field" value={f.provider} onChange={(e) => setF({ ...f, provider: e.target.value as Checkpoint["provider"] })}><option value="workink">work.ink</option><option value="lootlabs">lootlabs</option><option value="linkvertise">Linkvertise</option></select>}</Field>
           <Field label="Your link">{(id) => <input id={id} type="url" required pattern="https://.*" placeholder={EXAMPLE[f.provider]} className="field" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} />}</Field>

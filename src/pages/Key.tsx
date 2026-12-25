@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Form
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Captcha } from "../components/Captcha";
 import { hasAdBlocker } from "../lib/adblock";
-import { Check, ChevronDown, KeyRound, LoaderCircle, RotateCw, ShieldAlert } from "lucide-react";
-import { setKeyUntil } from "../lib/keytime";
+import { Check, ChevronDown, KeyRound, LoaderCircle, ShieldAlert } from "lucide-react";
+import { LAST_KEY, setKeyUntil } from "../lib/keytime";
 import { Cover } from "../components/ScriptCard";
 import { loadScripts } from "./Home";
 import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
@@ -29,12 +29,13 @@ function Account({ id, name, label = "Key for" }: { id: string; name: string | n
 }
 
 function AccountForm({ busy, onFind }: { busy: boolean; onFind: (name: string) => void }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(() => recall(NAME) ?? "");
   return (
     <form onSubmit={(e) => { e.preventDefault(); onFind(name.trim()); }}>
       <label htmlFor="roblox" className="text-lg font-bold">What is your Roblox username?</label>
       <p id="roblox-hint" className="mb-3 mt-1 text-mute">The key is made for this account. We never ask for your password.</p>
       <div className="flex gap-2 max-sm:flex-col"><input id="roblox" aria-describedby="roblox-hint" required minLength={3} maxLength={21} pattern="@?[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or _" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Username, not display name" className="field" value={name} onChange={(e) => setName(e.target.value)} /><Button type="submit" busy={busy}>Find my account</Button></div>
+      <p className="mt-3 text-sm text-mute">Had a key before? It shows up here by itself.</p>
     </form>
   );
 }
@@ -146,14 +147,14 @@ export function KeyChecker({ onAttached }: { onAttached: () => void }) {
     : result.state === "expired" ? `Expired ${dateTime(result.expires_at!)}. You can renew it on the Get key page.` : "This key was revoked.";
   return (
     <form onSubmit={submit}>
-      <Field label="Check or add a key" hint={<span role="status">{text || "Adds a key to your account, so you can find it here again."}</span>}>{(id) =>
+      <Field label="Key" hint={<span role="status">{text || "Adds a key to your account, so you can find it here again."}</span>}>{(id) =>
         <div className="flex gap-2"><input id={id} required value={value} onChange={(e) => setValue(e.target.value)} placeholder="NEXUS-24-…" autoComplete="off" spellCheck={false} className="field font-mono" /><Button type="submit" kind="ghost" small busy={busy}>Check</Button></div>}
       </Field>
     </form>
   );
 }
 
-const STORE = "nexus-key-session", LAST_KEY = "nexus-last-key"; // the last key, so it can be renewed after it expires
+const STORE = "nexus-key-session", NAME = "nexus-roblox";
 const remember = (token: string | null, name = STORE) => { try { token ? localStorage.setItem(name, token) : localStorage.removeItem(name); } catch { /* private mode */ } };
 const recall = (name = STORE) => { try { return localStorage.getItem(name); } catch { return null; } };
 
@@ -184,18 +185,6 @@ function Expired({ k, id, name, deleteAt }: { k: string; id: string | null; name
       <code className="mt-5 block rounded-2xl border border-dashed border-line2 bg-black/25 p-4 font-mono text-lg font-semibold text-mute [overflow-wrap:anywhere] sm:px-5">{k}</code>
       <p className="mt-4">Renew it and keep the same key, on the same device. <span className="text-warn">It is deleted in <span className="tabular-nums">{until(deleteAt)}</span>.</span></p>
     </div>
-  );
-}
-function RenewForm({ busy, onRenew }: { busy: boolean; onRenew: (key: string) => void }) {
-  const [value, setValue] = useState("");
-  return (
-    <details className="group p-5 sm:p-7">
-      <summary className="flex cursor-pointer list-none items-center gap-3 font-semibold [&::-webkit-details-marker]:hidden"><RotateCw size={18} aria-hidden="true" className="text-brand" />Your key expired? Renew the same one</summary>
-      <form className="mt-4 flex gap-2 max-sm:flex-col" onSubmit={(e) => { e.preventDefault(); onRenew(value.trim()); }}>
-        <input aria-label="Expired key" required value={value} onChange={(e) => setValue(e.target.value)} placeholder="NEXUS-24-…" autoComplete="off" autoCapitalize="characters" spellCheck={false} className="field font-mono" />
-        <Button type="submit" kind="ghost" busy={busy}>Renew key</Button>
-      </form>
-    </details>
   );
 }
 
@@ -294,7 +283,9 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
 
   // a signed-in visitor also finds the key in the dashboard
   const key = state?.key, userId = profile?.id;
+  const waiting = state?.renew, ended = state?.expired_at;
   useEffect(() => { if (key) remember(key, LAST_KEY); }, [key]);
+  useEffect(() => { if (waiting && ended) { remember(waiting, LAST_KEY); setKeyUntil(ended); } }, [waiting, ended]);
   useEffect(() => { if (key && userId) rpc("check_key", { p_key: key }).then(() => attached.current?.()).catch(() => {}); }, [key, userId]);
 
   const service = plans?.services.find((x) => x.id === choice) ?? plans?.services[0];
@@ -313,11 +304,17 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   });
   const find = (name: string) => act(async () => {
     const s = await session();
-    setState(await ask<Progress>("account", { s, name }));
-    setEditing(false);
+    const r = await ask<Progress>("account", { s, name });
+    remember(r.roblox_name, NAME); setState(r); setEditing(false);
+    if (r.renew && r.hours === 48) setHours(48);
   });
   const reset = () => { setKeyUntil(null); setFresh(undefined); setHuman(false); remember(null); remember(null, LAST_KEY); setToken(null); setState(undefined); };
   const old = state?.renew ?? null;
+  const fresher = () => act(async () => {
+    const r = await rpc<Progress & { ok: boolean }>("key_fresh", { p_token: token });
+    if (!r.ok) { reset(); return; }
+    remember(null, LAST_KEY); setKeyUntil(null); setState(r);
+  });
   const startOver = () => (old ? act(() => renew(old)) : reset());
   const expired = useCallback(() => { if (key) renew(key).catch(reset); }, [key, renew]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -369,7 +366,7 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
     </Card>}>
       <section className="panel divide-y divide-line">
         {old && <div className="p-5 sm:p-7"><Expired k={old} id={state!.roblox_id} name={state!.roblox_name} deleteAt={state!.delete_at!} />
-          <button type="button" className="mt-2 min-h-10 text-sm text-mute underline underline-offset-4 hover:text-ink" onClick={reset}>Get a new key instead</button></div>}
+          <button type="button" className="mt-2 min-h-10 text-sm text-mute underline underline-offset-4 hover:text-ink" disabled={busy} onClick={fresher}>Get a new key instead</button></div>}
         {!(old && known) && <div className="p-5 sm:p-7">{known
           ? <div className="flex flex-wrap items-center justify-between gap-3"><Account id={state!.roblox_id!} name={state!.roblox_name} /><Button kind="ghost" small onClick={() => setEditing(true)}>Not you?</Button></div>
           : <AccountForm busy={busy} onFind={find} />}
@@ -383,7 +380,6 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
             </label>))}</div>
         </fieldset>
         {plans.services.length > 1 && <div className="p-5 sm:p-7"><ServicePicker options={plans.services} value={service.id} hours={hours} onChange={setChoice} /></div>}
-        {!old && <RenewForm busy={busy} onRenew={(key) => void act(() => renew(key))} />}
       </section>
     </TwoColumns>
     <Trouble />

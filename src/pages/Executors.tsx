@@ -10,6 +10,9 @@ import { Card, Choices, Empty, PageHead, useTitle } from "../components/ui";
 export function Executors() {
   useTitle("Supported executors");
   const used = useLoad(() => rpc<Record<string, string>>("public_executors"));
+  const counts = useLoad(() => rpc<Record<string, number>>("public_executor_counts"));
+  const total = Object.values(counts.data ?? {}).reduce((a, b) => a + b, 0);
+  const top = Object.entries(counts.data ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 4);
   const [find, setFind] = useState(""), [on, setOn] = useState<System | "all">("all");
   const text = find.trim().toLowerCase();
   const count = (s: System) => EXECUTORS.filter((e) => e.system === s).length;
@@ -19,6 +22,10 @@ export function Executors() {
   return (
     <>
       <PageHead title="Supported executors">The loader picks the PC or mobile script by itself. An executor is confirmed once a player has started one of our scripts in it.</PageHead>
+      {top.length > 0 && <section className="panel mb-10 p-5 sm:p-7"><h2 className="text-xl font-semibold">What our players use</h2>
+        <ol className="mt-5 grid gap-x-10 gap-y-5 md:grid-cols-2">{top.map(([id, n]) => { const share = Math.round((n / total) * 100), name = EXECUTORS.find((e) => e.id === id)?.name ?? id; return (
+          <li key={id} className="flex items-center gap-4"><ExecutorIcon name={name} size={44} /><span className="min-w-0 flex-1"><span className="flex justify-between gap-3 font-semibold"><span className="capitalize">{name}</span><span className="tabular-nums">{share}%</span></span>
+            <span className="mt-2 block h-2 rounded-full bg-white/10"><span className="block h-full rounded-full bg-beam" style={{ width: `${Math.max(share, 2)}%` }} /></span></span></li>); })}</ol></section>}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <Choices label="System" options={[["all", "All", EXECUTORS.length], ["Windows", "Windows", count("Windows")], ["Phone", "Phone", count("Phone")], ["Mac", "Mac", count("Mac")]]} value={on} onChange={setOn} />
         <div className="relative w-full sm:w-72"><Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mute" /><input type="search" aria-label="Search executors" placeholder="Search executors" className="field pl-11!" value={find} onChange={(e) => setFind(e.target.value)} /></div>

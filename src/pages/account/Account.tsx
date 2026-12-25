@@ -73,7 +73,10 @@ function Overview() {
             {active ? <ActiveKey k={active} onExpire={load.reload} />
               : <div className="flex flex-wrap items-center justify-between gap-4"><div className="min-w-0"><p className="text-mute">{keys[0] ? keyState(keys[0]) === "expired" ? "Your key expired. Renew it before it is deleted and keep the same one." : "Your last key was revoked." : "You have no key yet."}</p>{keys[0] && keyState(keys[0]) === "expired" && <code className="mt-1 block font-mono text-sm [overflow-wrap:anywhere]">{keys[0].key}</code>}</div>
                 {keys[0] && keyState(keys[0]) === "expired" ? <Link to="/key" state={{ renew: keys[0].key }} className={buttonClass("main", true)}>Renew key</Link> : <LinkButton to="/key" small>Get key</LinkButton>}</div>}
-            <div className="mt-6 border-t border-line pt-5"><KeyChecker onAttached={load.reload} /></div>
+            {keys.length > 1 && <ul className="mt-6 divide-y divide-line border-t border-line pt-2">{keys.filter((k) => k !== active && (active || k !== keys[0])).map((k) => { const state = keyState(k); return (
+              <li key={k.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3"><span className="mr-auto min-w-0"><code className="block font-mono text-sm [overflow-wrap:anywhere]">{k.key}</code><span className="text-sm text-mute">{state === "active" ? "Works until" : "Worked until"} {dateTime(k.expires_at)}</span></span><Badge tone={state}>{state}</Badge>
+                {state === "expired" && !active && <Link to="/key" state={{ renew: k.key }} className={buttonClass("ghost", true)}>Renew key</Link>}</li>); })}</ul>}
+            <details className="mt-5 border-t border-line pt-4"><summary className="min-h-8 text-sm text-mute hover:text-ink">Add a key you got from us</summary><div className="mt-3"><KeyChecker onAttached={load.reload} /></div></details>
           </Card>
           <Card><h2 className="mb-2 text-lg font-semibold">Recent activity</h2>
             <ul className="divide-y divide-line">{activity.map((a) => <li key={a.id} className="flex justify-between gap-4 py-2.5"><span className="min-w-0 break-words">{a.detail}</span><time className="shrink-0 text-sm text-mute">{dateTime(a.created_at)}</time></li>)}</ul>

@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown, Megaphone } from "lucide-react";
+import { ChevronDown, KeyRound, Megaphone } from "lucide-react";
 import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
 import { useApp, useLoad } from "../lib/state";
-import { ago, isPremiere, type Announcement, type Script } from "../lib/types";
+import { useStoredKey } from "../lib/keytime";
+import { ago, isPremiere, until, type Announcement, type Script } from "../lib/types";
 import { EXECUTORS, ExecutorIcon } from "../components/Executor";
 import { Cover, ScriptGrid } from "../components/ScriptCard";
 import { Card, CopyButton, Empty, LinkButton, Loaded, PageHead, buttonClass, useTitle } from "../components/ui";
@@ -26,6 +27,41 @@ function News() {
   );
 }
 
+export type PublicStats = { scripts: number; games: number; users: number; loads: number; players: number; countries: number };
+/** The key this browser remembers: time left, or a way to renew it. */
+function MyKey() {
+  const { settings } = useApp();
+  const grace = settings?.key_grace_hours ?? 24, k = useStoredKey(grace);
+  if (!k) return null;
+  return (
+    <section aria-label="Your key" className="panel mx-auto mb-8 flex max-w-3xl flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-5">
+      <span className={`grid size-11 shrink-0 place-items-center rounded-full ${k.expired ? "bg-warn text-black" : "bg-brand text-onbrand"}`}><KeyRound size={20} aria-hidden="true" /></span>
+      <span className="min-w-0 flex-1 basis-60"><span className="block font-semibold">{k.expired ? "Your key expired" : `Your key works for ${until(k.until)}`}</span>
+        <code className="block font-mono text-sm text-mute [overflow-wrap:anywhere]">{k.key}</code>
+        {k.expired && <span className="mt-0.5 block text-sm text-warn">Renew it within {until(new Date(Date.parse(k.until) + grace * 36e5).toISOString())} to keep it</span>}</span>
+      {k.expired ? <LinkButton to="/key" small className="max-sm:w-full">Renew this key</LinkButton> : <CopyButton text={k.key} label="Copy key" small className="max-sm:w-full" />}
+    </section>
+  );
+}
+
+/** The five most started scripts. */
+function Popular({ scripts }: { scripts: Script[] }) {
+  const list = scripts.filter((s) => s.loads > 0).sort((a, b) => b.loads - a.loads).slice(0, 5);
+  if (list.length < 5) return null;
+  return (
+    <section className="mt-14"><h2 className="mb-6 text-3xl font-semibold sm:text-4xl">Played the most</h2>
+      <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
+      <Link to={`/scripts/${list[0].slug}`} className="panel group relative block overflow-hidden">
+        <Cover script={list[0]} eager className="h-full! min-h-72" />
+        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-5 pt-24 sm:p-7 sm:pt-28"><span className="text-white/85">Most started script</span><span className="mt-1 block text-3xl font-semibold tracking-tight">{list[0].name}</span><span className="mt-1 block text-white/85">{list[0].loads.toLocaleString("en-US")} starts</span></span>
+      </Link>
+      <ol start={2} className="panel divide-y divide-line">{list.slice(1).map((s, i) => (
+        <li key={s.id}><Link to={`/scripts/${s.slug}`} className="group flex items-center gap-4 p-4 hover:bg-white/[0.04]"><span className="w-5 text-center font-semibold text-mute">{i + 2}</span><span className="w-28 shrink-0"><Cover script={s} className="rounded-lg" /></span>
+          <span className="min-w-0"><span className="block font-semibold leading-snug">{s.name}</span><span className="text-sm text-mute">{s.loads.toLocaleString("en-US")} starts</span></span></Link></li>))}</ol></div>
+    </section>
+  );
+}
+
 type Health = "Online" | "Maintenance" | "Offline";
 function useHealth() {
   const [health, setHealth] = useState<Health>();
@@ -38,11 +74,11 @@ function useHealth() {
 }
 
 function Stats() {
-  const stats = useLoad(() => rpc<{ scripts: number; games: number; users: number }>("public_stats"));
+  const stats = useLoad(() => rpc<PublicStats>("public_stats"));
   const health = useHealth();
   const dot = { Online: "bg-ok", Maintenance: "bg-warn", Offline: "bg-bad" };
   const n = (v?: number) => v === undefined ? "–" : v.toLocaleString("en-US");
-  const items = [[n(stats.data?.scripts), "scripts"], [n(stats.data?.games), "games"], [n(stats.data?.users), stats.data?.users === 1 ? "member" : "members"]];
+  const items = [[n(stats.data?.scripts), "scripts"], [n(stats.data?.loads), "script starts"], [n(stats.data?.players), stats.data?.players === 1 ? "player" : "players"]];
   return (
     <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-white/80">
       <li className="flex items-center gap-2"><span className={`size-2 rounded-full ${health ? dot[health] : "bg-white/40"}`} />{health ? `Key server ${health.toLowerCase()}` : "Checking key server"}</li>
@@ -85,6 +121,7 @@ export function Home() {
   const soon = all.filter(isPremiere).sort((a, b) => a.release_at!.localeCompare(b.release_at!));
   return (
     <>
+      <MyKey />
       <News />
       <section className="pt-6 text-center sm:pt-12">
         <h1 className="mx-auto max-w-3xl text-[clamp(2.5rem,6.4vw,4.4rem)] font-semibold leading-[1.04]">One loader for all your games</h1>
@@ -95,7 +132,8 @@ export function Home() {
           <Link key={s.id} to={`/scripts/${s.slug}`} aria-label={s.name}><Cover script={s} eager className="aspect-[16/10]! rounded-[1.15rem] shadow-[0_30px_70px_#000a] ring-1 ring-white/20" /></Link>))}</div>}
       </section>
       {soon.length > 0 && <section className="mt-14"><h2 className="mb-6 text-3xl font-semibold sm:text-4xl">Upcoming premieres</h2><ScriptGrid scripts={soon} /></section>}
-      <section className="mt-14">
+      <Popular scripts={list} />
+      <section className="mt-20">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-3xl font-semibold sm:text-4xl">All scripts</h2>
           <LinkButton to="/scripts" kind="ghost" small>Search scripts</LinkButton>

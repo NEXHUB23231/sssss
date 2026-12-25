@@ -21,3 +21,12 @@ export function useKeyLabel(graceHours: number) {
   if (min > 0) return min >= 60 ? `Key: ${Math.floor(min / 60)}h left` : `Key: ${min}m left`;
   return min > -graceHours * 60 ? "Renew key" : "Get key";
 }
+
+export const LAST_KEY = "nexus-last-key";
+/** The key this browser knows about, or null when there is none or it is already deleted. */
+export function useStoredKey(graceHours: number) {
+  const label = useKeyLabel(graceHours);
+  let key: string | null = null;
+  try { key = localStorage.getItem(LAST_KEY); } catch { /* private mode */ }
+  return key && label !== "Get key" ? { key, expired: label === "Renew key", until: new Date(read()).toISOString() } : null;
+}
