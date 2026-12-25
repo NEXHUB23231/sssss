@@ -8,7 +8,8 @@ export const supabase = createClient(url || "http://localhost", anon || "missing
 export const API = `${url}/functions/v1/api`;
 /** One loader for everything. Only a script without its own game needs its ID in the link. */
 export const loaderCode = (script?: { slug: string; place_ids: string[] }) =>
-  `loadstring(game:HttpGet("${API}/loader${script && script.place_ids.length === 0 ? `?s=${script.slug}` : ""}"))()`;
+  // the time in the address makes the game download the newest loader instead of a remembered one
+  `loadstring(game:HttpGet("${API}/loader?${script && script.place_ids.length === 0 ? `s=${script.slug}&` : ""}t="..os.time()))()`;
 
 /** Unwraps a Supabase answer: returns the data or throws a readable error. */
 export async function run<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {

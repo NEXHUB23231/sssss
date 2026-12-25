@@ -56,7 +56,7 @@ Klucza `service_role` / `secret` nigdy tu nie wpisuj. Funkcja `api` dostaje go o
 ## Loader
 
 - `loader/loader.lua` to źródło. Po zmianie: `npm run loader`, potem `npx supabase functions deploy api`.
-- Loader do wszystkich gier: `loadstring(game:HttpGet("https://TWOJ-PROJEKT.supabase.co/functions/v1/api/loader"))()`
+- Loader do wszystkich gier: `loadstring(game:HttpGet("https://TWOJ-PROJEKT.supabase.co/functions/v1/api/loader?t="..os.time()))()`
 - Nową grę dodajesz w Admin > Scripts (Place ID + kod albo link). Loadera nie trzeba zmieniać.
 
 ## Pliki
