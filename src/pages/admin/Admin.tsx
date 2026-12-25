@@ -6,7 +6,6 @@ import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
 import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, type AccessKey, type Announcement, type Role, type Script, type Settings, type Submission, type Ticket } from "../../lib/types";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, useTitle } from "../../components/ui";
-import { useCovers } from "../../lib/covers";
 import { RobloxAvatar, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
 
@@ -179,7 +178,7 @@ function Users() {
 
 // ------------------------------------------------------------------ keys
 type Device = { device: string; roblox_id: string | null; roblox_name: string | null; executor: string | null; last_seen: string | null };
-type KeyRow = AccessKey & { owner: { username: string } | null; key_devices: Device[]; key_scripts: { device: string; loads: number; last_used: string; script: { name: string; slug: string; game_name: string } }[] };
+type KeyRow = AccessKey & { owner: { username: string } | null; key_devices: Device[] };
 const METHOD = { rank: "Rank, no checkpoints", admin: "Made by admin", free: "Free, before checkpoints" };
 
 function Player({ k, d, avatars }: { k: KeyRow; d?: Device; avatars: Record<string, string> }) {
@@ -197,23 +196,9 @@ function Player({ k, d, avatars }: { k: KeyRow; d?: Device; avatars: Record<stri
   );
 }
 
-/** The scripts a key was used for, newest first. */
-function Used({ list, covers }: { list: KeyRow["key_scripts"]; covers: Record<string, string> }) {
-  const rows = [...list].sort((a, b) => b.last_used.localeCompare(a.last_used));
-  return (
-    <ul aria-label="Scripts used" className="flex flex-wrap gap-x-6 gap-y-3 border-t border-line pt-4 lg:order-last lg:col-span-3">{rows.map((x) => (
-      <li key={x.device + x.script.slug} className="flex items-center gap-3">
-        <span className="h-10 w-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-[#16203a]">{covers[x.script.slug] && <img src={covers[x.script.slug]} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>
-        <span><span className="block text-sm font-medium">{x.script.name}</span><span className="block text-xs text-mute">Started {x.loads === 1 ? "once" : `${x.loads} times`}, {x.loads === 1 ? "" : "last "}{ago(x.last_used)}</span></span>
-      </li>))}
-    </ul>
-  );
-}
-
 function Keys() {
-  const load = useLoad(() => run<KeyRow[]>(supabase.from("access_keys").select("*, owner:profiles!access_keys_user_id_fkey(username), key_devices(device, roblox_id, roblox_name, executor, last_seen), key_scripts(device, loads, last_used, script:scripts(name, slug, game_name))").order("created_at", { ascending: false }).limit(100) as never));
+  const load = useLoad(() => run<KeyRow[]>(supabase.from("access_keys").select("*, owner:profiles!access_keys_user_id_fkey(username), key_devices(device, roblox_id, roblox_name, executor, last_seen)").order("created_at", { ascending: false }).limit(100) as never));
   const avatars = useAvatars((load.data ?? []).flatMap((k) => [k.roblox_id ?? [], ...k.key_devices.map((d) => d.roblox_id ?? [])].flat()));
-  const covers = useCovers();
   const [find, setFind] = useState("");
   const { act, busy } = useAction();
   const [f, setF] = useState({ hours: 24, count: 1, username: "" });
@@ -234,9 +219,9 @@ function Keys() {
     <Loaded load={load}>{(list) => {
       if (list.length === 0) return <Empty title="No keys yet" />;
       const text = find.trim().toLowerCase();
-      const shown = list.filter((k) => !text || [k.key, k.roblox_name, k.owner?.username, k.method, ...k.key_devices.flatMap((d) => [d.roblox_name, d.executor]), ...k.key_scripts.flatMap((x) => [x.script.name, x.script.game_name])].some((v) => v?.toLowerCase().includes(text)));
+      const shown = list.filter((k) => !text || [k.key, k.roblox_name, k.owner?.username, k.method, ...k.key_devices.flatMap((d) => [d.roblox_name, d.executor])].some((v) => v?.toLowerCase().includes(text)));
       return <div className="space-y-4">
-        <input type="search" aria-label="Search keys" placeholder="Search by player, game, key or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
+        <input type="search" aria-label="Search keys" placeholder="Search by player, key or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
         {shown.length === 0 ? <Empty title="Nothing found">Only the 100 newest keys are searched.</Empty> : <ul className="space-y-3">{shown.map((k) => {
           const state = keyState(k);
           return <li key={k.id} className="panel grid items-center gap-x-6 gap-y-4 p-4 sm:p-5 lg:grid-cols-[15rem_minmax(0,1fr)_auto]">
@@ -246,7 +231,6 @@ function Keys() {
               <p className="flex items-center gap-2 text-sm">{k.method in SERVICE ? <><ServiceIcon id={k.method as Service} size={20} />{SERVICE[k.method as Service].name}</> : METHOD[k.method as keyof typeof METHOD]}{k.owner && <span className="text-mute">Account: {k.owner.username}</span>}</p>
               <p className="text-sm text-mute">Created {dateTime(k.created_at)}, {state === "active" ? "expires" : "valid until"} {dateTime(k.expires_at)}</p>
             </div>
-            {k.key_scripts.length > 0 && <Used list={k.key_scripts} covers={covers} />}
             <div className="flex flex-wrap gap-2 lg:justify-end">{state === "active" && k.key_devices.length > 0 && <Button kind="ghost" small busy={busy} onClick={() => resetHwid(k)}>Reset HWID</Button>}{state === "active" && <Button kind="danger" small busy={busy} onClick={() => revoke(k)}>Revoke</Button>}{k.key_devices.length > 0 && <Button kind="danger" small busy={busy} onClick={() => banHwid(k)}>Ban HWID</Button>}</div>
           </li>;
         })}</ul>}
