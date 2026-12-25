@@ -1,4 +1,4 @@
--- NEXUSHUB LOADER GUI v1  (plain Lua 5.1 syntax, PC + mobile)
+-- NEXUSHUB FULL-SCREEN LOADER GUI v4  (plain Lua 5.1 syntax, PC + mobile)
 -- Only the look: connect your own key system at the bottom of this file.
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -270,356 +270,390 @@ local function emblem(parent, size)
 	return t
 end
 
----------------------------------------------------------------- loader window
+---------------------------------------------------------------- full-screen loader
+local Lighting = game:GetService("Lighting")
+local HEAVY = Enum.Font.BuilderSansExtraBold
+
 function UI:CreateLoader(o)
 	o = o or {}
 	if ENV.NexusHubLoaderUI then pcall(function() ENV.NexusHubLoaderUI:Destroy() end) end
-	local T = {}
-	for k, v in pairs(UI.Themes.Nexus) do T[k] = v end
-	for k, v in pairs(UI.Themes[o.Theme or "Nexus"] or {}) do T[k] = v end
-	local A, B = T.Accent, T.Accent2
-	local GOOD, BAD = rgb(60, 205, 125), rgb(240, 72, 88)
-	local L = { loops = {}, conns = {}, theme = T }
-	local press = { theme = { Accent = WHITE } }
+	local A, C = o.Color or rgb(30, 110, 255), o.Color2 or rgb(80, 215, 255)
+	local GOOD, BAD = rgb(70, 225, 140), rgb(255, 80, 95)
+	local INK, SOFT = rgb(6, 8, 13), rgb(158, 170, 192)
+	local L = { conns = {} }
+	local idle, warp = { loops = {} }, { loops = {} }
 	ENV.NexusHubLoaderUI = L
 	local gui = screenGui("NexusHubLoader", 10002)
-	L.gui = gui
 
 	local cam = workspace.CurrentCamera
 	local vp = ENV.NexusHubPreview or (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-	local touch = ENV.NexusHubPreview ~= nil or (UIS.TouchEnabled and not UIS.KeyboardEnabled)
-	local W, H = math.min(740, vp.X - 40), math.min(440, vp.Y - 24)
-	local tight = H < 400
-	local SIDE = W < 540 and 0 or (tight and 220 or 270)
-	local gap = tight and 7 or 12
+	local big = vp.Y >= 680
+	local blur = new("BlurEffect", { Name = "NexusHubLoaderBlur", Size = 0 }, Lighting)
+	tw(blur, 0.8, { Size = 30 })
 
-	-- window
-	local root = new("Frame", { Name = "Window", Active = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), BackgroundColor3 = T.Background, BackgroundTransparency = 0.03 }, gui)
-	corner(root, 16)
-	local scale = new("UIScale", { Scale = 0.8 }, root)
-	currentScale = function() return scale.Scale end
-	local edge = new("UIStroke", { Thickness = 2, Color = WHITE }, root)
-	local eg = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, A), ColorSequenceKeypoint.new(0.5, B), ColorSequenceKeypoint.new(1, A) }), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.35), NumberSequenceKeypoint.new(1, 0) }) }, edge)
-	loop(L, eg, 5, LINEAR, false, 0, { Rotation = 360 })
-	for i = 1, 4 do
-		local g = clear("Frame", { ZIndex = -1, Size = UDim2.fromScale(1, 1) }, root)
-		corner(g, 16)
-		new("UIStroke", { Color = A, Thickness = 2 + i * 3, Transparency = 0.86 + i * 0.02 }, g)
-	end
-	local function sparks(parent, n, color)
-		for i = 1, n do
-			local d = 2 + i % 3
-			local p = new("Frame", { ZIndex = 0, BackgroundColor3 = color, BackgroundTransparency = 0.4, Position = UDim2.new((i * 0.137 + 0.05) % 1, 0, 1, 4), Size = UDim2.fromOffset(d, d) }, parent)
-			corner(p, 3)
-			loop(L, p, 4 + (i * 1.3) % 4, LINEAR, false, (i * 0.7) % 3, { Position = UDim2.new((i * 0.137 + 0.1) % 1, 0, 0, -8), BackgroundTransparency = 1 })
-		end
-	end
-	local function glow(parent, x, y, radius, color, tx, ty, time_)
-		local g = clear("Frame", { ZIndex = 0, Position = UDim2.fromScale(x, y), Size = UDim2.new() }, parent)
-		for i = 1, 8 do
-			local c = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(radius * i / 4, radius * i / 4), BackgroundColor3 = color, BackgroundTransparency = 0.95 }, g)
-			new("UICorner", { CornerRadius = UDim.new(1, 0) }, c)
-		end
-		loop(L, g, time_, SINE, true, 0, { Position = UDim2.fromScale(tx, ty) })
-	end
+	local round = function(p) return new("UICorner", { CornerRadius = UDim.new(1, 0) }, p) end
+	local MID = Vector2.new(0.5, 0.5)
+	local stage = new("Frame", { Name = "Stage", Active = true, ClipsDescendants = true, AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), Size = ENV.NexusHubPreview and UDim2.fromOffset(vp.X, vp.Y) or UDim2.fromScale(1, 1), BackgroundColor3 = INK, BackgroundTransparency = 1 }, gui)
+	tw(stage, 0.7, { BackgroundTransparency = 0.1 })
 
-	-- brand panel
-	local brand
-	if SIDE > 0 then
-		brand = new("Frame", { Name = "Brand", ClipsDescendants = true, Position = UDim2.fromOffset(8, 8), Size = UDim2.new(0, SIDE - 8, 1, -16), BackgroundColor3 = WHITE }, root)
-		corner(brand, 12)
-		local function k(at, c, n) return ColorSequenceKeypoint.new(at, Color3.new(c.R * n, c.G * n, c.B * n)) end
-		local bg = new("UIGradient", { Rotation = 55, Offset = Vector2.new(-0.25, 0), Color = ColorSequence.new({ k(0, A, 0.24), k(0.4, A, 0.46), k(0.65, B, 0.62), k(1, B, 0.24) }) }, brand)
-		loop(L, bg, 6, SINE, true, 0, { Offset = Vector2.new(0.25, 0) })
-		sparks(brand, 10, WHITE)
-		local cy = tight and 0.3 or 0.31
-		for i = 0, 2 do
-			local r = clear("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, cy), Size = UDim2.fromOffset(60, 60) }, brand)
-			new("UICorner", { CornerRadius = UDim.new(1, 0) }, r)
-			local st = new("UIStroke", { Color = WHITE, Thickness = 1.5, Transparency = 0.6 }, r)
-			loop(L, r, 4.2, LINEAR, false, i * 1.4, { Size = UDim2.fromOffset(330, 330) })
-			loop(L, st, 4.2, LINEAR, false, i * 1.4, { Transparency = 1 })
-		end
-		local z = tight and 74 or 96
-		local disc = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, cy), Size = UDim2.fromOffset(z, z), BackgroundColor3 = T.Background, BackgroundTransparency = 0.25 }, brand)
-		new("UICorner", { CornerRadius = UDim.new(1, 0) }, disc)
-		new("UIStroke", { Color = WHITE, Transparency = 0.65, Thickness = 1.5 }, disc)
-		local em = emblem(disc, z * 0.7)
-		em.AnchorPoint, em.Position, em.Rotation = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), -7
-		loop(L, em, 3, SINE, true, 0, { Rotation = 7 })
-		clear("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, cy, z / 2 + 12), Size = UDim2.new(1, -20, 0, 28), Text = "NEXUSHUB", Font = Enum.Font.BuilderSansExtraBold, TextSize = tight and 24 or 28, TextColor3 = WHITE }, brand)
-		clear("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, cy, z / 2 + 40), Size = UDim2.new(1, -20, 0, 18), Text = tostring(o.Tagline or "Premium scripts, one loader."), Font = MED, TextSize = 14, TextColor3 = rgb(206, 217, 245) }, brand)
-
-		-- current game
-		local card = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 10, 1, -10), Size = UDim2.new(1, -20, 0, 60), BackgroundColor3 = rgb(5, 8, 16), BackgroundTransparency = 0.4 }, brand)
-		corner(card, 11)
-		new("UIStroke", { Color = WHITE, Transparency = 0.82 }, card)
-		local pic = new("ImageLabel", { Position = UDim2.fromOffset(8, 8), Size = UDim2.fromOffset(44, 44), BackgroundColor3 = T.Well, Image = "rbxthumb://type=GameIcon&id=" .. game.GameId .. "&w=150&h=150" }, card)
-		corner(pic, 9)
-		L.gameName = clear("TextLabel", { Position = UDim2.fromOffset(62, 10), Size = UDim2.new(1, -70, 0, 20), Text = tostring(o.Game or "This game"), Font = BOLD, TextSize = 15, TextColor3 = WHITE, TextXAlignment = LEFT, TextTruncate = CUT }, card)
-		L.gameDot = new("Frame", { Position = UDim2.fromOffset(62, 37), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = GOOD }, card)
-		corner(L.gameDot, 4)
-		loop(L, L.gameDot, 0.9, SINE, true, 0, { BackgroundTransparency = 0.65 })
-		L.gameState = clear("TextLabel", { Position = UDim2.fromOffset(75, 31), Size = UDim2.new(1, -83, 0, 18), Text = tostring(o.GameStatus or "Supported"), Font = MED, TextSize = 14, TextColor3 = rgb(206, 217, 245), TextXAlignment = LEFT, TextTruncate = CUT }, card)
-	end
-
-	-- right side
-	local main = clear("Frame", { Name = "Main", ClipsDescendants = true, Position = UDim2.fromOffset(SIDE, 0), Size = UDim2.new(1, -SIDE, 1, 0) }, root)
-	glow(main, 0.85, 0.15, 150, A, 0.55, 0.35, 8)
-	glow(main, 0.1, 0.95, 140, B, 0.4, 0.75, 10)
-	sparks(main, 8, A)
-	local function topButton(x, text, fn)
-		local c = new("TextButton", { ZIndex = 5, AutoButtonColor = false, BackgroundTransparency = 1, BackgroundColor3 = text == "×" and BAD or A, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0, 10), Size = UDim2.fromOffset(30, 30), Text = text, Font = MED, TextSize = 20, TextColor3 = T.SubText }, main)
-		corner(c, 8)
-		c.MouseEnter:Connect(function() tw(c, 0.15, { BackgroundTransparency = 0, TextColor3 = WHITE, TextSize = 24 }) end)
-		c.MouseLeave:Connect(function() tw(c, 0.25, { BackgroundTransparency = 1, TextColor3 = T.SubText, TextSize = 20 }) end)
-		c.Activated:Connect(fn)
-	end
-	topButton(-10, "×", function() L:Close() end)
-
-	-- steps: 1 Get key, 2 Enter key, 3 Load
-	local steps, names = {}, { "Get key", "Enter key", "Load" }
-	local bar = clear("Frame", { Position = UDim2.fromOffset(24, tight and 13 or 18), Size = UDim2.new(1, -80, 0, 22) }, main)
-	new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 7), SortOrder = ORDER }, bar)
-	for i, n in ipairs(names) do
-		local d = new("TextLabel", { LayoutOrder = i * 3, Size = UDim2.fromOffset(20, 20), BackgroundColor3 = T.Well, Text = tostring(i), Font = BOLD, TextSize = 13, TextColor3 = T.SubText }, bar)
-		corner(d, 10)
-		local t = clear("TextLabel", { LayoutOrder = i * 3 + 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 1, 0), Text = n, Font = MED, TextSize = 14, TextColor3 = T.SubText }, bar)
-		local line
-		if i < 3 then
-			line = new("Frame", { LayoutOrder = i * 3 + 2, Size = UDim2.fromOffset(tight and 16 or 24, 2), BackgroundColor3 = T.Well }, bar)
-			corner(line, 1)
-		end
-		steps[i] = { dot = d, text = t, line = line }
-	end
-	function L:SetStep(n)
-		for i, x in ipairs(steps) do
-			local on, done = i == n, i < n
-			tw(x.dot, 0.35, { BackgroundColor3 = done and GOOD or (on and A or T.Well), TextColor3 = (on or done) and WHITE or T.SubText, Size = UDim2.fromOffset(on and 22 or 20, on and 22 or 20) }, BACK)
-			tw(x.text, 0.3, { TextColor3 = on and T.Text or T.SubText })
-			if x.line then tw(x.line, 0.4, { BackgroundColor3 = done and GOOD or T.Well }) end
-		end
-	end
-
-	local top = tight and 44 or 58
-	local function page()
-		local p = clear("Frame", { Position = UDim2.fromOffset(24, top), Size = UDim2.new(1, -48, 1, -top - 14) }, main)
-		return p
-	end
-
-	---------------------------------------------------------------- page 1: key
-	local key = page()
-	vlist(key, gap)
-	local head = clear("Frame", { LayoutOrder = 1, Size = UDim2.new(1, 0, 0, tight and 40 or 50) }, key)
-	clear("TextLabel", { Size = UDim2.new(1, 0, 0, 28), Text = tostring(o.Title or ("Hi, " .. LP.DisplayName)), Font = Enum.Font.BuilderSansExtraBold, TextSize = tight and 22 or 27, TextColor3 = T.Text, TextXAlignment = LEFT, TextTruncate = CUT }, head)
-	clear("TextLabel", { Position = UDim2.fromOffset(0, tight and 24 or 30), Size = UDim2.new(1, 0, 0, 18), Text = tostring(o.Desc or "Get a free key, paste it below and press Continue."), Font = REG, TextSize = 15, TextColor3 = T.SubText, TextXAlignment = LEFT, TextTruncate = CUT }, head)
-
-	-- service picker
-	local services, picked, cards = o.Services or {}, 1, {}
-	if #services > 0 then
-		local row = clear("Frame", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, tight and 42 or 52) }, key)
-		local function paint()
-			for i, c in ipairs(cards) do
-				local on = i == picked
-				tw(c.frame, 0.25, { BackgroundColor3 = on and T.Element:Lerp(A, 0.22) or T.Element })
-				tw(c.stroke, 0.25, { Color = on and A or T.Line, Thickness = on and 1.8 or 1 })
-				tw(c.dot, 0.35, { Size = UDim2.fromOffset(on and 8 or 0, on and 8 or 0) }, BACK)
+	-- fades a whole branch and remembers how it looked before
+	local base = {}
+	local function fade(rootInst, show, t, extra)
+		local list = rootInst:GetDescendants()
+		list[#list + 1] = rootInst
+		for _, i in ipairs(list) do
+			local props = {}
+			if i:IsA("GuiObject") then props[1] = "BackgroundTransparency" end
+			if i:IsA("TextLabel") or i:IsA("TextBox") or i:IsA("TextButton") then props[#props + 1] = "TextTransparency" end
+			if i:IsA("ImageLabel") then props[#props + 1] = "ImageTransparency" end
+			if i:IsA("UIStroke") then props[#props + 1] = "Transparency" end
+			if #props > 0 then
+				base[i] = base[i] or {}
+				local goal = {}
+				for _, p in ipairs(props) do
+					if base[i][p] == nil then base[i][p] = i[p] end
+					goal[p] = show and base[i][p] or 1
+				end
+				if t == 0 then for p, v in pairs(goal) do i[p] = v end else TweenService:Create(i, TweenInfo.new(fxOn and t or 0, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, extra or 0), goal):Play() end
 			end
 		end
-		for i, sv in ipairs(services) do
-			local n = #services
-			local f = new("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = T.Element, Position = UDim2.new((i - 1) / n, i == 1 and 0 or 4, 0, 0), Size = UDim2.new(1 / n, (i == 1 or i == n) and -4 or -8, 1, 0) }, row)
-			corner(f, 9)
-			local c = { frame = f, stroke = new("UIStroke", { Color = T.Line, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f) }
-			clear("TextLabel", { Position = UDim2.new(0, 11, 0.5, -18), Size = UDim2.new(1, -34, 0, 19), Text = tostring(sv.Name), Font = BOLD, TextSize = 15, TextColor3 = T.Text, TextXAlignment = LEFT, TextTruncate = CUT }, f)
-			clear("TextLabel", { Position = UDim2.new(0, 11, 0.5, 0), Size = UDim2.new(1, -34, 0, 17), Text = tostring(sv.Info or ""), Font = REG, TextSize = 13, TextColor3 = T.SubText, TextXAlignment = LEFT, TextTruncate = CUT }, f)
-			local ring = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -10, 0.5, 0), Size = UDim2.fromOffset(15, 15), BackgroundColor3 = T.Well }, f)
-			corner(ring, 8)
-			c.dot = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(), BackgroundColor3 = A }, ring)
-			corner(c.dot, 4)
-			ripple(f, L)
-			f.Activated:Connect(function() picked = i paint() end)
-			cards[i] = c
-		end
-		paint()
 	end
 
-	-- key box
-	local field = new("Frame", { LayoutOrder = 3, Size = UDim2.new(1, 0, 0, tight and 42 or 48), BackgroundColor3 = T.Element }, key)
-	corner(field, 10)
-	local fs = new("UIStroke", { Color = T.Line }, field)
-	local fi = clear("ImageLabel", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(18, 18), Image = iconId("key"), ImageColor3 = A }, field)
-	local input = clear("TextBox", { Position = UDim2.fromOffset(43, 0), Size = UDim2.new(1, -92, 1, 0), Text = "", PlaceholderText = tostring(o.Placeholder or "Paste your key here"), PlaceholderColor3 = T.SubText, ClearTextOnFocus = false, ClipsDescendants = true, Font = MED, TextSize = 16, TextColor3 = T.Text, TextXAlignment = LEFT }, field)
-	local wipe = clear("TextButton", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(32, 32), Text = "×", Font = MED, TextSize = 20, TextColor3 = T.SubText, Visible = false }, field)
-	wipe.Activated:Connect(function() input.Text = "" end)
-	input.Focused:Connect(function() tw(fs, 0.2, { Color = A, Thickness = 2 }) tw(fi, 0.35, { Size = UDim2.fromOffset(21, 21), Rotation = -20 }, BACK) end)
-
-	-- buttons
-	local function button(parent, text, icon, primary, pos, size, fn)
-		local f = new("TextButton", { Text = "", AutoButtonColor = false, Position = pos, Size = size, BackgroundColor3 = primary and WHITE or T.Element }, parent)
-		corner(f, 10)
-		local st = new("UIStroke", { Color = primary and A or T.Line, Transparency = primary and 0.3 or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f)
-		local g
-		if primary then
-			g = new("UIGradient", { Rotation = 20, Offset = Vector2.new(-0.3, 0), Color = ColorSequence.new(A, B) }, f)
-			loop(L, g, 2.6, SINE, true, 0, { Offset = Vector2.new(0.3, 0) })
+	---------------------------------------------------------------- space
+	local layers = {}
+	for z = 1, 3 do
+		local layer = clear("Frame", { ZIndex = 0, AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 80, 1, 80) }, stage)
+		layers[z] = layer
+		for i = 1, 16 do
+			local d = z + i % 2
+			local x, y = (i * 0.618 + z * 0.271) % 1, (i * 0.377 + z * 0.43) % 1
+			local st = new("Frame", { BackgroundColor3 = i % 4 == 0 and C or WHITE, BackgroundTransparency = 0.85, Position = UDim2.fromScale(x, y), Size = UDim2.fromOffset(d, d) }, layer)
+			round(st)
+			loop(idle, st, 1 + (i * 0.7) % 2.2, SINE, true, (i * 0.31) % 1.5, { BackgroundTransparency = 0.15 })
 		end
-		local tint = primary and WHITE or T.Text
-		local box_ = clear("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) }, f)
-		new("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, HorizontalAlignment = Enum.HorizontalAlignment.Center, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 8), SortOrder = ORDER }, box_)
-		local ic = clear("ImageLabel", { LayoutOrder = 1, Size = UDim2.fromOffset(17, 17), Image = iconId(icon), ImageColor3 = primary and WHITE or A }, box_)
-		local tx = clear("TextLabel", { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.new(0, 0, 0, 20), Text = text, Font = BOLD, TextSize = 16, TextColor3 = tint }, box_)
-		local pop = new("UIScale", {}, box_)
-		f.MouseEnter:Connect(function() tw(pop, 0.3, { Scale = 1.07 }, BACK) tw(st, 0.2, { Color = A, Thickness = 2 }) end)
-		f.MouseLeave:Connect(function() tw(pop, 0.25, { Scale = 1 }) tw(st, 0.3, { Color = primary and A or T.Line, Thickness = 1 }) end)
-		ripple(f, primary and press or L)
-		f.Activated:Connect(function()
-			pop.Scale = 0.88
-			tw(pop, 0.4, { Scale = 1 }, BACK)
-			fn()
+	end
+	table.insert(L.conns, UIS.InputChanged:Connect(function(i)
+		if i.UserInputType ~= Enum.UserInputType.MouseMovement or not fxOn or os.clock() - (L.moved or 0) < 0.05 then return end
+		L.moved = os.clock()
+		local fx, fy = i.Position.X / vp.X - 0.5, i.Position.Y / vp.Y - 0.5
+		for z, layer in ipairs(layers) do tw(layer, 0.9, { Position = UDim2.new(0.5, -fx * z * 18, 0.5, -fy * z * 18) }) end
+	end))
+	-- shooting stars
+	for i = 1, 3 do
+		local m = new("Frame", { ZIndex = 0, BackgroundColor3 = WHITE, Rotation = 24, Position = UDim2.new(-0.25, 0, 0.05 + i * 0.13, 0), Size = UDim2.fromOffset(150, 2) }, stage)
+		new("UIGradient", { Color = ColorSequence.new(A, WHITE), Transparency = NumberSequence.new(1, 0.1) }, m)
+		loop(idle, m, 1.1, LINEAR, false, 2.5 + i * 2.3, { Position = UDim2.new(1.15, 0, 0.6 + i * 0.13, 0) })
+	end
+	-- light speed: lines that rush out of the logo while loading
+	local lz = big and 150 or 84
+	local g1, ts, g2 = big and 34 or 14, big and 58 or 36, big and 34 or 14
+	local ih, bh, gb, gm = big and 58 or 46, big and 52 or 42, big and 14 or 9, big and 18 or 9
+	local P, hh = big and 24 or 12, big and 52 or 0
+	local cw = math.min(big and 440 or 420, vp.X - 40 - P * 2)
+	local yT = lz + g1
+	local yS = yT + ts + 2
+	local yC = yS + 20 + g2
+	local yI = yC + P + hh
+	local yB = yI + ih + gb
+	local yM = yB + bh + gm
+	local total = yM + 20 + P
+	local cardH = total - yC
+	local col = clear("Frame", { Name = "Column", ZIndex = 2, AnchorPoint = MID, Position = UDim2.new(0.5, 0, 0.5, big and -8 or -6), Size = UDim2.fromOffset(cw, total) }, stage)
+	local warpBox = clear("Frame", { ZIndex = 1, Position = UDim2.new(0.5, 0, 0.5, (big and -8 or -6) - total / 2 + lz / 2), Size = UDim2.new(), Visible = false }, stage)
+	for i = 1, 44 do
+		local ang = i / 44 * math.pi * 2 + (i % 3) * 0.05
+		local cx, cy = math.cos(ang), math.sin(ang)
+		local near, far = lz * 0.75, math.max(vp.X, vp.Y) * 0.75
+		local w = new("Frame", { AnchorPoint = MID, Rotation = math.deg(ang), BackgroundColor3 = i % 3 == 0 and C or (i % 3 == 1 and WHITE or A), Position = UDim2.fromOffset(cx * near, cy * near), Size = UDim2.fromOffset(3, 2), BackgroundTransparency = 0.1 }, warpBox)
+		local tw_ = TweenService:Create(w, TweenInfo.new(0.7 + (i * 0.37) % 0.7, Enum.EasingStyle.Quad, Enum.EasingDirection.In, -1, false, (i * 0.23) % 0.8), { Position = UDim2.fromOffset(cx * far, cy * far), Size = UDim2.fromOffset(big and 170 or 110, 2) })
+		table.insert(warp.loops, tw_)
+	end
+
+	---------------------------------------------------------------- logo with orbits
+	local core = clear("Frame", { AnchorPoint = MID, Position = UDim2.new(0.5, 0, 0, lz / 2), Size = UDim2.fromOffset(lz, lz) }, col)
+	local coreScale = new("UIScale", { Scale = 0.2 }, core)
+	for i = 1, 9 do
+		local h = new("Frame", { ZIndex = 0, AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(0.5 + i * 0.27, 0.5 + i * 0.27), BackgroundColor3 = A, BackgroundTransparency = 0.955 }, core)
+		round(h)
+		loop(idle, h, 1.9, SINE, true, 0, { Size = UDim2.fromScale(0.6 + i * 0.32, 0.6 + i * 0.32) })
+	end
+	local spin = {}
+	for i = 1, 3 do
+		local k = 1.02 + i * 0.27
+		local orb = clear("Frame", { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(k, k), Rotation = i * 110 }, core)
+		round(orb)
+		local st = new("UIStroke", { Color = WHITE, Thickness = i == 1 and 2.5 or 1.5 }, orb)
+		new("UIGradient", { Color = ColorSequence.new(C, A), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.55, 0.85), NumberSequenceKeypoint.new(1, 1) }) }, st)
+		local planet = new("Frame", { AnchorPoint = MID, Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(12 - i * 2, 12 - i * 2), BackgroundColor3 = i == 2 and WHITE or C }, orb)
+		round(planet)
+		local dir = i == 2 and -360 or 360
+		loop(idle, orb, 3 + i * 2.2, LINEAR, false, 0, { Rotation = i * 110 + dir })
+		spin[i] = orb
+	end
+	local logo = emblem(core, lz * 0.72)
+	logo.AnchorPoint, logo.Position = MID, UDim2.fromScale(0.5, 0.5)
+
+	-- NEXUSHUB, letter by letter
+	local name, letters, width = tostring(o.Name or "NEXUSHUB"), {}, 0
+	local holder = clear("Frame", { Position = UDim2.fromOffset(0, yT), Size = UDim2.new(1, 0, 0, ts) }, col)
+	for i = 1, #name do
+		local ch = name:sub(i, i)
+		local w = game:GetService("TextService"):GetTextSize(ch, ts, HEAVY, Vector2.new(1000, 1000)).X + (big and 3 or 2)
+		letters[i] = { label = clear("TextLabel", { Text = ch, Font = HEAVY, TextSize = ts, TextColor3 = i > #name - 3 and C or WHITE, TextTransparency = 1, Size = UDim2.new(0, w, 1, 0) }, holder), x = width }
+		width = width + w
+	end
+	for i, l in ipairs(letters) do
+		l.home = UDim2.new(0.5, l.x - width / 2, 0, 0)
+		l.label.Position = l.home + UDim2.fromOffset(0, 46)
+		l.label.Rotation = 25
+		TweenService:Create(l.label, TweenInfo.new(0.7, BACK, Enum.EasingDirection.Out, 0, false, 0.45 + i * 0.06), { Position = l.home, Rotation = 0, TextTransparency = 0 }):Play()
+	end
+	local sub = clear("TextLabel", { Position = UDim2.fromOffset(0, yS), Size = UDim2.new(1, 0, 0, 20), Text = tostring(o.Game or "") .. (o.Version and ("   ·   " .. o.Version) or ""), Font = MED, TextSize = big and 17 or 15, TextColor3 = SOFT }, col)
+
+	---------------------------------------------------------------- key, buttons, services
+	-- the menu: glass card with light running around its border
+	local card = new("Frame", { Name = "KeyMenu", ZIndex = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0, yC + cardH / 2), Size = UDim2.new(0, 60, 0, 4), BackgroundColor3 = rgb(15, 20, 32), BackgroundTransparency = 1 }, col)
+	corner(card, big and 24 or 18)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(150, 160, 190)) }, card)
+	local cs = new("UIStroke", { Color = WHITE, Thickness = 2, Transparency = 1 }, card)
+	local cg = new("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, C), ColorSequenceKeypoint.new(0.5, A), ColorSequenceKeypoint.new(1, C) }), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.3, 0.8), NumberSequenceKeypoint.new(0.5, 0.1), NumberSequenceKeypoint.new(0.8, 0.8), NumberSequenceKeypoint.new(1, 0) }) }, cs)
+	loop(idle, cg, 3.2, LINEAR, false, 0, { Rotation = 360 })
+	local function openCard(v)
+		if v then
+			card.Visible = true
+			tw(card, 0.3, { Size = UDim2.new(1, P * 2, 0, 4), BackgroundTransparency = 0.12 })
+			tw(cs, 0.3, { Transparency = 0 })
+			task.delay(fxOn and 0.26 or 0, function() if not L.loading and not L.closing then tw(card, 0.55, { Size = UDim2.new(1, P * 2, 0, cardH), Position = UDim2.new(0.5, 0, 0, yC + cardH / 2) }, BACK) end end)
+		else
+			-- folds into the progress line
+			tw(card, 0.35, { Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0.5, 0, 0, yI + (big and 70 or 44) + 12) })
+			task.delay(fxOn and 0.3 or 0, function() if L.loading then tw(card, 0.2, { BackgroundTransparency = 1 }) tw(cs, 0.2, { Transparency = 1 }) end end)
+		end
+	end
+	local headr = clear("Frame", { Visible = big, Position = UDim2.fromOffset(0, yC + P - 4), Size = UDim2.new(1, 0, 0, 40) }, col)
+	local lock = new("Frame", { AnchorPoint = MID, Position = UDim2.new(0, 20, 0.5, 0), Size = UDim2.fromOffset(40, 40), BackgroundColor3 = WHITE }, headr)
+	corner(lock, 13)
+	local lg = new("UIGradient", { Rotation = 45, Color = ColorSequence.new(C, A) }, lock)
+	loop(idle, lg, 3, LINEAR, false, 0, { Rotation = 405 })
+	local lic = clear("ImageLabel", { AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(20, 20), Image = iconId("lock") }, lock)
+	clear("TextLabel", { Position = UDim2.fromOffset(54, 0), Size = UDim2.new(1, -60, 0, 22), Text = o.Title or "Enter your key", Font = BOLD, TextSize = 20, TextColor3 = WHITE, TextXAlignment = LEFT }, headr)
+	clear("TextLabel", { Position = UDim2.fromOffset(54, 21), Size = UDim2.new(1, -60, 0, 18), Text = o.Desc or "Free key, takes about a minute", Font = REG, TextSize = 15, TextColor3 = SOFT, TextXAlignment = LEFT }, headr)
+	local field = new("Frame", { Position = UDim2.fromOffset(0, yI), Size = UDim2.new(1, 0, 0, ih), BackgroundColor3 = WHITE, BackgroundTransparency = 0.93 }, col)
+	round(field)
+	local fs = new("UIStroke", { Color = WHITE, Transparency = 0.75, Thickness = 1.5 }, field)
+	local input = clear("TextBox", { Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -96, 1, 0), Text = "", PlaceholderText = o.Placeholder or "Paste your key", PlaceholderColor3 = SOFT, ClearTextOnFocus = false, ClipsDescendants = true, Font = MED, TextSize = big and 18 or 16, TextColor3 = WHITE }, field)
+	local kic = clear("ImageLabel", { AnchorPoint = MID, Position = UDim2.new(0, 28, 0.5, 0), Size = UDim2.fromOffset(18, 18), Image = iconId("key"), ImageColor3 = C }, field)
+	local scanBox = clear("Frame", { Visible = false, ClipsDescendants = true, Position = UDim2.fromOffset(18, 0), Size = UDim2.new(1, -36, 1, 0) }, field)
+	local scan = new("Frame", { BackgroundColor3 = C, Position = UDim2.new(-0.35, 0, 0, 0), Size = UDim2.new(0.35, 0, 1, 0) }, scanBox)
+	new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.85, 0.45), NumberSequenceKeypoint.new(1, 1) }) }, scan)
+	local scanTween = TweenService:Create(scan, TweenInfo.new(0.75, SINE, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.fromScale(1, 0) })
+	local function scanning(v)
+		scanBox.Visible = v
+		if v and fxOn then scanTween:Play() else scanTween:Pause() end
+	end
+	local typed = 0
+	input:GetPropertyChangedSignal("Text"):Connect(function()
+		local n = #input.Text
+		local more = n > typed
+		typed = n
+		if not fxOn or L.loading then return end
+		kic.Size = UDim2.fromOffset(25, 25)
+		tw(kic, 0.4, { Size = UDim2.fromOffset(18, 18) }, BACK)
+		kic.Rotation = more and -35 or 35
+		tw(kic, 0.45, { Rotation = 0 }, BACK)
+		if not more then return end
+		local half = math.min(input.TextBounds.X / 2, cw / 2 - 40)
+		for i = 1, 4 do
+			local d = 3 + i % 2
+			local p = new("Frame", { AnchorPoint = MID, BackgroundColor3 = i % 2 == 0 and WHITE or C, Position = UDim2.new(0.5, half + 4, 0.5, 0), Size = UDim2.fromOffset(d, d) }, field)
+			round(p)
+			tw(p, 0.6, { Position = UDim2.new(0.5, half + math.random(-22, 34), 0.5, math.random(-46, -24)), BackgroundTransparency = 1 })
+			task.delay(0.62, function() p:Destroy() end)
+		end
+	end)
+	local function rim(c, t, k) tw(fs, 0.25, { Color = c, Transparency = t, Thickness = k }) end
+	input.Focused:Connect(function() rim(C, 0, 2.5) end)
+
+	local function pill(parent, text, x, w, solid, fn)
+		local f = new("TextButton", { AutoButtonColor = false, Text = "", Position = x, Size = w, BackgroundColor3 = WHITE, BackgroundTransparency = solid and 0 or 0.9 }, parent)
+		round(f)
+		local st = new("UIStroke", { Color = solid and C or WHITE, Transparency = solid and 1 or 0.7, Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, f)
+		local tx = clear("TextLabel", { Size = UDim2.fromScale(1, 1), Text = text, Font = BOLD, TextSize = big and 17 or 15, TextColor3 = solid and INK or WHITE }, f)
+		local pop = new("UIScale", {}, f)
+		f.MouseEnter:Connect(function()
+			tw(pop, 0.35, { Scale = 1.045 }, BACK)
+			tw(st, 0.2, { Color = C, Transparency = 0, Thickness = solid and 5 or 2 })
+			if solid then tw(f, 0.2, { BackgroundColor3 = C }) else tw(f, 0.2, { BackgroundTransparency = 0.8 }) end
 		end)
-		return { frame = f, text = tx, icon = ic }
+		f.MouseLeave:Connect(function()
+			tw(pop, 0.3, { Scale = 1 })
+			tw(st, 0.3, { Color = solid and C or WHITE, Transparency = solid and 1 or 0.7, Thickness = 1.5 })
+			if solid then tw(f, 0.3, { BackgroundColor3 = WHITE }) else tw(f, 0.3, { BackgroundTransparency = 0.9 }) end
+		end)
+		f.Activated:Connect(function() pop.Scale = 0.9 tw(pop, 0.45, { Scale = 1 }, BACK) fn() end)
+		return { frame = f, text = tx }
 	end
-	local row = clear("Frame", { LayoutOrder = 4, Size = UDim2.new(1, 0, 0, tight and 40 or 46) }, key)
-	local getBtn, goBtn
+	local check, getKey, openServices
+	local services = o.Services or {}
+	local btns = clear("Frame", { Position = UDim2.fromOffset(0, yB), Size = UDim2.new(1, 0, 0, bh) }, col)
+	pill(btns, "Get key", UDim2.new(), UDim2.new(0.5, -6, 1, 0), false, function() if #services > 1 then openServices(true) else getKey(services[1]) end end)
+	local go = pill(btns, "Continue", UDim2.new(0.5, 6, 0, 0), UDim2.new(0.5, -6, 1, 0), true, function() check() end)
 
-	-- message line
-	local msg = clear("Frame", { LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 20) }, key)
-	local md = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 1, 0.5, 0), Size = UDim2.fromOffset(7, 7), BackgroundColor3 = T.SubText }, msg)
-	corner(md, 4)
-	local mt = clear("TextLabel", { Position = UDim2.fromOffset(16, 0), Size = UDim2.new(1, -16, 1, 0), Text = "", Font = MED, TextSize = 14, TextColor3 = T.SubText, TextXAlignment = LEFT, TextTruncate = CUT }, msg)
+	local serv = clear("Frame", { Visible = false, Position = UDim2.fromOffset(0, yB), Size = UDim2.new(1, 0, 0, bh) }, col)
+	for i, n in ipairs(services) do
+		pill(serv, tostring(n), UDim2.new((i - 1) / #services, 54 * (1 - (i - 1) / #services), 0, 0), UDim2.new(1 / #services, -54 / #services - (i < #services and 8 or 0), 1, 0), false, function() getKey(n) end)
+	end
+
+	pill(serv, "‹", UDim2.new(), UDim2.new(0, 46, 1, 0), false, function() openServices(false) L:SetStatus("") end)
+	local msg = clear("TextLabel", { Position = UDim2.fromOffset(0, yM), Size = UDim2.new(1, 0, 0, 20), Text = "", Font = MED, TextSize = big and 16 or 14, TextColor3 = SOFT, TextTruncate = CUT }, col)
+
+	-- links and close
+	local foot = clear("Frame", { ZIndex = 2, AnchorPoint = Vector2.new(big and 0.5 or 0, big and 1 or 0), Position = big and UDim2.new(0.5, 0, 1, -26) or UDim2.fromOffset(8, 14), Size = UDim2.fromOffset(big and 240 or 170, 24) }, stage)
+	local function link(text, x, url)
+		if not url then return end
+		local f = clear("TextButton", { AutoButtonColor = false, Position = UDim2.new(x, 0, 0, 0), Size = UDim2.new(0.5, 0, 1, 0), Text = text, Font = MED, TextSize = 15, TextColor3 = SOFT }, foot)
+		f.MouseEnter:Connect(function() tw(f, 0.2, { TextColor3 = C, TextSize = 17 }) end)
+		f.MouseLeave:Connect(function() tw(f, 0.25, { TextColor3 = SOFT, TextSize = 15 }) end)
+		f.Activated:Connect(function() L:Copy(url, text .. " link copied") end)
+	end
+	link("Discord", 0, o.Discord)
+	link("Website", 0.5, o.Website)
+	local x_ = clear("TextButton", { ZIndex = 3, AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, big and -26 or -10, 0, big and 26 or 8), Size = UDim2.fromOffset(40, 40), Text = "×", Font = MED, TextSize = 28, TextColor3 = SOFT }, stage)
+	x_.MouseEnter:Connect(function() tw(x_, 0.3, { TextColor3 = WHITE, Rotation = 90 }, BACK) end)
+	x_.MouseLeave:Connect(function() tw(x_, 0.3, { TextColor3 = SOFT, Rotation = 0 }) end)
+	x_.Activated:Connect(function() L:Close() end)
+
+	---------------------------------------------------------------- loading
+	local ld = clear("Frame", { Visible = false, Position = UDim2.fromOffset(0, yI), Size = UDim2.new(1, 0, 0, ih + gb + bh) }, col)
+	local ps = big and 70 or 44
+	local pct = clear("TextLabel", { Size = UDim2.new(1, 0, 0, ps), Text = "0", Font = HEAVY, TextSize = ps, TextColor3 = WHITE }, ld)
+	local pb = new("Frame", { Position = UDim2.fromOffset(0, ps + 10), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = WHITE, BackgroundTransparency = 0.88 }, ld)
+	round(pb)
+	local pf = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE }, pb)
+	round(pf)
+	new("UIGradient", { Color = ColorSequence.new(A, C) }, pf)
+	local tip = new("Frame", { AnchorPoint = MID, Position = UDim2.fromScale(1, 0.5), Size = UDim2.fromOffset(12, 12), BackgroundColor3 = WHITE }, pf)
+	round(tip)
+	loop(warp, new("UIStroke", { Color = C, Thickness = 2, Transparency = 0.2 }, tip), 0.6, SINE, true, 0, { Thickness = 9, Transparency = 0.8 })
+	local num = new("NumberValue", {})
+	num.Changed:Connect(function(v) pct.Text = tostring(math.floor(v + 0.5)) end)
+
+	---------------------------------------------------------------- what your code can call
 	-- kind: "good", "bad", "busy" or nil
 	function L:SetStatus(text, kind)
-		local c = kind == "good" and GOOD or (kind == "bad" and BAD or (kind == "busy" and A or T.SubText))
-		mt.Text = tostring(text)
-		mt.TextTransparency, mt.Position = 1, UDim2.fromOffset(26, 0)
-		tw(mt, 0.3, { TextTransparency = 0, Position = UDim2.fromOffset(16, 0), TextColor3 = kind and c or T.SubText })
-		tw(md, 0.3, { BackgroundColor3 = c })
+		msg.Text, msg.TextTransparency = tostring(text), 1
+		msg.Position = UDim2.fromOffset(0, yM + 12)
+		tw(msg, 0.35, { TextTransparency = 0, Position = UDim2.fromOffset(0, yM), TextColor3 = kind == "good" and GOOD or (kind == "bad" and BAD or (kind == "busy" and C or SOFT)) })
 	end
-	function L:Shake()
-		local home = UDim2.fromScale(0, 0)
-		tw(fs, 0.1, { Color = BAD, Thickness = 2 })
-		task.spawn(function()
-			for _, x in ipairs({ 9, -8, 6, -4, 2, 0 }) do
-				tw(input, 0.05, { Position = UDim2.fromOffset(43 + x, 0) })
-				tw(fi, 0.05, { Position = UDim2.new(0, 14 + x, 0.5, 0) })
-				task.wait(0.05)
-			end
-			task.wait(0.8)
-			if not L.dead then tw(fs, 0.4, { Color = T.Line, Thickness = 1 }) end
-		end)
-	end
-
-	-- links under a thin line
-	local links = clear("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 24, 1, -14), Size = UDim2.new(1, -48, 0, 26) }, main)
-	local lx = 0
-	local function link(name, icon, url)
-		if not url then return end
-		local f = clear("TextButton", { Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(lx, 0), Size = UDim2.fromOffset(96, 26) }, links)
-		local ic = clear("ImageLabel", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 0, 0.5, 0), Size = UDim2.fromOffset(15, 15), Image = iconId(icon), ImageColor3 = T.SubText }, f)
-		local tx = clear("TextLabel", { Position = UDim2.fromOffset(21, 0), Size = UDim2.new(1, -21, 1, 0), Text = name, Font = MED, TextSize = 14, TextColor3 = T.SubText, TextXAlignment = LEFT }, f)
-		f.MouseEnter:Connect(function() tw(ic, 0.2, { ImageColor3 = A }) tw(tx, 0.2, { TextColor3 = T.Text }) end)
-		f.MouseLeave:Connect(function() tw(ic, 0.3, { ImageColor3 = T.SubText }) tw(tx, 0.3, { TextColor3 = T.SubText }) end)
-		f.Activated:Connect(function() L:Copy(url, name .. " link copied") end)
-		lx = lx + 100
-	end
-	link("Discord", "users", o.Discord)
-	link("Website", "globe", o.Website)
-	clear("TextLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 120, 1, 0), Text = tostring(o.Version or ""), Font = MED, TextSize = 14, TextColor3 = T.SubText, TextXAlignment = Enum.TextXAlignment.Right }, links)
-
+	function L:GetKey() return (input.Text:gsub("^%s+", ""):gsub("%s+$", "")) end
+	function L:SetKey(k) input.Text = tostring(k or "") end
 	function L:Copy(text, done)
 		local ok = pcall(function() setclipboard(text) end)
 		self:SetStatus(ok and (done or "Copied") or text, ok and "good" or nil)
 		return ok
 	end
-
-	---------------------------------------------------------------- page 2: loading
-	local load_ = page()
-	load_.Visible = false
-	local rz = tight and 92 or 120
-	local ringBox = clear("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, tight and 4 or 14), Size = UDim2.fromOffset(rz, rz) }, load_)
-	local ringBack = clear("Frame", { Size = UDim2.fromScale(1, 1) }, ringBox)
-	new("UICorner", { CornerRadius = UDim.new(1, 0) }, ringBack)
-	new("UIStroke", { Color = T.Well, Thickness = 5 }, ringBack)
-	local ringTop = clear("Frame", { Size = UDim2.fromScale(1, 1) }, ringBox)
-	new("UICorner", { CornerRadius = UDim.new(1, 0) }, ringTop)
-	local rs = new("UIStroke", { Color = WHITE, Thickness = 5 }, ringTop)
-	local rg = new("UIGradient", { Color = ColorSequence.new(A, B), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.45, 0.2), NumberSequenceKeypoint.new(0.6, 1), NumberSequenceKeypoint.new(1, 1) }) }, rs)
-	loop(L, rg, 1.1, LINEAR, false, 0, { Rotation = 360 })
-	local le = emblem(ringBox, rz * 0.56)
-	le.AnchorPoint, le.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
-	local tick_ = clear("TextLabel", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Text = "✓", Font = BOLD, TextSize = 1, TextTransparency = 1, TextColor3 = GOOD }, ringBox)
-	local y = rz + (tight and 14 or 34)
-	local pt = clear("TextLabel", { Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 30), Text = "0%", Font = Enum.Font.BuilderSansExtraBold, TextSize = 28, TextColor3 = T.Text }, load_)
-	local ps = clear("TextLabel", { Position = UDim2.fromOffset(0, y + 31), Size = UDim2.new(1, 0, 0, 20), Text = "", Font = MED, TextSize = 15, TextColor3 = T.SubText, TextTruncate = CUT }, load_)
-	local pb = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, y + 62), Size = UDim2.new(0.8, 0, 0, 7), BackgroundColor3 = T.Well }, load_)
-	corner(pb, 4)
-	local pf = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = WHITE }, pb)
-	corner(pf, 4)
-	new("UIGradient", { Color = ColorSequence.new(B, A) }, pf)
-	local shownPct = new("NumberValue", { Value = 0 })
-	shownPct.Changed:Connect(function(v) pt.Text = math.floor(v + 0.5) .. "%" end)
-
-	-- SetProgress(0..1, "text")
-	function L:SetProgress(a01, text)
-		a01 = math.clamp(tonumber(a01) or 0, 0, 1)
-		tw(pf, 0.45, { Size = UDim2.fromScale(a01, 1) })
-		tw(shownPct, 0.45, { Value = a01 * 100 })
-		if text then
-			ps.Text = tostring(text)
-			ps.TextTransparency = 1
-			tw(ps, 0.3, { TextTransparency = 0 })
+	-- a ring of light from the logo
+	function L:Wave(color, size)
+		local w = clear("Frame", { ZIndex = 1, AnchorPoint = MID, Position = warpBox.Position, Size = UDim2.fromOffset(lz * 0.6, lz * 0.6) }, stage)
+		round(w)
+		local st = new("UIStroke", { Color = color or C, Thickness = 14, Transparency = 0.1 }, w)
+		tw(w, 1, { Size = UDim2.fromOffset(size or vp.X, size or vp.X) })
+		tw(st, 1, { Transparency = 1, Thickness = 1 })
+		task.delay(1.05, function() w:Destroy() end)
+	end
+	function L:Shake()
+		rim(BAD, 0, 2.5)
+		self:Wave(BAD, lz * 4)
+		task.spawn(function()
+			for _, x in ipairs({ 14, -12, 9, -6, 3, 0 }) do
+				tw(field, 0.05, { Position = UDim2.fromOffset(x, yI) })
+				tw(card, 0.05, { Position = UDim2.new(0.5, -x, 0, yC + cardH / 2), Rotation = x * 0.12 })
+				tw(lock, 0.05, { Rotation = x * 2 })
+				task.wait(0.05)
+			end
+			task.wait(0.9)
+			if not L.dead and not L.loading then rim(WHITE, 0.75, 1.5) end
+		end)
+	end
+	function L:SetProgress(p, text)
+		p = math.clamp(tonumber(p) or 0, 0, 1)
+		tw(pf, 0.5, { Size = UDim2.fromScale(p, 1) })
+		tw(num, 0.5, { Value = p * 100 })
+		if text then self:SetStatus(text) end
+	end
+	local function view(show, hide)
+		for _, f in ipairs(hide) do
+			if f.Visible then
+				fade(f, false, 0.22)
+				task.delay(0.23, function() if f:GetAttribute("on") == false then f.Visible = false end end)
+			end
+			f:SetAttribute("on", false)
+		end
+		for _, f in ipairs(show) do
+			f:SetAttribute("on", true)
+			fade(f, false, 0)
+			f.Visible = true
+			fade(f, true, 0.4, 0.15)
 		end
 	end
-	local function slide(from, to, dir)
-		tw(from, 0.28, { Position = UDim2.new(0, 24 - 60 * dir, 0, top) })
-		task.delay(0.12, function() from.Visible = false end)
-		to.Position = UDim2.new(0, 24 + 90 * dir, 0, top)
-		to.Visible = true
-		tw(to, 0.45, { Position = UDim2.new(0, 24, 0, top) })
+	function openServices(v)
+		if v then
+			view({ serv }, { btns })
+			L:SetStatus("Choose where to get your key.")
+			if fxOn then
+				for i, f in ipairs(serv:GetChildren()) do
+					local home = base[f] and base[f].home or f.Position
+					base[f] = base[f] or {}
+					base[f].home = home
+					f.Position = home + UDim2.fromOffset(0, 40)
+					TweenService:Create(f, TweenInfo.new(0.5, BACK, Enum.EasingDirection.Out, 0, false, 0.08 + i * 0.07), { Position = home }):Play()
+				end
+			end
+		else view({ btns }, { serv }) end
+		L.picking = v
 	end
 	function L:ShowLoading(text)
-		if self.loading then return end
 		self.loading = true
-		self:SetStep(3)
-		links.Visible = false
-		slide(key, load_, 1)
+		view({ ld }, { field, btns, serv, foot, headr })
+		openCard(false)
+		warpBox.Visible = true
+		playLoops(warp, fxOn)
+		self:Wave(C)
+		tw(coreScale, 0.7, { Scale = big and 1.18 or 1.08 }, BACK)
 		self:SetProgress(0, text or "Starting...")
 	end
 	function L:ShowKey(text, kind)
-		if self.loading then
-			self.loading = false
-			links.Visible = true
-			slide(load_, key, -1)
-		end
-		self.busy = false
-		self:SetStep(2)
+		self.loading, self.busy = false, false
+		view(big and { field, btns, foot, headr } or { field, btns, foot }, { ld })
+		openCard(true)
+		warpBox.Visible = false
+		playLoops(warp, false)
+		tw(coreScale, 0.4, { Scale = 1 })
+		rim(WHITE, 0.75, 1.5)
 		if text then self:SetStatus(text, kind) end
 	end
-	-- green tick, then the window closes
 	function L:Finish(text)
-		self:SetProgress(1, text or "Ready. Have fun!")
-		tw(le, 0.25, { Size = UDim2.fromOffset(0, 0) })
-		rs.Color = GOOD
-		rg.Transparency = NumberSequence.new(0)
-		rg.Color = ColorSequence.new(WHITE)
-		tw(tick_, 0.5, { TextSize = rz * 0.55, TextTransparency = 0 }, BACK)
-		task.wait(1.1)
-		self:Close()
+		self:SetProgress(1)
+		self:SetStatus(text or "Ready. Have fun!", "good")
+		task.wait(0.55)
+		playLoops(warp, false)
+		warpBox.Visible = false
+		self:Wave(WHITE, vp.X * 1.6)
+		task.wait(0.12)
+		self:Wave(C, vp.X * 1.6)
+		tw(coreScale, 0.7, { Scale = 2.4 })
+		self:Close(0.7)
 	end
-	function L:SetGame(name, status, ok)
-		if not L.gameName then return end
-		L.gameName.Text = tostring(name)
-		if status then L.gameState.Text = tostring(status) end
-		if ok ~= nil then L.gameDot.BackgroundColor3 = ok and GOOD or BAD end
-	end
-	function L:GetKey() return (input.Text:gsub("^%s+", ""):gsub("%s+$", "")) end
-	function L:SetKey(k) input.Text = tostring(k or "") end
-	function L:Close()
-		if self.dead then return end
-		tw(scale, 0.22, { Scale = 0.75 })
-		tw(root, 0.22, { Position = UDim2.new(root.Position.X.Scale, root.Position.X.Offset, root.Position.Y.Scale, root.Position.Y.Offset + 40) })
-		task.wait(fxOn and 0.2 or 0)
+	function L:Close(t)
+		if self.dead or self.closing then return end
+		self.closing = true
+		t = t or 0.4
+		playLoops(idle, false)
+		playLoops(warp, false)
+		for i, l in ipairs(letters) do tw(l.label, t, { Position = l.home + UDim2.fromOffset((i - #letters / 2) * 26, 0) }) end
+		fade(stage, false, t)
+		tw(blur, t, { Size = 0 })
+		task.wait(fxOn and t or 0)
 		self:Destroy()
 		fire(o.OnClose)
 	end
@@ -627,105 +661,102 @@ function UI:CreateLoader(o)
 		if self.dead then return end
 		self.dead = true
 		for _, c in ipairs(self.conns) do c:Disconnect() end
+		blur:Destroy()
 		gui:Destroy()
 		if ENV.NexusHubLoaderUI == self then ENV.NexusHubLoaderUI = nil end
 	end
 
 	-- saved key
 	local file = "NexusHub/" .. tostring(o.KeyFile or "key") .. ".txt"
-	function L:RememberKey(k)
-		pcall(function()
-			if not isfolder("NexusHub") then makefolder("NexusHub") end
-			writefile(file, tostring(k))
-		end)
-	end
 	function L:ForgetKey() pcall(function() if isfile(file) then delfile(file) end end) end
 
-	-- actions
-	local function getKey()
+	function getKey(service)
 		if L.busy then return end
+		if L.picking then openServices(false) end
 		if not o.OnGetKey then return L:SetStatus("OnGetKey is not connected yet.", "bad") end
 		L.busy = true
 		L:SetStatus("Preparing your link...", "busy")
 		task.spawn(function()
-			local ok, url, note = pcall(o.OnGetKey, services[picked] and services[picked].Name or nil, L)
+			local ok, url, note = pcall(o.OnGetKey, service, L)
 			L.busy = false
 			if L.dead then return end
 			if ok and type(url) == "string" then
-				if L:Copy(url, note or "Link copied. Open it in your browser.") then L:SetStep(2) end
+				L:Copy(url, note or "Link copied. Open it in your browser.")
+				L:Wave(C, lz * 4)
 			else
 				L:SetStatus(ok and note or "Could not get the link. Try again.", "bad")
 			end
 		end)
 	end
-	local function check()
+	function check()
 		if L.busy then return end
 		local k = L:GetKey()
 		if k == "" then L:Shake() return L:SetStatus("Paste your key first.", "bad") end
 		if not o.OnCheckKey then return L:SetStatus("OnCheckKey is not connected yet.", "bad") end
 		L.busy = true
-		goBtn.text.Text = "Checking..."
+		go.text.Text = "Checking..."
+		scanning(true)
 		L:SetStatus("Checking your key...", "busy")
 		task.spawn(function()
 			local ok, good, note = pcall(o.OnCheckKey, k, L)
+			raise()
 			if L.dead then return end
-			goBtn.text.Text = "Continue"
-			L.busy = false
+			go.text.Text = "Continue"
+			scanning(false)
 			if ok and good then
-				if o.SaveKey ~= false then L:RememberKey(k) end
-				tw(fs, 0.2, { Color = GOOD, Thickness = 2 })
+				if o.SaveKey ~= false then pcall(function() if not isfolder("NexusHub") then makefolder("NexusHub") end writefile(file, k) end) end
+				rim(GOOD, 0, 2.5)
+				lg.Color = ColorSequence.new(GOOD, rgb(20, 160, 100))
+				lic.Image = iconId("rocket")
+				lock.Size = UDim2.fromOffset(20, 20)
+				tw(lock, 0.6, { Size = UDim2.fromOffset(40, 40) }, BACK)
+				lock.Rotation = -180
+				tw(lock, 0.7, { Rotation = 0 }, BACK)
+				L:Wave(GOOD, lz * 5)
 				L:SetStatus(note or "Key accepted.", "good")
-				task.wait(0.5)
+				task.wait(0.7)
 				if L.dead then return end
 				L:ShowLoading()
 				local done, err = pcall(function() if o.OnLoad then o.OnLoad(L, k) end end)
+				raise()
 				if L.dead then return end
 				if done then L:Finish() else warn("[NEXUSHUB] " .. tostring(err)) L:ShowKey("Loading failed. Try again.", "bad") end
 			else
+				L.busy = false
 				L:Shake()
 				L:SetStatus(ok and note or "Could not check the key. Try again.", "bad")
 			end
 		end)
 	end
-	getBtn = button(row, "Get key", "globe", false, UDim2.new(), UDim2.new(0.42, -5, 1, 0), getKey)
-	goBtn = button(row, "Continue", "rocket", true, UDim2.new(0.42, 5, 0, 0), UDim2.new(0.58, -5, 1, 0), check)
-	input.FocusLost:Connect(function(enter)
-		tw(fs, 0.25, { Color = T.Line, Thickness = 1 })
-		tw(fi, 0.3, { Size = UDim2.fromOffset(18, 18), Rotation = 0 })
-		if enter then check() end
-	end)
-	input:GetPropertyChangedSignal("Text"):Connect(function()
-		wipe.Visible = input.Text ~= ""
-		if not L.busy and not L.loading then L:SetStep(input.Text ~= "" and 2 or 1) end
-	end)
+	input.FocusLost:Connect(function(pressed) if not L.loading then rim(WHITE, 0.75, 1.5) end if pressed then check() end end)
 
-	-- drag the window
-	local from, at, held
-	root.InputBegan:Connect(function(i) if isPress(i) then held, from, at = i, i.Position, root.Position end end)
-	table.insert(L.conns, UIS.InputChanged:Connect(function(i)
-		if held and isMove(i) and (i.UserInputType ~= Enum.UserInputType.Touch or i == held) then
-			tw(root, 0.14, { Position = UDim2.new(at.X.Scale, at.X.Offset + i.Position.X - from.X, at.Y.Scale, at.Y.Offset + i.Position.Y - from.Y) })
-		end
-	end))
-	table.insert(L.conns, UIS.InputEnded:Connect(function(i) if isPress(i) then held = nil end end))
-
-	-- opening
-	L:SetStep(1)
-	L:SetStatus(o.Status or "Your key is saved after the first time.")
-	if o.SaveKey ~= false then
-		local ok, k = pcall(function() return isfile(file) and readfile(file) or nil end)
-		if ok and k and k ~= "" then L:SetKey(k) L:SetStatus("Saved key found. Press Continue.", "good") end
-	end
-	playLoops(L, true)
-	tw(scale, 0.5, { Scale = 1 }, BACK)
+	---------------------------------------------------------------- opening scene
 	if fxOn then
-		root.Position = UDim2.new(0.5, 0, 0.5, 50)
-		tw(root, 0.5, { Position = UDim2.fromScale(0.5, 0.5) })
-		for i, f in ipairs({ head, cards[1] and cards[1].frame.Parent or field, field, row, msg }) do
-			local p = new("UIScale", { Scale = 0.85 }, f)
-			TweenService:Create(p, TweenInfo.new(0.45, BACK, Enum.EasingDirection.Out, 0, false, 0.1 + i * 0.06), { Scale = 1 }):Play()
+		local home = col.Position
+		col.Position = home + UDim2.fromOffset(0, cardH / 2)
+		TweenService:Create(col, TweenInfo.new(0.7, Enum.EasingStyle.Quint, Enum.EasingDirection.InOut, 0, false, 0.75), { Position = home }):Play()
+	end
+	task.delay(fxOn and 1 or 0, function() if not L.dead then openCard(true) end end)
+	for i, f in ipairs({ sub, headr, field, btns, foot, x_ }) do
+		fade(f, false, 0)
+		fade(f, true, 0.6, 1.15 + i * 0.1)
+		if f ~= x_ and f ~= foot then
+			local home = f.Position
+			f.Position = home + UDim2.fromOffset(0, 34)
+			TweenService:Create(f, TweenInfo.new(0.7, BACK, Enum.EasingDirection.Out, 0, false, 1.15 + i * 0.1), { Position = home }):Play()
 		end
 	end
+	logo.Rotation = -200
+	tw(logo, 1.1, { Rotation = 0 }, BACK)
+	tw(coreScale, 1, { Scale = 1 }, BACK)
+	playLoops(idle, true)
+	task.delay(0.25, function() if not L.dead then L:Wave(A) end end)
+	local ok, k = pcall(function() return o.SaveKey ~= false and isfile(file) and readfile(file) or nil end)
+	task.delay(2, function()
+		if L.dead or L.busy then return end
+		if ok and k and k ~= "" then L:SetStatus("Saved key found. Press Continue.", "good") else L:SetStatus(o.Status or "Your key is saved after the first time.") end
+	end)
+	if ok and k and k ~= "" then L:SetKey(k) end
 	return L
 end
 

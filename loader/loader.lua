@@ -269,6 +269,11 @@ local function askKey(found, device, rid, rname, exec)
 			return old, answer
 		end
 		note = text
+		if not string.find(text, "No connection", 1, true) then
+			pcall(function()
+				delfile("NexusHub/" .. CONFIG.keyFile .. ".txt") -- saved again once it works
+			end)
+		end
 	end
 
 	local lib, reason = library("keywindow", found.site)
@@ -279,8 +284,7 @@ local function askKey(found, device, rid, rname, exec)
 	local accepted, closed
 	local window = lib:CreateLoader({
 		Game = found.name, Version = CONFIG.version, KeyFile = CONFIG.keyFile, SaveKey = true,
-		Desc = "Get a key, paste it below and press Continue.",
-		Discord = "https://" .. CONFIG.discord, Website = found.site,
+		Status = note, Discord = "https://" .. CONFIG.discord, Website = found.site,
 		OnGetKey = function()
 			-- a personal link: the key it gives is already locked to this device
 			local link = tostring(found.site or "") .. "/key"
@@ -306,7 +310,6 @@ local function askKey(found, device, rid, rname, exec)
 	})
 	if note then
 		window:SetKey(old)
-		window:SetStatus(note, "bad")
 	end
 	while not accepted and not closed do
 		task.wait(0.1)
