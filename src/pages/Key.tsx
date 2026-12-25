@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Captcha } from "../components/Captcha";
 import { hasAdBlocker } from "../lib/adblock";
@@ -58,7 +59,7 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
       <div className="mt-6 flex items-center gap-x-8 gap-y-6 max-sm:flex-col">
         <div role="timer" aria-label="Time left" className="relative grid size-40 shrink-0 place-items-center">
           <svg viewBox="0 0 120 120" aria-hidden="true" className="absolute inset-0 -rotate-90"><circle cx="60" cy="60" r="54" fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="7" />
-            <circle cx="60" cy="60" r="54" fill="none" stroke="var(--brand)" strokeWidth="7" strokeLinecap="round" strokeDasharray={round} strokeDashoffset={round * (1 - share)} /></svg>
+            <circle cx="60" cy="60" r="54" fill="none" stroke="var(--brand)" strokeWidth="7" strokeLinecap="round" strokeDasharray={round} strokeDashoffset={round * (1 - share)} style={{ transition: "stroke-dashoffset 1s linear" }} /></svg>
           <span className="text-center"><span className="block text-2xl font-semibold tabular-nums">{parts.map(([ms, mod, n]) => String(Math.floor(left / ms) % mod).padStart(n, "0")).join(":")}</span><span className="text-sm text-mute">left</span></span>
         </div>
         <div className="w-full min-w-0 flex-1">
@@ -82,12 +83,12 @@ function Flow({ steps, children }: { steps: Step[]; children: ReactNode }) {
         <ol aria-label="Steps" className="max-md:hidden">{steps.map((x, i) => (
           <li key={i} aria-current={x.state === "now" ? "step" : undefined} className={`relative flex gap-4 pb-7 last:pb-0 ${x.state === "later" ? "text-white/60" : ""}`}>
             {i < steps.length - 1 && <span aria-hidden="true" className={`absolute bottom-1 left-[1.1875rem] top-11 w-0.5 ${x.state === "done" ? "bg-brand" : "bg-white/20"}`} />}
-            <span className={`grid size-10 shrink-0 place-items-center rounded-full border-2 font-semibold tabular-nums ${x.state === "done" ? "border-transparent bg-brand bg-origin-border text-onbrand" : x.state === "now" ? "border-white bg-white text-black" : "border-white/30"}`}>
+            <span className={`grid size-10 shrink-0 place-items-center rounded-full border-2 font-semibold tabular-nums ${x.state === "done" ? "border-transparent bg-brand bg-origin-border text-onbrand" : x.state === "now" ? "now border-white bg-white text-black" : "border-white/30"}`}>
               {i === steps.length - 1 ? <KeyRound size={18} aria-hidden="true" /> : x.state === "done" ? <Check size={20} strokeWidth={3} aria-label="Done" /> : i + 1}</span>
             <span className="min-w-0 pt-0.5"><span className="flex items-center gap-2 font-semibold leading-tight">{x.title}{x.service && <ServiceIcon id={x.service} size={18} />}</span><span className="block break-words text-sm text-white/70">{x.note}</span></span>
           </li>))}</ol>
       </div>
-      <div className="min-w-0 p-5 sm:p-8 lg:p-10">{children}</div>
+      <div key={at} className="step-in min-w-0 p-5 sm:p-8 lg:p-10">{children}</div>
     </div>
   );
 }
@@ -99,6 +100,15 @@ function way({ name, done, total, hours, service, renew, ready }: { name: string
     ...Array.from({ length: total }, (_, i): Step => ({ title: total > 1 ? `Checkpoint ${i + 1}` : "Checkpoint", note: ready || i < done ? "Done" : i === done && done > 0 ? "Next" : "Waiting", state: ready || i < done ? "done" : i === done && done > 0 && name ? "now" : "later", service: service ?? undefined })),
     { title: renew ? "More time" : "Your key", note: ready ? "Ready to use" : renew ? "On the same key" : "Opens every script", state: ready ? "done" : "later" },
   ];
+}
+
+const COLORS = ["#ffffff", "var(--brand)", "#5c9cdc", "#ffc857", "#4fe08f"];
+/** Falls once over the page when a key is ready. */
+function Confetti() {
+  const [bits] = useState(() => Array.from({ length: 90 }, (_, i) => ({ "--x": `${Math.random() * 100}%`, "--w": `${Math.random() * 18 - 9}rem`, "--r": `${Math.random() * 1400 + 400}deg`, "--t": `${Math.random() * 1.8 + 2.2}s`, "--d": `${Math.random() * 0.9}s`, "--c": COLORS[i % COLORS.length] }) as CSSProperties));
+  const [on, setOn] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setOn(false), 5200); return () => clearTimeout(t); }, []);
+  return on ? createPortal(<div aria-hidden="true" className="confetti">{bits.map((style, i) => <i key={i} style={style} />)}</div>, document.body) : null;
 }
 
 /** Reasons a checkpoint does not count, each with the fix. */
@@ -319,6 +329,7 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   if (!plans) return <Loading />;
   if (state?.key && state.expires_at) return (<div>
     <Flow steps={way({ name: state.roblox_name, done: state.total, total: Math.max(state.step, 1), hours: state.hours, service: state.service, renew: false, ready: true })}>
+      {fresh === "key" && <Confetti />}
       {fresh === "key" && <div role="status" className="mb-8 flex items-center gap-5 border-b border-line pb-8">
         <span className="burst grid size-16 shrink-0 place-items-center rounded-full bg-brand text-onbrand"><Check size={34} strokeWidth={3} aria-hidden="true" />{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ "--a": `${i * 36}deg` } as CSSProperties} />)}</span>
         <span><span className="block text-3xl font-semibold tracking-tight sm:text-4xl">Your key is ready</span><span className="mt-1 block text-mute">Copy it and paste it into the loader window.</span></span></div>}

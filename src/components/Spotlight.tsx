@@ -24,7 +24,7 @@ export function Spotlight({ scripts }: { scripts: Script[] }) {
       <div className="relative isolate overflow-hidden rounded-[1.75rem] border border-line2 bg-panel lg:min-h-[31rem]">
         {covers[s.slug] && <img key={`${s.id}-back`} src={covers[s.slug]} alt="" referrerPolicy="no-referrer" className="absolute inset-0 -z-20 size-full scale-125 object-cover opacity-35 blur-3xl" />}
         <div key={s.id} className="appear relative -z-10 lg:absolute lg:inset-y-0 lg:right-0 lg:w-[70%]"><Cover script={s} eager className="stage lg:h-full lg:aspect-auto!" /></div>
-        <div className="relative flex flex-col justify-end p-5 sm:p-8 lg:min-h-[31rem] lg:max-w-[36rem] lg:p-12">
+        <div key={`${s.id}-text`} className="lines relative flex flex-col justify-end p-5 sm:p-8 lg:min-h-[31rem] lg:max-w-[36rem] lg:p-12">
           <p className="font-medium">{premiere ? <>Premiere in <span className="tabular-nums">{until(s.release_at!)}</span></> : <StateLabel script={s} />}</p>
           <h1 className="mt-3 text-4xl font-semibold leading-[1.02] sm:text-6xl"><Link to={`/scripts/${s.slug}`} className="hover:underline hover:decoration-2 hover:underline-offset-8">{s.name}</Link></h1>
           <p className="mt-4 text-lg text-white/85">{s.loads > 0 ? `Started ${s.loads.toLocaleString("en-US")} ${s.loads === 1 ? "time" : "times"}. ` : ""}Works on PC and mobile with one loader.</p>

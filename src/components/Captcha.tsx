@@ -25,7 +25,7 @@ function Slide({ start, ask, onPass }: { start: () => Promise<string>; ask: Ask;
   const [p, setP] = useState<Puzzle>();
   const [x, setX] = useState(0);
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(true);
+  const [busy, setBusy] = useState(true), [wrong, setWrong] = useState(0);
   const token = useRef("");
   const pass = useRef(onPass);
   pass.current = onPass;
@@ -52,14 +52,14 @@ function Slide({ start, ask, onPass }: { start: () => Promise<string>; ask: Ask;
       await ask("human", { s: token.current, x: String(x) });
       pass.current();
     } catch (e) {
-      setNote(e instanceof Error ? e.message : "Try again");
+      setNote(e instanceof Error ? e.message : "Try again"); setWrong((n) => n + 1);
       await load();
     }
   };
   const percent = (n: number, of: number) => `${(n / of) * 100}%`;
   return (
     <div>
-      <div className="relative aspect-[320/170] w-full select-none overflow-hidden rounded-xl bg-white/[0.07]">
+      <div key={wrong} className={`${wrong ? "shake" : ""} relative aspect-[320/170] w-full select-none overflow-hidden rounded-xl bg-white/[0.07]`}>
         {p ? <><img src={p.back} alt="Picture with a hole" draggable={false} className="size-full" />
           <img src={p.piece} alt="" draggable={false} className="absolute drop-shadow-[0_3px_8px_#000c]" style={{ width: percent(p.size, p.width), left: percent(x, p.width), top: percent(p.y, p.height) }} /></>
           : <span className="grid size-full place-items-center text-mute">{busy ? <LoaderCircle className="animate-spin" /> : "No picture"}</span>}

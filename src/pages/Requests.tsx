@@ -18,8 +18,8 @@ export function VoteButton({ r, reload }: { r: GameRequest; reload: () => Promis
   if (r.status !== "open") return <span className="shrink-0 text-center font-semibold tabular-nums">{r.votes}<span className="block text-sm font-normal text-mute">{r.votes === 1 ? "vote" : "votes"}</span></span>;
   return (
     <button type="button" aria-pressed={r.mine} disabled={busy} aria-label={`${r.mine ? "Take back your vote for" : "Vote for"} ${r.name}, ${r.votes} votes`} onClick={() => act(async () => { await rpc("game_vote", { p_id: r.id, p_on: !r.mine }); await reload(); })}
-      className={`flex min-w-18 shrink-0 flex-col items-center rounded-2xl border-2 px-3 py-2 transition-colors disabled:opacity-60 ${r.mine ? "border-transparent bg-brand bg-origin-border text-onbrand" : "border-line2 hover:border-brand"}`}>
-      <ChevronUp size={22} strokeWidth={2.6} aria-hidden="true" /><span className="text-xl font-semibold leading-none tabular-nums">{r.votes}</span><span className="mt-1 text-xs">{r.mine ? "Voted" : "Vote"}</span></button>
+      className={`flex min-w-18 shrink-0 flex-col items-center rounded-2xl border-2 px-3 py-2 transition active:scale-90 disabled:opacity-60 ${r.mine ? "border-transparent bg-brand bg-origin-border text-onbrand" : "border-line2 hover:border-brand"}`}>
+      <ChevronUp size={22} strokeWidth={2.6} aria-hidden="true" /><span className="text-xl font-semibold leading-none tabular-nums"><span key={r.votes} className="tick">{r.votes}</span></span><span className="mt-1 text-xs">{r.mine ? "Voted" : "Vote"}</span></button>
   );
 }
 

@@ -5,12 +5,12 @@ import { useToast } from "../lib/state";
 
 type Kind = "main" | "ghost" | "danger";
 const KIND: Record<Kind, string> = {
-  main: "bg-brand text-onbrand hover:brightness-110",
+  main: "sheen bg-brand text-onbrand hover:brightness-110",
   ghost: "border border-line2 bg-white/[0.07] text-ink hover:bg-white/15",
   danger: "border border-bad/50 text-bad hover:bg-bad/15",
 };
 export const buttonClass = (kind: Kind = "main", small = false) =>
-  `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition disabled:opacity-50 ${
+  `inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-semibold transition duration-200 active:scale-95 disabled:opacity-50 ${
     small ? "min-h-10 px-4 text-sm" : "min-h-12 px-6"} ${KIND[kind]}`;
 
 export function Button({ kind, small, busy, children, className = "", ...rest }:
@@ -41,7 +41,7 @@ export function CopyButton({ text, label, done = "Copied", kind = "ghost", small
   };
   return (
     <Button kind={kind} small={small} className={className} onClick={copy}>
-      {ok ? <Check size={16} /> : <Copy size={16} />}{ok ? done : label}
+      {ok ? <Check size={16} className="tick" /> : <Copy size={16} />}{ok ? done : label}
     </Button>
   );
 }
@@ -49,6 +49,26 @@ export function CopyButton({ text, label, done = "Copied", kind = "ghost", small
 export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
   <section className={`panel p-5 sm:p-6 ${className}`}>{children}</section>
 );
+
+/** A number that counts up to its value, and on to a new one. */
+export function Count({ n }: { n: number }) {
+  const [shown, setShown] = useState(() => (matchMedia("(prefers-reduced-motion: reduce)").matches ? n : 0));
+  const from = useRef(shown);
+  useEffect(() => {
+    const start = performance.now(), a = from.current;
+    if (a === n) { setShown(n); return; }
+    let id = 0;
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, t - start) / 1100);
+      from.current = Math.round(a + (n - a) * (1 - (1 - p) ** 4));
+      setShown(from.current);
+      if (p < 1) id = requestAnimationFrame(step);
+    };
+    id = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(id);
+  }, [n]);
+  return <>{shown.toLocaleString("en-US")}</>;
+}
 
 /** Title of a page, one line about it and, on the right, its main action. */
 export const PageHead = ({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) => (

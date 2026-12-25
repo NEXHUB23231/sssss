@@ -38,7 +38,7 @@ export default function Account() {
         {staff && <Link to="/admin" className={`${item} text-link hover:bg-brand/10`}><ShieldCheck size={18} />Admin panel</Link>}
         <button onClick={() => supabase.auth.signOut({ scope: "local" })} className={`${item} text-mute hover:text-bad`}><LogOut size={18} />Sign out</button>
       </nav>
-      <div className="min-w-0"><h1 className="mb-6 text-3xl font-bold">{current[1]}</h1><Tab /></div>
+      <div key={tab} className="page-in min-w-0"><h1 className="mb-6 text-3xl font-bold">{current[1]}</h1><Tab /></div>
     </div>
   );
 }

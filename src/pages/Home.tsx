@@ -9,7 +9,7 @@ import { EXECUTORS, ExecutorIcon } from "../components/Executor";
 import { Cover, ScriptGrid } from "../components/ScriptCard";
 import { Shelf, Spotlight } from "../components/Spotlight";
 import { GamePicture, VoteButton, loadRequests } from "./Requests";
-import { Card, CopyButton, Empty, LinkButton, Loaded, PageHead, buttonClass, useTitle } from "../components/ui";
+import { Card, CopyButton, Count, Empty, LinkButton, Loaded, PageHead, buttonClass, useTitle } from "../components/ui";
 
 export const loadScripts = () =>
   run<Script[]>(supabase.from("scripts").select().eq("status", "published").order("updated_at", { ascending: false }).limit(1000));
@@ -62,7 +62,7 @@ function NextGame() {
   const load = useLoad(loadRequests);
   const list = (load.data ?? []).filter((r) => r.status === "open").slice(0, 3);
   return (
-    <section className="panel mt-20 grid items-center gap-8 p-6 sm:p-9 xl:grid-cols-[1fr_1.2fr]">
+    <section className="rise panel mt-20 grid items-center gap-8 p-6 sm:p-9 xl:grid-cols-[1fr_1.2fr]">
       <div><h2 className="text-3xl font-semibold sm:text-4xl">Which game is next?</h2><p className="mt-3 text-mute sm:text-lg">You decide. Suggest a game or give your vote, no account needed.</p><LinkButton to="/requests" className="mt-6">Vote for a game</LinkButton></div>
       {list.length > 0 && <ol className="space-y-3">{list.map((r) => <li key={r.id} className="flex items-center gap-4 rounded-2xl bg-black/25 p-2.5 pr-3.5"><GamePicture r={r} className="w-28 shrink-0 rounded-xl" /><span className="min-w-0 flex-1 font-semibold">{r.name}</span><VoteButton r={r} reload={load.reload} /></li>)}</ol>}
     </section>
@@ -84,12 +84,12 @@ function Stats() {
   const stats = useLoad(() => rpc<PublicStats>("public_stats"));
   const health = useHealth();
   const dot = { Online: "bg-ok", Maintenance: "bg-warn", Offline: "bg-bad" };
-  const n = (v?: number) => v === undefined ? "–" : v.toLocaleString("en-US");
+  const n = (v?: number) => v === undefined ? "–" : <Count n={v} />;
   const items = [[n(stats.data?.scripts), "scripts"], [n(stats.data?.loads), "script starts"], [n(stats.data?.players), stats.data?.players === 1 ? "player" : "players"]];
   return (
     <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 text-white/80">
       <li className="flex items-center gap-2"><span className={`size-2 rounded-full ${health ? dot[health] : "bg-white/40"}`} />{health ? `Key server ${health.toLowerCase()}` : "Checking key server"}</li>
-      {items.map(([value, label]) => <li key={label}><strong className="font-semibold text-white">{value}</strong> {label}</li>)}
+      {items.map(([value, label]) => <li key={label as string}><strong className="font-semibold text-white">{value}</strong> {label}</li>)}
     </ul>
   );
 }
@@ -146,11 +146,11 @@ export function Home() {
       <NextGame />
       <section className="mt-20">
         <h2 className="text-3xl font-semibold sm:text-4xl">Running in three steps</h2>
-        <ol className="panel mt-7 grid divide-line max-md:divide-y md:grid-cols-3 md:divide-x">{STEPS.map(([title, text], i) => (
+        <ol className="rise panel mt-7 grid divide-line max-md:divide-y md:grid-cols-3 md:divide-x">{STEPS.map(([title, text], i) => (
           <li key={title} className="p-6 sm:p-7"><span className="grid size-9 place-items-center rounded-full bg-brand text-onbrand font-semibold">{i + 1}</span><h3 className="mt-4 text-xl font-semibold">{title}</h3><p className="mt-2 text-mute">{text}</p></li>))}
         </ol>
       </section>
-      <section className="panel mt-24 grid items-center gap-8 overflow-hidden p-7 sm:p-10 lg:grid-cols-[1fr_1.35fr]">
+      <section className="rise panel mt-24 grid items-center gap-8 overflow-hidden p-7 sm:p-10 lg:grid-cols-[1fr_1.35fr]">
         <div><h2 className="text-3xl font-semibold sm:text-4xl">Runs in your executor</h2>
           <p className="mt-3 text-mute">Windows, Mac, Android and iPhone. The loader gives phones their own version of each script.</p>
           <LinkButton to="/executors" kind="ghost" className="mt-6">See all {EXECUTORS.length} executors</LinkButton></div>

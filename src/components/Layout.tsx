@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { motion } from "framer-motion";
 import { Menu, Search, X } from "lucide-react";
 import { useApp, useLoad } from "../lib/state";
 import { STATE_LABEL } from "../lib/types";
@@ -40,15 +41,15 @@ function Navbar() {
   const { pathname } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
 
-  const links = LINKS.map(([to, label]) => (
+  const links = (wide: boolean) => LINKS.map(([to, label]) => (
     <NavLink key={to} to={to} end={to === "/"}
-      className={({ isActive }) => `flex min-h-10 items-center rounded-full font-medium transition-colors whitespace-nowrap hover:text-ink lg:px-3.5 ${isActive ? "text-ink lg:bg-white/10" : "text-mute"}`}>{label}</NavLink>
+      className={({ isActive }) => `relative flex min-h-10 items-center rounded-full font-medium transition-colors whitespace-nowrap hover:text-ink lg:px-3.5 ${isActive ? "text-ink" : "text-mute"}`}>{({ isActive }) => <>{wide && isActive && <motion.span layoutId="nav" aria-hidden="true" className="absolute inset-0 rounded-full bg-white/12" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}<span className="relative">{label}</span></>}</NavLink>
   ));
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-bg/75 backdrop-blur-xl">
       <div className="mx-auto flex h-18 max-w-6xl items-center gap-4 px-5">
         <Link to="/" aria-label="NEXUS SCRIPTS home" className="shrink-0"><img src="/logo.png" alt="" width={1598} height={298} className="h-6 w-auto max-[400px]:h-5 sm:h-7" /></Link>
-        <nav aria-label="Main" className="mx-auto hidden gap-1 lg:flex">{links}</nav>
+        <nav aria-label="Main" className="mx-auto hidden gap-1 lg:flex">{links(true)}</nav>
         <div className="flex items-center gap-2 max-lg:ml-auto">
           <button type="button" aria-label="Search" onClick={() => setFind(true)} className="grid size-10 shrink-0 place-items-center rounded-full border border-line2 text-mute hover:text-ink max-[400px]:hidden"><Search size={18} /></button>
           <LinkButton to="/key" small className="tabular-nums max-[360px]:hidden">{keyLabel}</LinkButton>
@@ -61,7 +62,7 @@ function Navbar() {
           <button type="button" className="grid size-10 place-items-center lg:hidden" aria-expanded={open} aria-label="Menu" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
         </div>
       </div>
-      {open && <nav aria-label="Mobile" className="flex flex-col border-t border-line px-5 py-3 lg:hidden">{links}{!session && <Link to="/account" className="flex min-h-11 items-center font-medium text-mute">Sign in</Link>}</nav>}
+      {open && <nav aria-label="Mobile" className="page-in flex flex-col border-t border-line px-5 py-3 lg:hidden">{links(false)}{!session && <Link to="/account" className="flex min-h-11 items-center font-medium text-mute">Sign in</Link>}</nav>}
       {find && <Modal title="Search games" onClose={() => setFind(false)}><GlobalSearch onDone={() => setFind(false)} /></Modal>}
     </header>
   );
@@ -88,13 +89,15 @@ export function Layout() {
   const { settings } = useApp();
   const { pathname } = useLocation();
   const section = pathname.split("/")[1];
-  useEffect(() => { window.scrollTo(0, 0); }, [section]);
+  const page = section === "scripts" ? pathname : section;
+  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: "instant" }); }, [page]);
   return (
     <>
+      <div aria-hidden="true" className="aurora"><i /><i /></div>
       <div aria-hidden="true" className="glow" data-full={section === ""} />
       <Navbar />
       {settings?.maintenance && <p className="mx-auto mt-6 max-w-6xl px-5 text-center text-warn">Maintenance in progress. Loaders are paused for now.</p>}
-      <main className="mx-auto min-h-[70dvh] max-w-6xl px-5 pt-10 sm:pt-14"><Outlet /></main>
+      <main className="mx-auto min-h-[70dvh] max-w-6xl px-5 pt-10 sm:pt-14"><div key={page} className="page-in"><Outlet /></div></main>
       <Footer />
     </>
   );

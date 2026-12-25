@@ -5,7 +5,7 @@ import { useApp, useLoad } from "../lib/state";
 import { ago, date, type Announcement, type Script } from "../lib/types";
 import { Cover } from "../components/ScriptCard";
 import type { PublicStats } from "./Home";
-import { Empty, LinkButton, Loaded, PageHead, useTitle } from "../components/ui";
+import { Count, Empty, LinkButton, Loaded, PageHead, useTitle } from "../components/ui";
 
 export function Community() {
   useTitle("Community");
@@ -27,7 +27,7 @@ export function Community() {
   return (
     <>
       <PageHead title="Community" action={<LinkButton to="/account/support" kind="ghost">Ask for help</LinkButton>}>News, updates and every new script in one place.</PageHead>
-      <dl className="panel mb-5 grid grid-cols-2 gap-px overflow-hidden sm:grid-cols-4">{facts.map(([label, n]) => <div key={label} className="flex flex-col-reverse p-5 sm:p-6"><dt className="text-mute">{label}</dt><dd className="text-3xl font-semibold tabular-nums sm:text-4xl">{n === undefined ? "–" : n.toLocaleString("en-US")}</dd></div>)}</dl>
+      <dl className="panel mb-5 grid grid-cols-2 gap-px overflow-hidden sm:grid-cols-4">{facts.map(([label, n]) => <div key={label} className="flex flex-col-reverse p-5 sm:p-6"><dt className="text-mute">{label}</dt><dd className="text-3xl font-semibold tabular-nums sm:text-4xl">{n === undefined ? "–" : <Count n={n} />}</dd></div>)}</dl>
       {links.length > 0 && <div className="grid gap-4 sm:grid-cols-2">{links.map(([name, text, url]) => (
         <a key={name} href={url} target="_blank" rel="noreferrer" className="panel group flex items-center justify-between rounded-2xl p-6 transition hover:border-brand/50">
           <span><span className="block font-display text-2xl font-bold">{name}</span><span className="text-mute">{text}</span></span>

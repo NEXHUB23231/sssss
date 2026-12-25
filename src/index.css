@@ -76,7 +76,6 @@
 /* the place in the ranking */
 .rank { font-size: 7.5rem; font-weight: 700; line-height: 0.8; letter-spacing: -0.08em; color: transparent; -webkit-text-stroke: 2px color-mix(in oklab, var(--brand) 75%, transparent); }
 
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .appear, .fill { animation: none; } }
 
 /* solid brand areas carry the gradient */
 .bg-brand { background-image: var(--blue); }
@@ -93,7 +92,73 @@
 .burst > i { position: absolute; left: 50%; top: 50%; width: 0.4rem; height: 0.4rem; margin: -0.2rem; border-radius: 999px; background: var(--brand); opacity: 0; animation: spark 0.8s 0.15s ease-out; transform: rotate(var(--a)) translateY(-1.5rem); }
 @keyframes pop { from { transform: scale(0.4); opacity: 0; } }
 @keyframes spark { 0% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-4.2rem) scale(0.3); } }
-@media (prefers-reduced-motion: reduce) { .burst, .burst > i { animation: none; } }
 
 /* the left side of the key panel */
 .rail { background: radial-gradient(26rem 22rem at 0% 0%, color-mix(in oklab, var(--sheen) 75%, transparent), transparent 75%), linear-gradient(180deg, var(--glow), color-mix(in oklab, var(--glow) 35%, var(--panel))); }
+
+/* ------------------------------------------------------------ motion */
+/* a new page, a new step and a new tab */
+.page-in { animation: page-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.step-in { animation: step-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+@keyframes page-in { from { opacity: 0; transform: translateY(18px); } }
+@keyframes step-in { from { opacity: 0; transform: translateX(44px); } }
+
+/* cards fade in one after another, and rise while you scroll to them */
+main :is(ul, ol).grid > li, main dl.grid > div, .lines > * { animation: appear 0.55s ease-out backwards; }
+:is(ul, ol).grid > li:nth-child(2), dl.grid > div:nth-child(2) { animation-delay: 0.06s; }
+:is(ul, ol).grid > li:nth-child(3), dl.grid > div:nth-child(3) { animation-delay: 0.12s; }
+:is(ul, ol).grid > li:nth-child(4), dl.grid > div:nth-child(4) { animation-delay: 0.18s; }
+:is(ul, ol).grid > li:nth-child(5) { animation-delay: 0.24s; }
+:is(ul, ol).grid > li:nth-child(n + 6) { animation-delay: 0.3s; }
+@supports (animation-timeline: view()) {
+  main :is(ul, ol).grid > li { animation: appear 0.55s ease-out backwards, rise ease-out both; animation-timeline: auto, view(); animation-range: normal, entry 0% entry 90%; }
+  .rise { animation: rise ease-out both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+}
+@keyframes rise { from { transform: translateY(56px) scale(0.93); } }
+
+/* the big game on the home page: a slow zoom, and the text comes in line by line */
+.stage img { animation: zoom 9s ease-out both; }
+@keyframes zoom { from { transform: scale(1.12); } }
+.lines > * { animation: line-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.lines > :nth-child(2) { animation-delay: 0.08s; } .lines > :nth-child(3) { animation-delay: 0.16s; } .lines > :nth-child(4) { animation-delay: 0.24s; }
+@keyframes line-in { from { opacity: 0; transform: translateX(-30px); } }
+
+/* light that drifts slowly behind the page */
+.aurora { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.aurora > i { position: absolute; width: 60rem; height: 60rem; border-radius: 50%; background: radial-gradient(circle, color-mix(in oklab, var(--glow) 62%, transparent), transparent 65%); animation: drift 24s ease-in-out infinite alternate; }
+.aurora > i:first-child { left: -26rem; top: 12%; }
+.aurora > i:last-child { right: -28rem; top: 34%; animation-duration: 31s; animation-delay: -12s; }
+@keyframes drift { to { transform: translate(16rem, -11rem) scale(1.22); } }
+
+/* bars grow, light runs over the main buttons, windows open */
+.bg-beam { animation: grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes stand { from { transform: scaleY(0); } }
+.sheen { position: relative; overflow: hidden; }
+.sheen::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.6) 50%, transparent 65%); transform: translateX(-110%); }
+.sheen:hover::after { transform: translateX(110%); transition: transform 0.65s ease-out; }
+dialog[open] { animation: window-in 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+dialog[open]::backdrop { animation: appear 0.25s; }
+@keyframes window-in { from { opacity: 0; transform: translateY(20px) scale(0.94); } }
+:root { interpolate-size: allow-keywords; }
+details::details-content { height: 0; overflow: clip; opacity: 0; transition: height 0.32s ease, opacity 0.32s ease, content-visibility 0.32s allow-discrete; }
+details[open]::details-content { height: auto; opacity: 1; }
+
+/* keys and checkpoints */
+.now { animation: now 1.8s ease-out infinite; }
+@keyframes now { from { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.55); } to { box-shadow: 0 0 0 0.9rem rgb(255 255 255 / 0); } }
+.shake { animation: shake 0.45s; }
+@keyframes shake { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+.tick { display: inline-block; animation: tick 0.35s cubic-bezier(0.2, 1.4, 0.4, 1); }
+@keyframes tick { from { transform: translateY(0.9em); opacity: 0; } }
+.confetti { position: fixed; inset: 0; z-index: 70; overflow: hidden; pointer-events: none; }
+.confetti > i { position: absolute; top: -1.5rem; left: var(--x); width: 0.55rem; height: 0.95rem; border-radius: 2px; background: var(--c); animation: fall var(--t) var(--d) cubic-bezier(0.25, 0.4, 0.6, 1) both; }
+@keyframes fall { from { transform: translate3d(0, 0, 0) rotate(0); } 85% { opacity: 1; } to { opacity: 0; transform: translate3d(var(--w), 105vh, 0) rotate3d(1, 0.6, 0.3, var(--r)); } }
+
+/* people who asked their device for less motion get none of it */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, ::before, ::after, ::backdrop, ::details-content { animation: none !important; transition: none !important; }
+  .animate-spin { animation: spin 1s linear infinite !important; }
+  .confetti { display: none; }
+}

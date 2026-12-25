@@ -9,7 +9,7 @@ import { useAction, useApp, useLoad } from "../../lib/state";
 import { ExecutorIcon, ExecutorName, EXECUTORS } from "../../components/Executor";
 import { WorldMap } from "../../components/WorldMap";
 import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, until, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Look, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
-import { Avatar, Badge, Button, Card, Choices, CopyButton, Empty, Field, Loaded, Modal, Toggle, buttonClass, useTitle } from "../../components/ui";
+import { Avatar, Badge, Button, Card, Choices, CopyButton, Count, Empty, Field, Loaded, Modal, Toggle, buttonClass, useTitle } from "../../components/ui";
 import { useCovers } from "../../lib/covers";
 import { RobloxAvatar, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
@@ -36,7 +36,7 @@ export default function Admin() {
                 <Icon size={18} aria-hidden="true" className="shrink-0" />{label}</NavLink>))}
           </div>))}
       </nav>
-      <div className="min-w-0">
+      <div key={current.id} className="page-in min-w-0">
         <header className="mb-6"><h1 className="text-3xl font-semibold sm:text-4xl">{current.label}</h1><p className="mt-1.5 text-mute">{current.about}</p></header>
         <View />
       </div>
@@ -57,7 +57,7 @@ function Tile({ icon: Icon, value, label, more }: { icon: LucideIcon; value: num
   return (
     <div className="panel p-5">
       <span className="grid size-10 place-items-center rounded-xl bg-brand text-onbrand"><Icon size={20} aria-hidden="true" /></span>
-      <p className="mt-4 text-3xl font-semibold leading-none tabular-nums">{value.toLocaleString("en-US")}</p>
+      <p className="mt-4 text-3xl font-semibold leading-none tabular-nums"><Count n={value} /></p>
       <p className="mt-2 font-medium">{label}</p><p className="text-sm text-mute">{more}</p>
     </div>
   );
@@ -121,7 +121,7 @@ function Overview() {
           <div className="space-y-5">
             <Card><h2 className="mb-5 text-lg font-semibold">New and renewed keys, last 14 days</h2>
               <ol className="flex h-44 items-end gap-1.5">{s.keys_by_day.map((d) => (
-                <li key={d.day} title={`${date(d.day)}: ${d.n - d.renewed} new, ${d.renewed} renewed`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><span className="text-xs text-mute">{d.n || ""}</span><span className={`w-full rounded-md ${d.n ? "bg-brand" : "bg-white/10"}`} style={{ height: `${(d.n / max) * 78}%`, minHeight: 4 }} /><span className="text-xs text-mute">{Number(d.day.slice(8))}</span></li>))}</ol></Card>
+                <li key={d.day} title={`${date(d.day)}: ${d.n - d.renewed} new, ${d.renewed} renewed`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><span className="text-xs text-mute">{d.n || ""}</span><span className={`w-full rounded-md ${d.n ? "bg-brand" : "bg-white/10"}`} style={{ height: `${(d.n / max) * 78}%`, minHeight: 4, transformOrigin: "bottom", animation: "stand 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards" }} /><span className="text-xs text-mute">{Number(d.day.slice(8))}</span></li>))}</ol></Card>
             {profile!.role === "admin" && <Card><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Latest activity</h2><NavLink to="/admin/activity" className="text-link">See all</NavLink></div>
               {!uses.data ? <p className="text-mute">{uses.error || "Loading"}</p> : uses.data.length === 0 ? <p className="text-mute">Nobody has started a script yet.</p> : <UseRows rows={uses.data} small />}</Card>}
           </div>
