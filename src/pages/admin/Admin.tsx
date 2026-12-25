@@ -67,7 +67,7 @@ function Statistics() {
             {!list ? <p className="text-mute">{scripts.error || "Loading"}</p> : <ol className="space-y-4">{list.map((t, i) => (
               <li key={t.id} className="flex items-center gap-3">
                 <span className="w-6 shrink-0 text-center font-semibold tabular-nums text-mute">{i + 1}</span><Picture src={covers[t.slug]} />
-                <span className="min-w-0 flex-1"><span className="flex justify-between gap-3"><span className="truncate font-medium">{t.name}</span><span className="shrink-0 tabular-nums">{t.loads.toLocaleString("en-US")} <span className="text-mute">{t.loads === 1 ? "load" : "loads"}</span></span></span>
+                <span className="min-w-0 flex-1"><span className="flex justify-between gap-3"><span className="font-medium leading-snug">{t.name}</span><span className="shrink-0 tabular-nums">{t.loads.toLocaleString("en-US")} <span className="text-mute max-sm:hidden">{t.loads === 1 ? "load" : "loads"}</span></span></span>
                   <span className="mt-1.5 block h-1.5 rounded bg-white/[0.07]"><span className="block h-full rounded bg-brand" style={{ width: `${(t.loads / top) * 100}%` }} /></span>
                   <span className="mt-1 block text-xs text-mute">{t.last_used_at ? `Last used ${ago(t.last_used_at)}` : "Not used since tracking started"}</span></span>
               </li>))}</ol>}</Card>
