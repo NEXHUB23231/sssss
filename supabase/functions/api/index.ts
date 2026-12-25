@@ -19,7 +19,6 @@
 //   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
-import { UI } from "./ui.ts";
 import { puzzle } from "./captcha.ts";
 import { avatars, findPlayer } from "./avatars.ts";
 import { covers } from "./covers.ts";
@@ -70,12 +69,12 @@ Deno.serve(async (req) => {
       return new Response(lua, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
     }
 
-    if (route === "ui") {
-      return new Response(UI[q("s")] ?? "error('No such menu')", { headers: { ...headers, "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" } });
-    }
-
     const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha");
     if (route === "health") return json({ ok: true, maintenance: settings.maintenance });
+    if (route === "ui") { // second way to the menu files, for executors that cannot open the website
+      const file = await fetch(`${settings.site_url}/ui/${q("s") === "menu" ? "menu" : "keywindow"}.lua`);
+      return new Response(file.body, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
+    }
     if (settings.maintenance) return fail("NEXUS SCRIPTS is under maintenance. Try again later");
 
     if (route === "covers") {
