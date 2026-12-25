@@ -74,13 +74,13 @@ export function Home() {
         {list.length >= 5 && <div className="fan mt-14 pb-16 sm:mt-16">{list.slice(0, 5).map((s) => (
           <Link key={s.id} to={`/scripts/${s.slug}`} aria-label={s.name}><Cover script={s} eager className="aspect-[16/10]! rounded-[1.15rem] shadow-[0_30px_70px_#000a] ring-1 ring-white/20" /></Link>))}</div>}
       </section>
-      {soon.length > 0 && <section className="mt-14"><h2 className="mb-6 text-3xl font-semibold sm:text-4xl">Upcoming premieres</h2><ScriptGrid scripts={soon.slice(0, 3)} /></section>}
+      {soon.length > 0 && <section className="mt-14"><h2 className="mb-6 text-3xl font-semibold sm:text-4xl">Upcoming premieres</h2><ScriptGrid scripts={soon} /></section>}
       <section className="mt-14">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-          <h2 className="text-3xl font-semibold sm:text-4xl">Latest scripts</h2>
-          <LinkButton to="/scripts" kind="ghost" small>Browse all scripts</LinkButton>
+          <h2 className="text-3xl font-semibold sm:text-4xl">All scripts</h2>
+          <LinkButton to="/scripts" kind="ghost" small>Search scripts</LinkButton>
         </div>
-        <Loaded load={scripts}>{() => list.length === 0 ? <Empty title="No scripts yet">The first ones will appear here.</Empty> : <ScriptGrid scripts={list.slice(0, 6)} />}</Loaded>
+        <Loaded load={scripts}>{() => list.length === 0 ? <Empty title="No scripts yet">The first ones will appear here.</Empty> : <ScriptGrid scripts={list} />}</Loaded>
       </section>
       <section className="mt-24">
         <h2 className="text-3xl font-semibold sm:text-4xl">Running in three steps</h2>
