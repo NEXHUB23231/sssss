@@ -59,7 +59,7 @@ function Questions() {
     ["Do I need an account?", "Not on this site. You only tell us your Roblox username, so the key can be made for you. An account keeps your keys in one place and lets you open support tickets."],
     ["How long does a key last?", "24 or 48 hours, you choose. One key opens every script in the library."],
     ["Can I share my key?", `A key locks to the first ${n === 1 ? "device" : `${n} devices`} it is used on, so it will not work for a friend.`],
-    ["What does the loader send?", "Your Roblox name and id, the name of your executor, the scripts you start a scrambled device id and your country. They are stored with your key so it can be locked to you and so support can help."],
+    ["What does the loader send?", "Your Roblox name and id, the name of your executor, the scripts you start, a scrambled device id and your country. They are stored with your key so it can be locked to you and so support can help."],
     ["Why are there checkpoints?", "They pay for the work on the scripts and keep the keys free."],
     ...(settings?.block_vpn || settings?.block_adblock ? [["Why can I not use a VPN or an ad blocker?", "The checkpoints do not count with them, so the key page asks you to turn them off first. Your address is checked with proxycheck.io. You can turn them back on once you have your key."]] : []),
     ["What if my game is not listed?", "The loader will tell you that the game is not supported yet. New games are added to the library as they are finished."],
@@ -119,7 +119,7 @@ export function HowItWorks() {
   const devices = settings?.max_devices ?? 1;
   const steps = [
     ["Copy the loader", <>There is one loader for every supported game.</>],
-    ["Run it in your executor", <>Join a game from the library, paste the loader and execute it. It finds the right script and the PC or mobile version.</>],
+    ["Run it in your executor", <>Join a game from the library, paste the loader and execute it. See the <Link className="text-link hover:underline" to="/executors">supported executors</Link>. It finds the right script and the PC or mobile version.</>],
     ["Get a key", <>Press “Get key” in the window and open the copied link, or go to the <Link className="text-link hover:underline" to="/key">key page</Link>. Finish the checkpoints. You do not need an account.</>],
     ["Paste the key", <>It is remembered until it expires and works on {devices === 1 ? "one device" : `up to ${devices} devices`}.</>],
   ] as const;

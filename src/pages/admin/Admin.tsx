@@ -4,6 +4,7 @@ import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
+import { ExecutorName } from "../../components/Executor";
 import { WorldMap } from "../../components/WorldMap";
 import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, useTitle } from "../../components/ui";
@@ -190,7 +191,7 @@ function Player({ k, d, avatars }: { k: KeyRow; d?: Device; avatars: Record<stri
       <RobloxAvatar src={avatars[id ?? ""]} name={name} />
       <span className="min-w-0">
         {id ? <a href={`https://www.roblox.com/users/${id}/profile`} target="_blank" rel="noreferrer" className="block truncate font-medium hover:underline">{name ?? id}</a> : <span className="block font-medium text-mute">Player not known yet</span>}
-        <span className="block truncate text-sm text-mute">{d?.executor ?? (d?.last_seen ? "Unknown executor" : "Not used in a game yet")}</span>
+        <ExecutorName name={d?.executor} empty={d?.last_seen ? "Unknown executor" : "Not used in a game yet"} />
         {d && <span className="block text-xs text-faint">HWID {d.device.slice(0, 8)}{d.last_seen && `, last used ${ago(d.last_seen)}`}</span>}
         {d?.roblox_id && k.roblox_id && d.roblox_id !== k.roblox_id && <span className="block text-xs text-warn">Key was made for {k.roblox_name}</span>}
       </span>
@@ -274,7 +275,7 @@ function Activity() {
       <li key={r.key.key + r.device + r.script.slug} className="grid items-center gap-x-6 gap-y-3 p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-[1fr_1fr_9rem]">
         <span className="flex min-w-0 items-center gap-3"><RobloxAvatar src={avatars[r.id ?? ""]} name={r.name} /><span className="min-w-0">
           {r.id ? <a href={`https://www.roblox.com/users/${r.id}/profile`} target="_blank" rel="noreferrer" className="block truncate font-medium hover:underline">{r.name ?? r.id}</a> : <span className="block font-medium text-mute">Player not known</span>}
-          <span className="block truncate text-sm text-mute">{r.executor ?? "Unknown executor"}</span></span></span>
+          <ExecutorName name={r.executor} /></span></span>
         <span className="flex min-w-0 items-center gap-3"><Picture src={covers[r.script.slug]} /><span className="min-w-0"><span className="block truncate font-medium">{r.script.name}</span><span className="block text-sm text-mute">Started {r.loads === 1 ? "once" : `${r.loads} times`}</span></span></span>
         <time dateTime={r.last_used} title={dateTime(r.last_used)} className="text-sm text-mute lg:text-right">{ago(r.last_used)}<span className="block text-xs text-faint">{dateTime(r.last_used)}</span></time>
       </li>))}</ul>}

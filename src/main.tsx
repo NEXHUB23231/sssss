@@ -11,6 +11,7 @@ import { Home, HowItWorks } from "./pages/Home";
 import { Library, ScriptPage } from "./pages/Scripts";
 import { Forgot, Login, Register, Reset } from "./pages/Auth";
 import { KeyPage } from "./pages/Key";
+import { Executors } from "./pages/Executors";
 import { Community } from "./pages/Community";
 
 const Account = lazy(() => import("./pages/account/Account"));
@@ -48,6 +49,7 @@ const App = () => (
                 <Route path="scripts" element={<Library />} />
                 <Route path="scripts/:slug" element={<ScriptPage />} />
                 <Route path="how-it-works" element={<HowItWorks />} />
+                <Route path="executors" element={<Executors />} />
                 <Route path="community" element={<Community />} />
                 <Route path="key" element={<KeyPage />} />
                 <Route path="login" element={<Login />} />
