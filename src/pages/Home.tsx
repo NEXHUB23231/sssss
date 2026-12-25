@@ -7,6 +7,8 @@ import { useStoredKey } from "../lib/keytime";
 import { ago, isPremiere, until, type Announcement, type Script } from "../lib/types";
 import { EXECUTORS, ExecutorIcon } from "../components/Executor";
 import { Cover, ScriptGrid } from "../components/ScriptCard";
+import { Shelf, Spotlight } from "../components/Spotlight";
+import { GamePicture, VoteButton, loadRequests } from "./Requests";
 import { Card, CopyButton, Empty, LinkButton, Loaded, PageHead, buttonClass, useTitle } from "../components/ui";
 
 export const loadScripts = () =>
@@ -18,7 +20,7 @@ function News() {
   const n = data?.[0];
   if (!n) return null;
   return (
-    <section aria-label="Announcement" className="mx-auto mb-10 flex max-w-3xl items-start gap-4 rounded-2xl border border-link/45 bg-panel/90 p-5 text-left">
+    <section aria-label="Announcement" className="mb-6 flex items-start gap-4 rounded-2xl border border-link/45 bg-panel/90 p-5 text-left">
       <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-onbrand"><Megaphone size={19} aria-hidden="true" /></span>
       <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-semibold leading-snug">{n.title}</h2>
         {n.body && <p className="mt-1 whitespace-pre-line break-words text-white/80">{n.body}</p>}
@@ -34,7 +36,7 @@ function MyKey() {
   const grace = settings?.key_grace_hours ?? 24, k = useStoredKey(grace);
   if (!k) return null;
   return (
-    <section aria-label="Your key" className="panel mx-auto mb-8 flex max-w-3xl flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-5">
+    <section aria-label="Your key" className="panel mb-6 flex flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-5">
       <span className={`grid size-11 shrink-0 place-items-center rounded-full ${k.expired ? "bg-warn text-black" : "bg-brand text-onbrand"}`}><KeyRound size={20} aria-hidden="true" /></span>
       <span className="min-w-0 flex-1 basis-60"><span className="block font-semibold">{k.expired ? "Your key expired" : `Your key works for ${until(k.until)}`}</span>
         <code className="block font-mono text-sm text-mute [overflow-wrap:anywhere]">{k.key}</code>
@@ -44,20 +46,25 @@ function MyKey() {
   );
 }
 
-/** The five most started scripts. */
-function Popular({ scripts }: { scripts: Script[] }) {
-  const list = scripts.filter((s) => s.loads > 0).sort((a, b) => b.loads - a.loads).slice(0, 5);
-  if (list.length < 5) return null;
+/** The most started scripts, with their place next to the picture. */
+function Ranking({ scripts }: { scripts: Script[] }) {
+  const list = scripts.filter((s) => s.loads > 0).sort((a, b) => b.loads - a.loads).slice(0, 8);
+  if (list.length < 3) return null;
   return (
-    <section className="mt-14"><h2 className="mb-6 text-3xl font-semibold sm:text-4xl">Played the most</h2>
-      <div className="grid gap-5 lg:grid-cols-[1.25fr_1fr]">
-      <Link to={`/scripts/${list[0].slug}`} className="panel group relative block overflow-hidden">
-        <Cover script={list[0]} eager className="h-full! min-h-72" />
-        <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent p-5 pt-24 sm:p-7 sm:pt-28"><span className="text-white/85">Most started script</span><span className="mt-1 block text-3xl font-semibold tracking-tight">{list[0].name}</span><span className="mt-1 block text-white/85">{list[0].loads.toLocaleString("en-US")} starts</span></span>
-      </Link>
-      <ol start={2} className="panel divide-y divide-line">{list.slice(1).map((s, i) => (
-        <li key={s.id}><Link to={`/scripts/${s.slug}`} className="group flex items-center gap-4 p-4 hover:bg-white/[0.04]"><span className="w-5 text-center font-semibold text-mute">{i + 2}</span><span className="w-28 shrink-0"><Cover script={s} className="rounded-lg" /></span>
-          <span className="min-w-0"><span className="block font-semibold leading-snug">{s.name}</span><span className="text-sm text-mute">{s.loads.toLocaleString("en-US")} starts</span></span></Link></li>))}</ol></div>
+    <Shelf title="Played the most">{list.map((s, i) => (
+      <li key={s.id} className="shrink-0 snap-start"><Link to={`/scripts/${s.slug}`} className="group flex items-start"><span aria-hidden="true" className="rank -mr-3 mt-8 select-none sm:mt-12">{i + 1}</span>
+        <span className="relative z-10 block w-56 sm:w-64"><Cover script={s} className="rounded-2xl shadow-[0_16px_40px_#0009] ring-1 ring-white/15" /><span className="mt-2.5 block truncate font-semibold">{s.name}</span><span className="block text-sm text-mute">{s.loads.toLocaleString("en-US")} starts</span></span></Link></li>))}</Shelf>
+  );
+}
+
+/** What players want next. */
+function NextGame() {
+  const load = useLoad(loadRequests);
+  const list = (load.data ?? []).filter((r) => r.status === "open").slice(0, 3);
+  return (
+    <section className="panel mt-20 grid items-center gap-8 p-6 sm:p-9 xl:grid-cols-[1fr_1.2fr]">
+      <div><h2 className="text-3xl font-semibold sm:text-4xl">Which game is next?</h2><p className="mt-3 text-mute sm:text-lg">You decide. Suggest a game or give your vote, no account needed.</p><LinkButton to="/requests" className="mt-6">Vote for a game</LinkButton></div>
+      {list.length > 0 && <ol className="space-y-3">{list.map((r) => <li key={r.id} className="flex items-center gap-4 rounded-2xl bg-black/25 p-2.5 pr-3.5"><GamePicture r={r} className="w-28 shrink-0 rounded-xl" /><span className="min-w-0 flex-1 font-semibold">{r.name}</span><VoteButton r={r} reload={load.reload} /></li>)}</ol>}
     </section>
   );
 }
@@ -80,7 +87,7 @@ function Stats() {
   const n = (v?: number) => v === undefined ? "–" : v.toLocaleString("en-US");
   const items = [[n(stats.data?.scripts), "scripts"], [n(stats.data?.loads), "script starts"], [n(stats.data?.players), stats.data?.players === 1 ? "player" : "players"]];
   return (
-    <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-white/80">
+    <ul className="flex flex-wrap items-center gap-x-6 gap-y-2 text-white/80">
       <li className="flex items-center gap-2"><span className={`size-2 rounded-full ${health ? dot[health] : "bg-white/40"}`} />{health ? `Key server ${health.toLowerCase()}` : "Checking key server"}</li>
       {items.map(([value, label]) => <li key={label}><strong className="font-semibold text-white">{value}</strong> {label}</li>)}
     </ul>
@@ -119,28 +126,25 @@ export function Home() {
   const { settings } = useApp();
   const all = scripts.data ?? [], list = all.filter((s) => !isPremiere(s));
   const soon = all.filter(isPremiere).sort((a, b) => a.release_at!.localeCompare(b.release_at!));
+  // premieres first, then what people play the most
+  const feature = [...soon, ...[...list].filter((s) => s.state !== "offline").sort((a, b) => b.loads - a.loads)].slice(0, 6);
   return (
     <>
       <MyKey />
       <News />
-      <section className="pt-6 text-center sm:pt-12">
-        <h1 className="mx-auto max-w-3xl text-[clamp(2.5rem,6.4vw,4.4rem)] font-semibold leading-[1.04]">One loader for all your games</h1>
-        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-white/80">Paste it once. It finds the Roblox game you are in, checks your key and starts the right script on PC or mobile.</p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3"><CopyButton text={loaderCode()} label="Copy loader" kind="main" /><LinkButton to="/key" kind="ghost">Get a key</LinkButton></div>
-        <Stats />
-        {list.length >= 5 && <div className="fan mt-14 pb-16 sm:mt-16">{list.slice(0, 5).map((s) => (
-          <Link key={s.id} to={`/scripts/${s.slug}`} aria-label={s.name}><Cover script={s} eager className="aspect-[16/10]! rounded-[1.15rem] shadow-[0_30px_70px_#000a] ring-1 ring-white/20" /></Link>))}</div>}
-      </section>
+      <Loaded load={scripts}>{() => (feature.length ? <Spotlight scripts={feature} /> : <h1 className="text-5xl font-semibold">One loader for all your games</h1>)}</Loaded>
+      <section aria-label="Loader" className="panel mt-6 flex flex-wrap items-center gap-x-6 gap-y-4 p-4 sm:p-5"><div className="mr-auto min-w-0 flex-1 basis-80"><h2 className="font-semibold">One loader for all your games</h2><code className="mt-1 block truncate font-mono text-sm text-mute">{loaderCode()}</code></div><Stats /><CopyButton text={loaderCode()} label="Copy loader" small /></section>
+      <Ranking scripts={list} />
       {soon.length > 0 && <section className="mt-14"><h2 className="mb-6 text-3xl font-semibold sm:text-4xl">Upcoming premieres</h2><ScriptGrid scripts={soon} /></section>}
-      <Popular scripts={list} />
       <section className="mt-20">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <h2 className="text-3xl font-semibold sm:text-4xl">All scripts</h2>
-          <LinkButton to="/scripts" kind="ghost" small>Search scripts</LinkButton>
+          <LinkButton to="/scripts" kind="ghost" small>Open the library</LinkButton>
         </div>
         <Loaded load={scripts}>{() => list.length === 0 ? <Empty title="No scripts yet">The first ones will appear here.</Empty> : <ScriptGrid scripts={list} />}</Loaded>
       </section>
-      <section className="mt-24">
+      <NextGame />
+      <section className="mt-20">
         <h2 className="text-3xl font-semibold sm:text-4xl">Running in three steps</h2>
         <ol className="panel mt-7 grid divide-line max-md:divide-y md:grid-cols-3 md:divide-x">{STEPS.map(([title, text], i) => (
           <li key={title} className="p-6 sm:p-7"><span className="grid size-9 place-items-center rounded-full bg-brand text-onbrand font-semibold">{i + 1}</span><h3 className="mt-4 text-xl font-semibold">{title}</h3><p className="mt-2 text-mute">{text}</p></li>))}

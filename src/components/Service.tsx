@@ -27,12 +27,12 @@ export function ServicePicker({ options, value, hours, onChange }: { options: Of
   if (options.length < 2) return null; // nothing to choose, the list of checkpoints names the service
   return (
     <fieldset>
-      <legend className="mb-3 text-lg font-semibold">Where do you want to do them?</legend>
-      <div className="grid gap-3">
+      <legend className="mb-4 text-2xl font-semibold tracking-tight sm:text-3xl">Where do you want to do them?</legend>
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-4">
         {options.map((o) => { const n = hours === 48 ? o.steps_48 : o.steps_24; return (
           <label key={o.id} className={choiceClass(o.id === value)}>
             <input type="radio" name="service" className="sr-only" checked={o.id === value} onChange={() => onChange(o.id)} />
-            <ServiceIcon id={o.id} size={40} />
+            <ServiceIcon id={o.id} size={48} />
             <span className="min-w-0 flex-1"><span className="block font-semibold">{SERVICE[o.id].name}</span><span className="text-sm text-mute">{checkpoints(n)}</span></span>
             <span aria-hidden="true" className="flex gap-1.5">{Array.from({ length: n }, (_, i) => <span key={i} className={`size-2 rounded-full ${o.id === value ? "bg-brand" : "bg-white/25"}`} />)}</span>
           </label>); })}

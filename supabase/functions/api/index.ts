@@ -73,7 +73,10 @@ Deno.serve(async (req) => {
     if (settings.maintenance) return fail("NEXUS SCRIPTS is under maintenance. Try again later");
 
     if (route === "covers") {
-      const list = await covers(() => db("scripts?status=eq.published&select=slug,universe_id,place_ids&limit=1000"));
+      const list = await covers(async () => {
+        const [scripts, wanted] = await Promise.all([db("scripts?status=eq.published&select=slug,universe_id,place_ids&limit=1000"), db("game_requests?status=neq.rejected&select=id,place_id&order=created_at.desc&limit=60")]);
+        return [...scripts, ...wanted.map((r: { id: string; place_id: string }) => ({ slug: `request-${r.id}`, universe_id: null, place_ids: [r.place_id] }))];
+      });
       return Response.json({ ok: true, covers: list }, { headers: { ...headers, "cache-control": "public, max-age=1800" } });
     }
     if (route === "find") {

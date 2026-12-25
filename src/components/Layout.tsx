@@ -1,13 +1,39 @@
-import { useEffect, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
-import { Menu, X } from "lucide-react";
-import { useApp } from "../lib/state";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Menu, Search, X } from "lucide-react";
+import { useApp, useLoad } from "../lib/state";
+import { STATE_LABEL } from "../lib/types";
+import { loadScripts } from "../pages/Home";
+import { Cover } from "./ScriptCard";
 import { useKeyLabel } from "../lib/keytime";
-import { Avatar, LinkButton } from "./ui";
+import { Avatar, LinkButton, Modal } from "./ui";
 
-const LINKS = [["/", "Home"], ["/scripts", "Scripts"], ["/executors", "Executors"], ["/how-it-works", "How it works"], ["/community", "Community"]];
+const LINKS = [["/", "Home"], ["/scripts", "Scripts"], ["/requests", "Vote"], ["/executors", "Executors"], ["/how-it-works", "How it works"], ["/community", "Community"]];
+
+/** Finds a script from any page. */
+function GlobalSearch({ onDone }: { onDone: () => void }) {
+  const [text, setText] = useState(""), [at, setAt] = useState(0);
+  const { data } = useLoad(loadScripts);
+  const go = useNavigate(), box = useRef<HTMLInputElement>(null);
+  const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+  const hits = (data ?? []).filter((s) => words.every((w) => `${s.name} ${s.game_name}`.toLowerCase().includes(w))).slice(0, 6);
+  useEffect(() => box.current?.focus(), []);
+  const pick = (slug?: string) => { go(slug ? `/scripts/${slug}` : `/scripts?q=${encodeURIComponent(text)}`); onDone(); };
+  return (
+    <div className="relative">
+      <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-4 top-3.5 text-mute" />
+      <input ref={box} type="search" role="combobox" aria-expanded aria-controls="search-hits" aria-label="Search games" placeholder="Search games" className="field pl-11!" value={text}
+        onChange={(e) => { setText(e.target.value); setAt(0); }}
+        onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setAt((n) => (n + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % Math.max(hits.length, 1)); } else if (e.key === "Enter") pick(hits[at]?.slug); }} />
+      {data && <ul id="search-hits" role="listbox" className="mt-3">
+        {hits.length === 0 ? <li className="p-4 text-mute">No script for this yet. <Link to="/requests" className="text-link" onClick={onDone}>Vote for the game</Link></li>
+          : hits.map((s, i) => <li key={s.id} role="option" aria-selected={i === at}><button type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onMouseEnter={() => setAt(i)} onClick={() => pick(s.slug)} className={`flex w-full items-center gap-3 rounded-xl p-2 text-left ${i === at ? "bg-white/10" : ""}`}><span className="w-20 shrink-0"><Cover script={s} className="rounded-lg text-[0px]" /></span><span className="min-w-0"><span className="block truncate font-medium">{s.name}</span><span className="text-sm text-mute">{STATE_LABEL[s.state]}</span></span></button></li>)}</ul>}
+    </div>
+  );
+}
 
 function Navbar() {
+  const [find, setFind] = useState(false);
   const { session, profile, unread, settings } = useApp();
   const keyLabel = useKeyLabel(settings?.key_grace_hours ?? 24);
   const [open, setOpen] = useState(false);
@@ -16,7 +42,7 @@ function Navbar() {
 
   const links = LINKS.map(([to, label]) => (
     <NavLink key={to} to={to} end={to === "/"}
-      className={({ isActive }) => `flex min-h-10 items-center rounded-full font-medium transition-colors whitespace-nowrap hover:text-ink lg:px-4 ${isActive ? "text-ink lg:bg-white/10" : "text-mute"}`}>{label}</NavLink>
+      className={({ isActive }) => `flex min-h-10 items-center rounded-full font-medium transition-colors whitespace-nowrap hover:text-ink lg:px-3.5 ${isActive ? "text-ink lg:bg-white/10" : "text-mute"}`}>{label}</NavLink>
   ));
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-bg/75 backdrop-blur-xl">
@@ -24,6 +50,7 @@ function Navbar() {
         <Link to="/" aria-label="NEXUS SCRIPTS home" className="shrink-0"><img src="/logo.png" alt="" width={1598} height={298} className="h-6 w-auto max-[400px]:h-5 sm:h-7" /></Link>
         <nav aria-label="Main" className="mx-auto hidden gap-1 lg:flex">{links}</nav>
         <div className="flex items-center gap-2 max-lg:ml-auto">
+          <button type="button" aria-label="Search" onClick={() => setFind(true)} className="grid size-10 shrink-0 place-items-center rounded-full border border-line2 text-mute hover:text-ink max-[400px]:hidden"><Search size={18} /></button>
           <LinkButton to="/key" small className="tabular-nums max-[360px]:hidden">{keyLabel}</LinkButton>
           {session && profile ? (
             <Link to="/account" aria-label={`Account${unread ? `, ${unread} unread` : ""}`} className="relative">
@@ -35,6 +62,7 @@ function Navbar() {
         </div>
       </div>
       {open && <nav aria-label="Mobile" className="flex flex-col border-t border-line px-5 py-3 lg:hidden">{links}{!session && <Link to="/account" className="flex min-h-11 items-center font-medium text-mute">Sign in</Link>}</nav>}
+      {find && <Modal title="Search games" onClose={() => setFind(false)}><GlobalSearch onDone={() => setFind(false)} /></Modal>}
     </header>
   );
 }

@@ -32,9 +32,9 @@ function AccountForm({ busy, onFind }: { busy: boolean; onFind: (name: string) =
   const [name, setName] = useState(() => recall(NAME) ?? "");
   return (
     <form onSubmit={(e) => { e.preventDefault(); onFind(name.trim()); }}>
-      <label htmlFor="roblox" className="text-lg font-bold">What is your Roblox username?</label>
-      <p id="roblox-hint" className="mb-3 mt-1 text-mute">The key is made for this account. We never ask for your password.</p>
-      <div className="flex gap-2 max-sm:flex-col"><input id="roblox" aria-describedby="roblox-hint" required minLength={3} maxLength={21} pattern="@?[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or _" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Username, not display name" className="field" value={name} onChange={(e) => setName(e.target.value)} /><Button type="submit" busy={busy}>Find my account</Button></div>
+      <label htmlFor="roblox" className="block text-3xl font-semibold tracking-tight sm:text-5xl">What is your Roblox username?</label>
+      <p id="roblox-hint" className="mb-7 mt-3 text-mute sm:text-lg">The key is made for this account. We never ask for your password.</p>
+      <div className="flex gap-3 max-lg:flex-col"><input id="roblox" aria-describedby="roblox-hint" required minLength={3} maxLength={21} pattern="@?[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or _" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Username, not display name" className="field min-h-14 text-lg" value={name} onChange={(e) => setName(e.target.value)} /><Button type="submit" className="min-h-14!" busy={busy}>Find my account</Button></div>
       <p className="mt-3 text-sm text-mute">Had a key before? It shows up here by itself.</p>
     </form>
   );
@@ -70,36 +70,37 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
   );
 }
 
-/** The way to the key: every checkpoint in order and the key at the end. */
-function Path({ done, total, hours, service, renew }: { done: number; total: number; hours: number; service: Service | null; renew?: boolean }) {
-  const rows = [...Array.from({ length: total }, (_, i) => `Checkpoint ${i + 1}`), renew ? `${hours} more hours` : `${hours}-hour key`];
+type Step = { title: string; note: string; state: "done" | "now" | "later"; service?: Service };
+/** One big panel: every step of the way on the left, the step to do now on the right. */
+function Flow({ steps, children }: { steps: Step[]; children: ReactNode }) {
+  const now = steps.findIndex((x) => x.state === "now"), at = now < 0 ? steps.length : now + 1;
   return (
-    <ol>{rows.map((name, i) => {
-      const last = i === total, ready = i < done, next = i === done;
-      return (
-        <li key={name} aria-current={next ? "step" : undefined} className={`relative flex items-center gap-4 pb-6 last:pb-0 ${ready || next ? "" : "text-mute"}`}>
-          {!last && <span aria-hidden="true" className={`absolute bottom-0 left-[1.1875rem] top-10 w-0.5 ${ready ? "bg-brand" : "bg-white/15"}`} />}
-          <span className={`grid size-10 shrink-0 place-items-center rounded-full border-2 font-semibold tabular-nums ${ready || (last && next) ? "border-transparent bg-brand bg-origin-border text-onbrand" : next ? "border-brand shadow-[0_0_0_5px_color-mix(in_oklab,var(--brand)_16%,transparent)]" : "border-white/20"}`}>
-            {last ? <KeyRound size={18} aria-hidden="true" /> : ready ? <Check size={20} strokeWidth={3} aria-label="Done" /> : i + 1}</span>
-          <span className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{name}</span>
-            <span className="text-sm text-mute">{last ? (renew ? "On the same key" : "Opens every script") : ready ? "Done" : next ? "Next" : "Waiting"}</span></span>
-          {!last && service && <span className={ready || next ? "" : "opacity-45"}><ServiceIcon id={service} size={26} /></span>}
-        </li>);
-    })}</ol>
+    <div className="overflow-hidden rounded-[1.75rem] border border-line2 bg-panel md:grid md:grid-cols-[15rem_minmax(0,1fr)] lg:grid-cols-[17.5rem_minmax(0,1fr)]">
+      <div className="rail p-5 md:p-7">
+        <div className="md:hidden"><p className="flex justify-between gap-3 font-semibold"><span>{steps[at - 1].title}</span><span className="tabular-nums text-white/75">{now < 0 ? "Done" : `Step ${at} of ${steps.length}`}</span></p>
+          <div aria-hidden="true" className="mt-3 flex gap-1.5">{steps.map((x, i) => <span key={i} className={`h-2 flex-1 rounded-full ${x.state === "done" ? "bg-beam" : x.state === "now" ? "bg-white/55" : "bg-white/15"}`} />)}</div></div>
+        <ol aria-label="Steps" className="max-md:hidden">{steps.map((x, i) => (
+          <li key={i} aria-current={x.state === "now" ? "step" : undefined} className={`relative flex gap-4 pb-7 last:pb-0 ${x.state === "later" ? "text-white/60" : ""}`}>
+            {i < steps.length - 1 && <span aria-hidden="true" className={`absolute bottom-1 left-[1.1875rem] top-11 w-0.5 ${x.state === "done" ? "bg-brand" : "bg-white/20"}`} />}
+            <span className={`grid size-10 shrink-0 place-items-center rounded-full border-2 font-semibold tabular-nums ${x.state === "done" ? "border-transparent bg-brand bg-origin-border text-onbrand" : x.state === "now" ? "border-white bg-white text-black" : "border-white/30"}`}>
+              {i === steps.length - 1 ? <KeyRound size={18} aria-hidden="true" /> : x.state === "done" ? <Check size={20} strokeWidth={3} aria-label="Done" /> : i + 1}</span>
+            <span className="min-w-0 pt-0.5"><span className="flex items-center gap-2 font-semibold leading-tight">{x.title}{x.service && <ServiceIcon id={x.service} size={18} />}</span><span className="block break-words text-sm text-white/70">{x.note}</span></span>
+          </li>))}</ol>
+      </div>
+      <div className="min-w-0 p-5 sm:p-8 lg:p-10">{children}</div>
+    </div>
   );
 }
-const STAGES = ["Account", "Checkpoints", "Your key"];
-/** Where the visitor is on the whole way. */
-function Stages({ at }: { at: number }) {
-  return (
-    <ol aria-label="Progress" className="mb-6 grid grid-cols-3 gap-2 sm:gap-3">{STAGES.map((name, i) => (
-      <li key={name} aria-current={i === at ? "step" : undefined}>
-        <span className={`block h-1.5 rounded-full ${i <= at ? "bg-beam" : "bg-white/10"} ${i === at && at < 2 ? "opacity-60" : ""}`} />
-        <span className={`mt-2.5 flex items-center gap-2 text-sm sm:text-base ${i === at ? "font-semibold" : "text-mute"}`}>{i < at || at === 2 ? <Check size={16} strokeWidth={3} aria-label="Done" className="shrink-0 text-brand" /> : null}{name}</span>
-      </li>))}
-    </ol>
-  );
+/** The steps for the left side; `done` counts finished checkpoints, -1 while the account is missing. */
+function way({ name, done, total, hours, service, renew, ready }: { name: string | null; done: number; total: number; hours: number; service: Service | null; renew: boolean; ready?: boolean }): Step[] {
+  return [
+    { title: "Your account", note: name ?? "Your Roblox username", state: name ? "done" : "now" },
+    { title: "Length", note: name && (done > 0 || ready) ? `${hours} hours` : "24 or 48 hours", state: !name ? "later" : done > 0 || ready ? "done" : "now" },
+    ...Array.from({ length: total }, (_, i): Step => ({ title: total > 1 ? `Checkpoint ${i + 1}` : "Checkpoint", note: ready || i < done ? "Done" : i === done && done > 0 ? "Next" : "Waiting", state: ready || i < done ? "done" : i === done && done > 0 && name ? "now" : "later", service: service ?? undefined })),
+    { title: renew ? "More time" : "Your key", note: ready ? "Ready to use" : renew ? "On the same key" : "Opens every script", state: ready ? "done" : "later" },
+  ];
 }
+
 /** Reasons a checkpoint does not count, each with the fix. */
 function Trouble() {
   const list = [
@@ -125,11 +126,6 @@ function PlayNow() {
         <li key={x.id}><Link to={`/scripts/${x.slug}`} className="group block"><Cover script={x} className="rounded-xl ring-1 ring-white/15" /><span className="mt-2.5 block font-semibold leading-snug group-hover:underline">{x.name}</span></Link></li>))}</ul></section>
   );
 }
-/** Choices on the left, the path to the key on the right. */
-const TwoColumns = ({ children, side }: { children: ReactNode; side: ReactNode }) => (
-  <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_24rem]">{children}<div className="lg:sticky lg:top-24">{side}</div></div>
-);
-
 export function KeyChecker({ onAttached }: { onAttached: () => void }) {
   const { act, busy } = useAction();
   const [value, setValue] = useState("");
@@ -322,66 +318,54 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   if (checking) return <Card className="py-16! text-center"><LoaderCircle size={40} aria-hidden="true" className="mx-auto animate-spin text-brand" /><h2 role="status" className="mt-5 text-2xl font-semibold">Checking your checkpoint</h2><p className="mt-2 text-mute">This takes a few seconds. Do not close the page.</p></Card>;
   if (!plans) return <Loading />;
   if (state?.key && state.expires_at) return (<div>
-    <Stages at={2} />
-    <TwoColumns side={<Card>
-      <h2 className="text-lg font-semibold">Use it in the game</h2>
-      <ol className="mt-4 space-y-4">{["Join a supported game and open your executor.", "Paste the loader and run it.", "Paste the key into the window that opens."].map((text, i) => <li key={text} className="flex gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full border border-line2 text-sm font-semibold">{i + 1}</span><span className="pt-0.5 text-mute">{text}</span></li>)}</ol>
-      <CopyButton text={loaderCode()} label="Copy loader" className="mt-5 w-full" />
-    </Card>}>
-      <Card>
-        {fresh === "key" && <div role="status" className="mb-7 flex items-center gap-5 border-b border-line pb-7">
-          <span className="burst grid size-14 shrink-0 place-items-center rounded-full bg-brand text-onbrand"><Check size={30} strokeWidth={3} aria-hidden="true" />{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ "--a": `${i * 36}deg` } as CSSProperties} />)}</span>
-          <span><span className="block text-2xl font-semibold sm:text-3xl">Your key is ready</span><span className="mt-1 block text-mute">Copy it and paste it into the loader window.</span></span></div>}
-        <ActiveKey k={{ key: state.key, hours: state.hours, expires_at: state.expires_at, roblox_id: state.roblox_id, roblox_name: state.roblox_name }} onExpire={expired} />
-        <p className="mt-5 border-t border-line pt-4 text-sm text-mute">{state.device ? "Locked to the device you opened the loader on (HWID)." : "The key locks to the first device you use it on (HWID)."} This browser remembers it, other people do not see it. When it expires you can renew it here and keep the same key.</p>
-      </Card>
-    </TwoColumns>
+    <Flow steps={way({ name: state.roblox_name, done: state.total, total: Math.max(state.step, 1), hours: state.hours, service: state.service, renew: false, ready: true })}>
+      {fresh === "key" && <div role="status" className="mb-8 flex items-center gap-5 border-b border-line pb-8">
+        <span className="burst grid size-16 shrink-0 place-items-center rounded-full bg-brand text-onbrand"><Check size={34} strokeWidth={3} aria-hidden="true" />{Array.from({ length: 10 }, (_, i) => <i key={i} style={{ "--a": `${i * 36}deg` } as CSSProperties} />)}</span>
+        <span><span className="block text-3xl font-semibold tracking-tight sm:text-4xl">Your key is ready</span><span className="mt-1 block text-mute">Copy it and paste it into the loader window.</span></span></div>}
+      <ActiveKey k={{ key: state.key, hours: state.hours, expires_at: state.expires_at, roblox_id: state.roblox_id, roblox_name: state.roblox_name }} onExpire={expired} />
+      <p className="mt-6 text-sm text-mute">{state.device ? "Locked to the device you opened the loader on (HWID)." : "The key locks to the first device you use it on (HWID)."} This browser remembers it, other people do not see it. When it expires you can renew it here and keep the same key.</p>
+    </Flow>
+    <section className="panel mt-5 grid gap-x-8 gap-y-5 p-5 sm:p-7 md:grid-cols-3">{["Join a supported game and open your executor.", "Paste the loader and run it.", "Paste the key into the window that opens."].map((text, i) => (
+      <div key={text} className="flex gap-4"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand font-semibold text-onbrand">{i + 1}</span><span className="pt-1">{text}{i === 1 && <CopyButton text={loaderCode()} label="Copy loader" small className="mt-3 flex" />}</span></div>))}</section>
     <PlayNow />
   </div>);
   if (wall) return <TurnOff wall={wall} />;
   const known = state?.roblox_id && !editing;
   if (state && state.step > 0) { const left = state.total - state.step; return (<div className="space-y-5">
-    <Stages at={1} />
-    <TwoColumns side={<Card><h2 className="mb-5 text-lg font-semibold">{state.step} of {state.total} done</h2><Path done={state.step} total={state.total} hours={state.hours} service={state.service} renew={!!old} /></Card>}>
-      <Card>{!known ? <AccountForm busy={busy} onFind={find} /> : <>
+    <Flow steps={way({ name: known ? state.roblox_name : null, done: state.step, total: state.total, hours: state.hours, service: state.service, renew: !!old })}>
+      {!known ? <AccountForm busy={busy} onFind={find} /> : <>
         <Account id={state.roblox_id!} name={state.roblox_name} />
-        <div className="mt-7 flex gap-1.5" role="img" aria-label={`${state.step} of ${state.total} checkpoints done`}>{Array.from({ length: state.total }, (_, i) => <span key={i} className={`h-2.5 flex-1 rounded-full ${i < state.step ? "bg-beam" : "bg-white/10"}`} />)}</div>
-        {fresh === "step" && <p role="status" className="mt-6 flex items-center gap-3 font-semibold text-ok"><span className="burst grid size-8 place-items-center rounded-full bg-ok text-black"><Check size={18} strokeWidth={3} aria-hidden="true" /></span>Checkpoint {state.step} counted</p>}
-        <h2 className="mt-5 text-3xl font-semibold">{left === 1 ? "One more checkpoint" : `${left} more checkpoints`}</h2>
-        <p className="mt-2 text-mute">Your progress is saved in this browser. {state.service && SERVICE[state.service].name} brings you back here by itself after each one.</p>
-        <Button busy={busy} className="mt-6 w-full" onClick={() => open(state.hours)}>{state.service && <ServiceIcon id={state.service} size={22} />}Open checkpoint {state.step + 1}</Button>
-        <button type="button" className="mt-4 min-h-10 text-sm text-mute underline underline-offset-4 hover:text-ink" onClick={startOver}>Start over with another service or length</button>
-      </>}</Card>
-    </TwoColumns><Trouble /></div>); }
+        {fresh === "step" && <p role="status" className="mt-9 flex items-center gap-3 text-lg font-semibold text-ok"><span className="burst grid size-9 place-items-center rounded-full bg-ok text-black"><Check size={20} strokeWidth={3} aria-hidden="true" /></span>Checkpoint {state.step} counted</p>}
+        <h2 className="mt-6 text-4xl font-semibold sm:text-5xl">{left === 1 ? "One more checkpoint" : `${left} more checkpoints`}</h2>
+        <p className="mt-3 max-w-xl text-mute sm:text-lg">Your progress is saved in this browser. {state.service && SERVICE[state.service].name} brings you back here by itself after each one.</p>
+        <Button busy={busy} className="mt-9 min-h-16! w-full text-lg" onClick={() => open(state.hours)}>{state.service && <ServiceIcon id={state.service} size={26} />}Open checkpoint {state.step + 1}</Button>
+        <button type="button" className="mt-5 min-h-10 text-sm text-mute underline underline-offset-4 hover:text-ink" onClick={startOver}>Start over with another service or length</button>
+      </>}
+    </Flow><Trouble /></div>); }
   if (!service) return <Empty title="Keys are not available yet">Checkpoints are being set up. Check back soon.</Empty>;
   const steps = hours === 48 ? service.steps_48 : service.steps_24;
   return (<div className="space-y-5">
-    <Stages at={known ? 1 : 0} />
-    <TwoColumns side={<Card>
-      <h2 className="mb-5 text-lg font-semibold">{old ? "Your way to more time" : "Your way to the key"}</h2>
-      <Path done={0} total={steps} hours={hours} service={service.id} renew={!!old} />
-      {captcha && <div className="mt-6"><Captcha passed={human} onPass={() => setHuman(true)} start={session} ask={ask} /></div>}
-      <Button className="mt-4 w-full" busy={busy} disabled={!known || (captcha && !human)} onClick={() => open(hours)}>Open {steps > 1 ? "checkpoint 1" : "the checkpoint"}</Button>
-      <p className="mt-3 text-center text-sm text-mute">{!known ? "Add your Roblox username first." : captcha && !human ? "Tick the box to open it." : `${SERVICE[service.id].name} brings you back here by itself.`}</p>
-    </Card>}>
-      <section className="panel divide-y divide-line">
-        {old && <div className="p-5 sm:p-7"><Expired k={old} id={state!.roblox_id} name={state!.roblox_name} deleteAt={state!.delete_at!} />
-          <button type="button" className="mt-2 min-h-10 text-sm text-mute underline underline-offset-4 hover:text-ink" disabled={busy} onClick={fresher}>Get a new key instead</button></div>}
-        {!(old && known) && <div className="p-5 sm:p-7">{known
-          ? <div className="flex flex-wrap items-center justify-between gap-3"><Account id={state!.roblox_id!} name={state!.roblox_name} /><Button kind="ghost" small onClick={() => setEditing(true)}>Not you?</Button></div>
-          : <AccountForm busy={busy} onFind={find} />}
-          {state?.device && <p className="mt-4 flex items-center gap-2 text-sm text-ok"><Check size={16} aria-hidden="true" />Your device was recognised. The key will work on it right away.</p>}</div>}
-        <fieldset className="p-5 sm:p-7">
-          <legend className="float-left mb-3 text-lg font-semibold">{old ? "How much time do you want to add?" : "How long should the key work?"}</legend>
-          <div className="clear-both grid grid-cols-2 gap-3">{([24, 48] as const).map((h) => (
-            <label key={h} className={choiceClass(h === hours)}>
+    <Flow steps={way({ name: known ? state!.roblox_name : null, done: 0, total: steps, hours, service: service.id, renew: !!old })}>
+      {!known && !old ? <AccountForm busy={busy} onFind={find} /> : <>
+        {old ? <div className="mb-9 border-b border-line pb-6"><Expired k={old} id={state!.roblox_id} name={state!.roblox_name} deleteAt={state!.delete_at!} />
+            <button type="button" className="mt-2 min-h-10 text-sm text-mute underline underline-offset-4 hover:text-ink" disabled={busy} onClick={fresher}>Get a new key instead</button>{!known && <div className="mt-5"><AccountForm busy={busy} onFind={find} /></div>}</div>
+          : <div className="mb-9 flex flex-wrap items-center justify-between gap-3"><Account id={state!.roblox_id!} name={state!.roblox_name} /><Button kind="ghost" small onClick={() => setEditing(true)}>Not you?</Button></div>}
+        <fieldset>
+          <legend className="mb-4 text-2xl font-semibold tracking-tight sm:text-3xl">{old ? "How much time do you want to add?" : "How long should the key work?"}</legend>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4">{([24, 48] as const).map((h) => (
+            <label key={h} className={`${choiceClass(h === hours)} items-start! rounded-2xl! p-4! sm:p-7!`}>
               <input type="radio" name="hours" className="sr-only" checked={h === hours} onChange={() => setHours(h)} />
-              <span><span className="block whitespace-nowrap text-xl font-semibold sm:text-2xl">{h} hours</span><span className="text-sm text-mute">{checkpoints(h === 48 ? service.steps_48 : service.steps_24)}</span></span>
+              <span><span className="block whitespace-nowrap text-2xl font-semibold tracking-tight sm:text-5xl">{h} hours</span><span className="mt-2 block whitespace-nowrap text-sm text-mute sm:text-base">{checkpoints(h === 48 ? service.steps_48 : service.steps_24)}</span></span>
             </label>))}</div>
         </fieldset>
-        {plans.services.length > 1 && <div className="p-5 sm:p-7"><ServicePicker options={plans.services} value={service.id} hours={hours} onChange={setChoice} /></div>}
-      </section>
-    </TwoColumns>
+        {plans.services.length > 1 && <div className="mt-9"><ServicePicker options={plans.services} value={service.id} hours={hours} onChange={setChoice} /></div>}
+        {state?.device && <p className="mt-6 flex items-center gap-2 text-ok"><Check size={18} aria-hidden="true" />Your device was recognised. The key will work on it right away.</p>}
+        <div className={`mt-9 grid gap-3 ${captcha ? "sm:grid-cols-2" : ""}`}>
+          {captcha && <Captcha passed={human} onPass={() => setHuman(true)} start={session} ask={ask} />}
+          <Button className="min-h-16! w-full text-lg" busy={busy} disabled={!known || (captcha && !human)} onClick={() => open(hours)}>Open {steps > 1 ? "checkpoint 1" : "the checkpoint"}</Button></div>
+        <p className="mt-3 text-sm text-mute">{captcha && !human ? "Tick the box first, then open the checkpoint." : `${SERVICE[service.id].name} brings you back here by itself.`}</p>
+      </>}
+    </Flow>
     <Trouble />
   </div>);
 }

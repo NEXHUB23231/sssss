@@ -1,7 +1,9 @@
 import { SERVICE, ServiceIcon, type Offer, type Service } from "../../components/Service";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, NavLink, Navigate, useParams, useSearchParams } from "react-router-dom";
-import { Activity as Pulse, BarChart3, ChevronRight, CircleCheck, Code2, Globe2, KeyRound, LifeBuoy, Megaphone, Play, Plus, Route, Settings as Gear, Users as People, type LucideIcon } from "lucide-react";
+import { ChevronRight, CircleCheck, ExternalLink, Globe2, KeyRound, LifeBuoy, Megaphone, Play, Plus, type LucideIcon } from "lucide-react";
+import { adminPath, adminTabs } from "../../lib/adminTabs";
+import { GamePicture, type GameRequest } from "../Requests";
 import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
 import { ExecutorIcon, ExecutorName, EXECUTORS } from "../../components/Executor";
@@ -12,31 +14,17 @@ import { useCovers } from "../../lib/covers";
 import { RobloxAvatar, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
 
-// The server checks every action again; hiding tabs here is only for convenience.
-type Tab = { id: string; label: string; about: string; icon: LucideIcon; view: () => ReactNode; staff?: boolean };
-const GROUPS: { name: string; tabs: Tab[] }[] = [
-  { name: "Today", tabs: [
-    { id: "stats", label: "Overview", about: "How the site is doing. The numbers refresh by themselves.", icon: BarChart3, view: Overview, staff: true },
-    { id: "activity", label: "Activity", about: "Who started which script, newest first.", icon: Pulse, view: Activity },
-    { id: "tickets", label: "Tickets", about: "Questions from members.", icon: LifeBuoy, view: Tickets, staff: true }] },
-  { name: "People", tabs: [
-    { id: "keys", label: "Keys", about: "Every key, the player it belongs to and the device it is locked to.", icon: KeyRound, view: Keys },
-    { id: "users", label: "Users", about: "Accounts on this website.", icon: People, view: Users }] },
-  { name: "Website", tabs: [
-    { id: "scripts", label: "Scripts", about: "Add scripts, set their status and plan premieres.", icon: Code2, view: Scripts },
-    { id: "announcements", label: "Announcements", about: "News for the home page and the loader.", icon: Megaphone, view: Announcements },
-    { id: "checkpoints", label: "Checkpoints", about: "The links people finish to get a key.", icon: Route, view: Checkpoints },
-    { id: "settings", label: "Settings", about: "Colours, protection and links.", icon: Gear, view: SiteSettings }] },
-];
+const VIEWS: Record<string, () => ReactNode> = { stats: Overview, activity: Activity, tickets: Tickets, keys: Keys, users: Users, requests: Requests, scripts: Scripts, announcements: Announcements, checkpoints: Checkpoints, settings: SiteSettings };
 const must = (error: { message: string } | null) => { if (error) throw new Error(error.message); };
 
 export default function Admin() {
   const { tab = "stats" } = useParams();
   const { profile } = useApp();
-  const groups = GROUPS.map((g) => ({ ...g, tabs: g.tabs.filter((t) => t.staff || profile!.role === "admin") })).filter((g) => g.tabs.length);
+  const groups = adminTabs(profile!.role === "admin");
   const current = groups.flatMap((g) => g.tabs).find((t) => t.id === tab);
   useTitle(current ? `${current.label}, admin` : "Admin");
   if (!current) return <Navigate to="/admin" replace />;
+  const View = VIEWS[current.id];
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8">
       <nav aria-label="Admin" className="panel p-3 max-lg:grid max-lg:grid-cols-3 max-lg:gap-1 sm:max-lg:grid-cols-5 lg:sticky lg:top-24">
@@ -44,13 +32,13 @@ export default function Admin() {
           <div key={g.name} className="max-lg:contents lg:not-first:mt-5">
             <p className="mb-1.5 px-3 text-sm text-faint max-lg:hidden">{g.name}</p>
             {g.tabs.map(({ id, label, icon: Icon }) => (
-              <NavLink key={id} to={id === "stats" ? "/admin" : `/admin/${id}`} end className={({ isActive }) => `flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-medium transition-colors max-lg:flex-col max-lg:gap-1 max-lg:px-1 max-lg:text-center max-lg:text-xs ${isActive ? "bg-brand text-onbrand" : "text-mute hover:bg-white/[0.06] hover:text-ink"}`}>
+              <NavLink key={id} to={adminPath(id)} end className={({ isActive }) => `flex items-center gap-2.5 rounded-xl px-3 py-2.5 font-medium transition-colors max-lg:flex-col max-lg:gap-1 max-lg:px-1 max-lg:text-center max-lg:text-xs ${isActive ? "bg-brand text-onbrand" : "text-mute hover:bg-white/[0.06] hover:text-ink"}`}>
                 <Icon size={18} aria-hidden="true" className="shrink-0" />{label}</NavLink>))}
           </div>))}
       </nav>
       <div className="min-w-0">
         <header className="mb-6"><h1 className="text-3xl font-semibold sm:text-4xl">{current.label}</h1><p className="mt-1.5 text-mute">{current.about}</p></header>
-        <current.view />
+        <View />
       </div>
     </div>
   );
@@ -78,11 +66,13 @@ function Tile({ icon: Icon, value, label, more }: { icon: LucideIcon; value: num
 function Attention({ stats, scripts }: { stats: Stats; scripts: Script[] }) {
   const { settings } = useApp();
   const links = useLoad(() => run<{ enabled: boolean }[]>(supabase.from("checkpoints").select("enabled")));
+  const wanted = useLoad(() => rpc<GameRequest[]>("admin_requests")).data?.filter((r) => r.status === "waiting").length ?? 0;
   const names = (s: State) => scripts.filter((x) => x.state === s && !isPremiere(x)).map((x) => x.name).join(", ");
   const list = ([
     [settings?.maintenance, "Maintenance mode is on, so no loader works", "/admin/settings"],
     [links.data && !links.data.some((c) => c.enabled), "No checkpoint is on, so nobody can get a key", "/admin/checkpoints"],
     [stats.tickets > 0, `${stats.tickets} open ${stats.tickets === 1 ? "ticket" : "tickets"} to answer`, "/admin/tickets"],
+    [wanted > 0, `${wanted} suggested ${wanted === 1 ? "game" : "games"} to check`, "/admin/requests"],
     [names("offline"), `Offline: ${names("offline")}`, "/admin/scripts"],
     [names("updating"), `Marked as updating: ${names("updating")}`, "/admin/scripts"],
     [settings && !settings.discord_url, "Add your Discord link, players do not see it yet", "/admin/settings"],
@@ -256,6 +246,27 @@ function Users() {
       </li>;
     })}</ul>; }}</Loaded>
   </>;
+}
+
+// ------------------------------------------------------------------ game votes
+const REQUEST: Record<GameRequest["status"], string> = { waiting: "To check", open: "Voting now", planned: "In the works", done: "Added", rejected: "Rejected" };
+function Requests() {
+  const load = useLoad(() => rpc<GameRequest[]>("admin_requests"));
+  const { act, busy } = useAction();
+  const [show, setShow] = useState<GameRequest["status"]>("waiting");
+  const set = (r: GameRequest, status: GameRequest["status"], name = r.name) => act(async () => { await rpc("admin_request_set", { p_id: r.id, p_name: name, p_status: status }); await load.reload(); }, `${name}: ${REQUEST[status]}`);
+  return <div className="space-y-4">
+    <Choices label="Show" options={(Object.keys(REQUEST) as GameRequest["status"][]).map((k) => [k, REQUEST[k], (load.data ?? []).filter((r) => r.status === k).length] as [GameRequest["status"], string, number])} value={show} onChange={setShow} />
+    <Loaded load={load}>{(all) => { const list = all.filter((r) => r.status === show); return list.length === 0 ? <Empty title="Nothing here">{show === "waiting" && "New suggestions from players show up here."}</Empty> : <ul className="panel divide-y divide-line">{list.map((r) => (
+      <li key={r.id} className="flex flex-wrap items-center gap-4 p-4 sm:p-5"><GamePicture r={r} className="w-28 shrink-0 rounded-lg" />
+        <span className="mr-auto min-w-0"><span className="block break-words font-medium">{r.name}</span><span className="text-sm text-mute">{r.votes} {r.votes === 1 ? "vote" : "votes"}, sent {ago(r.created_at)}</span>
+          <a href={`https://www.roblox.com/games/${r.place_id}`} target="_blank" rel="noreferrer" className="flex items-center gap-1.5 text-sm text-link"><ExternalLink size={13} aria-hidden="true" />Open the game</a></span>
+        <span className="flex flex-wrap gap-2">
+          <Button kind="ghost" small busy={busy} onClick={() => { const name = prompt("Name of the game", r.name)?.trim(); if (name) void set(r, r.status, name); }}>Rename</Button>
+          {r.status === "waiting" ? <><Button small busy={busy} onClick={() => set(r, "open")}>Accept</Button><Button kind="danger" small busy={busy} onClick={() => set(r, "rejected")}>Reject</Button></>
+            : <select aria-label={`Status of ${r.name}`} className="field w-40! py-2!" disabled={busy} value={r.status} onChange={(e) => set(r, e.target.value as GameRequest["status"])}>{(Object.keys(REQUEST) as GameRequest["status"][]).filter((k) => k !== "waiting").map((k) => <option key={k} value={k}>{REQUEST[k]}</option>)}</select>}</span>
+      </li>))}</ul>; }}</Loaded>
+  </div>;
 }
 
 // ------------------------------------------------------------------ keys

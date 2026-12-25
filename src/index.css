@@ -66,18 +66,17 @@
   &[data-full="true"] { background: radial-gradient(min(62rem, 95vw) 36rem at 50% 27rem, var(--glow), color-mix(in oklab, var(--glow) 38%, transparent) 40%, transparent 74%); }
 }
 
-/* the fan of game covers on the home page */
-.fan { display: flex; justify-content: center; }
-.fan > a { position: relative; flex: none; width: min(29%, 21rem); margin-inline: -3.2%; transition: transform 0.25s; border-radius: 1.15rem; transform: var(--t); z-index: var(--z); }
-.fan > a:nth-child(1) { --t: rotate(-9deg) translateY(3rem) scale(0.86); --z: 0; }
-.fan > a:nth-child(2) { --t: rotate(-4.5deg) translateY(0.9rem) scale(0.95); --z: 1; }
-.fan > a:nth-child(3) { --t: scale(1.1); --z: 2; }
-.fan > a:nth-child(4) { --t: rotate(4.5deg) translateY(0.9rem) scale(0.95); --z: 1; }
-.fan > a:nth-child(5) { --t: rotate(9deg) translateY(3rem) scale(0.86); --z: 0; }
-.fan > a:hover, .fan > a:focus-visible { transform: var(--t) translateY(-0.7rem); z-index: 3; }
-@media (max-width: 640px) { .fan > a { width: 46%; margin-inline: -11.5%; } }
+/* the big game picture on the home page melts into the panel */
+.stage { mask-image: linear-gradient(0deg, transparent, #000 45%); }
+@media (min-width: 1024px) { .stage { mask-image: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.75) 38%, #000 62%); } }
+.appear { animation: appear 0.6s ease-out both; }
+.fill { animation: fill linear both; }
+@keyframes appear { from { opacity: 0; } }
+@keyframes fill { from { transform: scaleX(0); } }
+/* the place in the ranking */
+.rank { font-size: 7.5rem; font-weight: 700; line-height: 0.8; letter-spacing: -0.08em; color: transparent; -webkit-text-stroke: 2px color-mix(in oklab, var(--brand) 75%, transparent); }
 
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .fan > a { transition: none; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .appear, .fill { animation: none; } }
 
 /* solid brand areas carry the gradient */
 .bg-brand { background-image: var(--blue); }
@@ -95,3 +94,6 @@
 @keyframes pop { from { transform: scale(0.4); opacity: 0; } }
 @keyframes spark { 0% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateY(-4.2rem) scale(0.3); } }
 @media (prefers-reduced-motion: reduce) { .burst, .burst > i { animation: none; } }
+
+/* the left side of the key panel */
+.rail { background: radial-gradient(26rem 22rem at 0% 0%, color-mix(in oklab, var(--sheen) 75%, transparent), transparent 75%), linear-gradient(180deg, var(--glow), color-mix(in oklab, var(--glow) 35%, var(--panel))); }
