@@ -1,5 +1,6 @@
 // NEXUS SCRIPTS loader API (Supabase Edge Function, all GET):
 //   /api/health                              platform status for the website
+//   /api/ui?s=menu|keywindow                 NEXUSHUB UI for the loader
 //   /api/loader[?s=slug]                     the Lua loader itself
 //   /api/find?place=&universe=[&s=slug]      which script fits this game
 //   /api/news                                the global announcement, or null
@@ -18,6 +19,7 @@
 //   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
+import { UI } from "./ui.ts";
 import { puzzle } from "./captcha.ts";
 import { avatars, findPlayer } from "./avatars.ts";
 import { covers } from "./covers.ts";
@@ -66,6 +68,10 @@ Deno.serve(async (req) => {
       const slug = q("s").replace(/[^a-z0-9-]/g, "");
       const lua = LOADER.replace("__API__", () => PUBLIC_API).replace("__SLUG__", () => slug);
       return new Response(lua, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
+    }
+
+    if (route === "ui") {
+      return new Response(UI[q("s")] ?? "error('No such menu')", { headers: { ...headers, "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=300" } });
     }
 
     const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha");

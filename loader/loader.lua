@@ -1,7 +1,8 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v13
+	NEXUS SCRIPTS loader  v14
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
-	- WindUI key window; keys are checked by the website's server
+	- key window and menus: NEXUSHUB UI (loader/ui); keys are checked by the website's server
+	- every script gets the NEXUSHUB menu, also the ones written for scriptnow UI
 	- shows the announcement from Admin > Announcements, also while playing
 	- loads the PC or mobile version, and reloads itself after a teleport
 
@@ -12,13 +13,13 @@ local API  = "__API__"
 local SLUG = "__SLUG__" -- empty: pick the script by game
 
 local CONFIG = {
-	version       = "v13",
+	version       = "v14",
 	tries         = 3,    -- download attempts before giving up
 	newsEvery     = 600,  -- seconds between checks for a new announcement
 	newsStays     = 20,   -- seconds the announcement stays on screen
 	oncePerServer = true, -- block a second load on the same server
-	windui        = "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
-	icon          = "rocket",
+	keyFile       = "nexus_scripts_key", -- saved key: workspace/NexusHub/<this>.txt
+	discord       = "dc.gg/nexsushub",
 }
 
 -- ---------------------------------------------------------------------------
@@ -208,76 +209,155 @@ local function watchNews()
 end
 
 -- ---------------------------------------------------------------------------
--- key window; returns the accepted key, or nil if the window could not open
+-- NEXUSHUB UI, served by the website: "menu" for the scripts, "keywindow" for the key
+-- (from the website's fast file host first, then from the API)
+local function library(name, site)
+	local problem
+	for _, url in ipairs({ tostring(site or "") .. "/ui/" .. name .. ".lua", API .. "/ui?s=" .. name }) do
+		local source, reason = fetch(url)
+		local compiled
+		if source then
+			compiled, reason = loadstring(source)
+		end
+		if compiled then
+			local ok, result = pcall(compiled)
+			if ok and type(result) == "table" then
+				return result
+			end
+			reason = result
+		end
+		problem = tostring(reason)
+	end
+	return nil, problem
+end
+
+local function savedKey()
+	local key
+	pcall(function()
+		key = readfile("NexusHub/" .. CONFIG.keyFile .. ".txt")
+	end)
+	if not key or key == "" then
+		-- key saved by the previous version of this loader
+		pcall(function()
+			for _, path in ipairs(listfiles("NexusScripts")) do
+				if string.sub(path, -4) == ".key" then
+					key = readfile(path)
+				end
+			end
+		end)
+	end
+	return key and (string.gsub(key, "%s", "")) or ""
+end
+
+-- returns the accepted key, the server's answer and the open window (nil when a
+-- saved key was used); nil if the player closed the window
 local function askKey(found, device, rid, rname, exec)
-	local source, reason = fetch(CONFIG.windui)
-	local compiled = source and loadstring(source)
-	if not compiled then
-		notify("Key window failed to load: " .. tostring(reason or "bad file"))
-		return nil
-	end
-	local ok, WindUI = pcall(compiled)
-	if not ok then
-		notify("Key window error: " .. tostring(WindUI))
-		return nil
+	local answer
+	local function check(key)
+		local result = api("check", { key = key, device = device, rid = rid, rname = rname, exec = exec })
+		if result.ok then
+			answer = result
+		end
+		return result.ok == true, result.ok and "Key accepted." or tostring(result.error or "Invalid key")
 	end
 
-	local accepted
-	WindUI.Services.nexusscripts = {
-		Name = "NEXUS SCRIPTS",
-		Icon = "shield-check",
-		Args = {},
-		New = function()
-			return {
-				Verify = function(key)
-					local result = api("check", {
-						key = tostring(key), device = device, rid = rid, rname = rname, exec = exec,
-					})
-					if result.ok then
-						accepted = tostring(key)
-						return true, "Key valid"
-					end
-					return false, result.error or "Invalid key"
-				end,
-				Copy = function()
-					-- a personal link: the key it gives is already locked to this device
-					local link = tostring(found.site or "") .. "/key"
-					local started = api("key/start", { device = device, rid = rid, rname = rname })
-					if started.ok then
-						link = link .. "?s=" .. started.token
-					end
-					if setclipboard then
-						setclipboard(link)
-					end
-					return link
-				end,
-			}
+	local old = savedKey()
+	local note
+	if old ~= "" then
+		local good, text = check(old)
+		if good then
+			return old, answer
+		end
+		note = text
+	end
+
+	local lib, reason = library("keywindow", found.site)
+	if not lib then
+		notify("Key window failed to load: " .. tostring(reason))
+		return nil
+	end
+	local accepted, closed
+	local window = lib:CreateLoader({
+		Game = found.name, Version = CONFIG.version, KeyFile = CONFIG.keyFile, SaveKey = true,
+		Desc = "Get a key, paste it below and press Continue.",
+		Discord = "https://" .. CONFIG.discord, Website = found.site,
+		OnGetKey = function()
+			-- a personal link: the key it gives is already locked to this device
+			local link = tostring(found.site or "") .. "/key"
+			local started = api("key/start", { device = device, rid = rid, rname = rname })
+			if started.ok then
+				link = link .. "?s=" .. started.token
+			end
+			return link
 		end,
-	}
-
-	-- waits here until the key is accepted; a saved key is checked on its own
-	local Window = WindUI:CreateWindow({
-		Title = "NEXUS SCRIPTS", Icon = CONFIG.icon, Author = found.name,
-		Folder = "NexusScripts", Theme = "Dark", Transparent = true, Resizable = true,
-		KeySystem = {
-			Note = "Get a key, then paste it here. It works on this device only.",
-			SaveKey = true,
-			API = { {
-				Title = "Get key",
-				Desc  = "Click to copy link",
-				Icon  = "key-round",
-				Type  = "nexusscripts",
-			} },
-		},
+		OnCheckKey = function(key)
+			return check(key)
+		end,
+		-- stays on the loading page until boot() has started the script
+		OnLoad = function(self, key)
+			accepted = key
+			while not self.scriptReady and not self.dead do
+				task.wait(0.1)
+			end
+		end,
+		OnClose = function()
+			closed = true
+		end,
 	})
-	while not accepted do
+	if note then
+		window:SetKey(old)
+		window:SetStatus(note, "bad")
+	end
+	while not accepted and not closed do
 		task.wait(0.1)
 	end
-	task.wait(0.5)
-	pcall(function()
-		Window:Destroy()
-	end)
-	return accepted
+	return accepted, answer, window
+end
+
+-- ---------------------------------------------------------------------------
+-- Scripts load their menu from scriptnow.net. The link is swapped while the script
+-- starts, so it opens NEXUSHUB UI instead; the script's own file is not changed.
+local MENU_CALL = "loadstring%s*%(%s*game%s*:%s*HttpGet%s*%(%s*[\"']https://scriptnow%.net/ui/v1[^\"']*[\"'][^%)]*%)%s*%)%s*%(%s*%)"
+
+local function withOurMenu(code)
+	return (string.gsub(code, MENU_CALL, "((getgenv and getgenv() or _G).NexusHubUI)"))
+end
+
+local function start(source, site, expires, onClose)
+	local menu, reason = library("menu", site)
+	if not menu then
+		notify("NEXUSHUB menu failed to load: " .. tostring(reason))
+		return loadstring(source)
+	end
+	if expires then
+		env.NexusHubKeyExpires = expires
+	end
+	env.NexusHubUI = menu.ForScripts({
+		Discord = CONFIG.discord, KeyExpires = expires, OnClose = onClose,
+	})
+	local chunk, compileError = loadstring(withOurMenu(source))
+	if not chunk then
+		return nil, compileError
+	end
+	-- obfuscated scripts unpack themselves and call loadstring, so that call is watched too
+	local base = getfenv(chunk)
+	local realLoad, realWrite = loadstring, writefile
+	setfenv(chunk, setmetatable({
+		loadstring = function(code, name)
+			if type(code) == "string" then
+				code = withOurMenu(code)
+			end
+			return realLoad(code, name)
+		end,
+		-- the copy a script keeps for rejoining would skip the key; this loader rejoins by itself
+		writefile = realWrite and function(path, content)
+			if type(content) == "string" and string.find(content, MENU_CALL) then
+				content = "-- NEXUS SCRIPTS: started by the loader"
+			end
+			return realWrite(path, content)
+		end,
+	}, { __index = base, __newindex = base }))
+	return chunk
 end
 
 -- ---------------------------------------------------------------------------
@@ -302,35 +382,57 @@ local function boot()
 
 	local device, key = deviceId(), ""
 	local rid, rname, exec = whoIsPlaying()
+	local answer, window
 	if found.needs_key then
-		key = askKey(found, device, rid, rname, exec)
+		key, answer, window = askKey(found, device, rid, rname, exec)
 		if not key then
 			return
 		end
 	end
 	env.SCRIPT_KEY = key
 
+	local function progress(part, text)
+		if window then
+			window:SetProgress(part, text)
+		end
+	end
+	local function fail(text)
+		notify(text)
+		if window then
+			window:Close()
+		end
+	end
+
+	progress(0.25, "Finding the script...")
 	notify("Loading " .. found.name .. " " .. found.version .. "...")
 	local script = api("script", {
 		s = found.slug, key = key, device = device, mobile = isMobile() and "1" or "0",
 		rid = rid, rname = rname, exec = exec,
 	})
 	if not script.ok then
-		notify(tostring(script.error))
+		fail(tostring(script.error))
 		return
 	end
 
+	progress(0.5, "Downloading...")
 	local source, reason = script.code, nil
 	if not source then
 		source, reason = fetch(script.url)
 	end
 	if not source then
-		notify("Download failed: " .. tostring(reason))
+		fail("Download failed: " .. tostring(reason))
 		return
 	end
-	local chunk, compileError = loadstring(source)
+	progress(0.75, "Opening the menu...")
+	local expires
+	if answer then
+		expires = answer.seconds_left and os.time() + answer.seconds_left or "Lifetime"
+	end
+	local chunk, compileError = start(source, found.site, expires, function()
+		env[loadedFlag] = nil -- closed menu: the loader may be run again
+	end)
 	if not chunk then
-		notify("Script error: " .. tostring(compileError))
+		fail("Script error: " .. tostring(compileError))
 		return
 	end
 
@@ -345,8 +447,10 @@ local function boot()
 	local ok, err = pcall(chunk)
 	if not ok then
 		env[loadedFlag] = nil
-		notify("Error: " .. tostring(err))
+		fail("Error: " .. tostring(err))
 		warn("[" .. TAG .. "] " .. tostring(err))
+	elseif window then
+		window.scriptReady = true
 	end
 end
 
