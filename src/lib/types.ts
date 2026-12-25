@@ -7,7 +7,7 @@ export type Look = "navy" | "steel" | "blue";
 export type Settings = {
   site_url: string; discord_url: string; youtube_url: string;
   max_devices: number; streak_for_48h: number; daily_points: number; maintenance: boolean;
-  min_seconds: number; block_vpn: boolean; block_adblock: boolean; captcha: boolean; look: Look;
+  min_seconds: number; block_vpn: boolean; block_adblock: boolean; captcha: boolean; look: Look; key_grace_hours: number;
 };
 export type Profile = {
   id: string; username: string; avatar_url: string | null; bio: string; role: Role; points: number;
@@ -32,7 +32,7 @@ export function until(value: string) {
 export type AccessKey = {
   id: string; key: string; user_id: string | null; hours: number; created_at: string;
   expires_at: string; revoked_at: string | null; last_used_at: string | null; method: Service | "rank" | "admin" | "free";
-  roblox_id: string | null; roblox_name: string | null;
+  roblox_id: string | null; roblox_name: string | null; renewals: number;
 };
 export type Announcement = { id: string; kind: "news" | "update"; title: string; body: string; created_at: string; global: boolean; ends_at: string | null };
 export type Notification = { id: string; title: string; body: string; read_at: string | null; created_at: string };

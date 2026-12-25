@@ -4,7 +4,7 @@ import { Bell, Gift, LayoutDashboard, LifeBuoy, LogOut, Palette, Shield, ShieldC
 import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
 import { ROLE_LABEL, TICKET_LABEL, date, dateTime, keyState, type Announcement, type Notification, type Ticket } from "../../lib/types";
-import { Avatar, Badge, Button, Card, Empty, Field, LinkButton, Loaded, Toggle, useTitle } from "../../components/ui";
+import { Avatar, Badge, Button, Card, Empty, Field, LinkButton, Loaded, Toggle, buttonClass, useTitle } from "../../components/ui";
 import { Thread } from "../../components/Thread";
 import { ActiveKey, KeyChecker, loadKeys } from "../Key";
 import { Password } from "../Auth";
@@ -71,7 +71,8 @@ function Overview() {
           <Card>
             <h2 className="mb-4 text-lg font-semibold">Your key</h2>
             {active ? <ActiveKey k={active} onExpire={load.reload} />
-              : <div className="flex flex-wrap items-center justify-between gap-4"><p className="text-mute">{keys[0] ? `Your last key is ${keyState(keys[0])}.` : "You have no key yet."}</p><LinkButton to="/key" small>Get key</LinkButton></div>}
+              : <div className="flex flex-wrap items-center justify-between gap-4"><div className="min-w-0"><p className="text-mute">{keys[0] ? keyState(keys[0]) === "expired" ? "Your key expired. Renew it before it is deleted and keep the same one." : "Your last key was revoked." : "You have no key yet."}</p>{keys[0] && keyState(keys[0]) === "expired" && <code className="mt-1 block font-mono text-sm [overflow-wrap:anywhere]">{keys[0].key}</code>}</div>
+                {keys[0] && keyState(keys[0]) === "expired" ? <Link to="/key" state={{ renew: keys[0].key }} className={buttonClass("main", true)}>Renew key</Link> : <LinkButton to="/key" small>Get key</LinkButton>}</div>}
             <div className="mt-6 border-t border-line pt-5"><KeyChecker onAttached={load.reload} /></div>
           </Card>
           <Card><h2 className="mb-2 text-lg font-semibold">Recent activity</h2>

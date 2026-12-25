@@ -6,8 +6,8 @@ import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
 import { ExecutorName } from "../../components/Executor";
 import { WorldMap } from "../../components/WorldMap";
-import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Look, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
-import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, useTitle } from "../../components/ui";
+import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, until, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Look, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
+import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, buttonClass, useTitle } from "../../components/ui";
 import { useCovers } from "../../lib/covers";
 import { RobloxAvatar, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
@@ -64,7 +64,7 @@ function useEvery20s(...reload: (() => Promise<void>)[]) {
 }
 
 // ------------------------------------------------------------------ overview
-type Stats = { users: number; users_week: number; active_keys: number; loads: number; pending: number; tickets: number; keys_by_day: { day: string; n: number }[] };
+type Stats = { users: number; users_week: number; active_keys: number; expired_keys: number; loads: number; pending: number; tickets: number; keys_by_day: { day: string; n: number; renewed: number }[] };
 function Tile({ icon: Icon, value, label, more }: { icon: LucideIcon; value: number; label: string; more: string }) {
   return (
     <div className="panel p-5">
@@ -89,7 +89,7 @@ function Overview() {
     return (
       <div className="space-y-5">
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          <Tile icon={KeyRound} value={today} label="Keys today" more={`${s.active_keys} active now`} />
+          <Tile icon={KeyRound} value={today} label="Keys today" more={`${s.active_keys} active, ${s.expired_keys} waiting for renewal`} />
           <Tile icon={Globe2} value={players} label="Players" more={`From ${places.length} ${places.length === 1 ? "country" : "countries"}`} />
           <Tile icon={Play} value={s.loads} label="Script loads" more={`${list?.length ?? 0} scripts online`} />
           <Tile icon={LifeBuoy} value={s.tickets} label="Open tickets" more={`${s.users} ${s.users === 1 ? "member" : "members"}, ${s.users_week} new this week`} />
@@ -97,9 +97,9 @@ function Overview() {
         <Card><h2 className="mb-1 text-lg font-semibold">Players by country</h2>{countries.data ? <WorldMap rows={countries.data} /> : <p className="text-mute">{countries.error || "Loading"}</p>}</Card>
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[repeat(2,minmax(0,1fr))]">
           <div className="space-y-5">
-            <Card><h2 className="mb-5 text-lg font-semibold">Keys, last 14 days</h2>
+            <Card><h2 className="mb-5 text-lg font-semibold">New and renewed keys, last 14 days</h2>
               <ol className="flex h-44 items-end gap-1.5">{s.keys_by_day.map((d) => (
-                <li key={d.day} title={`${date(d.day)}: ${d.n}`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><span className="text-xs text-mute">{d.n || ""}</span><span className={`w-full rounded-md ${d.n ? "bg-brand" : "bg-white/10"}`} style={{ height: `${(d.n / max) * 78}%`, minHeight: 4 }} /><span className="text-xs text-mute">{Number(d.day.slice(8))}</span></li>))}</ol></Card>
+                <li key={d.day} title={`${date(d.day)}: ${d.n - d.renewed} new, ${d.renewed} renewed`} className="flex h-full flex-1 flex-col items-center justify-end gap-1"><span className="text-xs text-mute">{d.n || ""}</span><span className={`w-full rounded-md ${d.n ? "bg-brand" : "bg-white/10"}`} style={{ height: `${(d.n / max) * 78}%`, minHeight: 4 }} /><span className="text-xs text-mute">{Number(d.day.slice(8))}</span></li>))}</ol></Card>
             {profile!.role === "admin" && <Card><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-semibold">Latest activity</h2><NavLink to="/admin/activity" className="text-link">See all</NavLink></div>
               {!uses.data ? <p className="text-mute">{uses.error || "Loading"}</p> : uses.data.length === 0 ? <p className="text-mute">Nobody has started a script yet.</p> : <UseRows rows={uses.data} small />}</Card>}
           </div>
@@ -249,7 +249,9 @@ function Used({ list, covers }: { list: KeyRow["key_scripts"]; covers: Record<st
 }
 
 function Keys() {
-  const load = useLoad(() => run<KeyRow[]>(supabase.from("access_keys").select("*, owner:profiles!access_keys_user_id_fkey(username), key_devices(device, roblox_id, roblox_name, executor, last_seen), key_scripts(device, loads, last_used, script:scripts(name, slug, game_name))").order("created_at", { ascending: false }).limit(100) as never));
+  const load = useLoad(() => run<KeyRow[]>(supabase.from("access_keys").select("*, owner:profiles!access_keys_user_id_fkey(username), key_devices(device, roblox_id, roblox_name, executor, last_seen), key_scripts(device, loads, last_used, script:scripts(name, slug, game_name))").order("created_at", { ascending: false }).limit(500) as never));
+  const { settings } = useApp();
+  const [show, setShow] = useState<"all" | "active" | "expired" | "revoked">("all");
   const avatars = useAvatars((load.data ?? []).flatMap((k) => [k.roblox_id ?? [], ...k.key_devices.map((d) => d.roblox_id ?? [])].flat()));
   const covers = useCovers();
   const [find, setFind] = useState("");
@@ -257,6 +259,7 @@ function Keys() {
   const [f, setF] = useState({ hours: 24, count: 1, username: "" });
   const [made, setMade] = useState<AccessKey[]>([]);
   const create = (e: FormEvent) => { e.preventDefault(); void act(async () => { setMade(await rpc<AccessKey[]>("admin_create_keys", { p_hours: f.hours, p_count: f.count, p_username: f.username })); await load.reload(); }, "Keys created"); };
+  const extend = (k: AccessKey) => act(async () => { await rpc("admin_renew_key", { p_id: k.id, p_hours: 24 }); await load.reload(); }, "24 hours added");
   const revoke = (k: AccessKey) => act(async () => { await rpc("admin_revoke_key", { p_id: k.id }); await load.reload(); }, "Key revoked");
   const resetHwid = (k: AccessKey) => act(async () => { await rpc("admin_reset_hwid", { p_id: k.id }); await load.reload(); }, "HWID reset");
   const banHwid = (k: AccessKey) => confirm("Ban every device this key was used on? The key is revoked too.") && act(async () => { await rpc("admin_ban_hwid", { p_id: k.id }); await Promise.all([load.reload(), bans.reload()]); }, "Device banned");
@@ -272,20 +275,23 @@ function Keys() {
     <Loaded load={load}>{(list) => {
       if (list.length === 0) return <Empty title="No keys yet" />;
       const text = find.trim().toLowerCase();
-      const shown = list.filter((k) => !text || [k.key, k.roblox_name, k.owner?.username, k.method, ...k.key_devices.flatMap((d) => [d.roblox_name, d.executor]), ...k.key_scripts.flatMap((x) => [x.script.name, x.script.game_name])].some((v) => v?.toLowerCase().includes(text)));
+      const shown = list.filter((k) => (show === "all" || keyState(k) === show) && (!text || [k.key, k.roblox_name, k.owner?.username, k.method, ...k.key_devices.flatMap((d) => [d.roblox_name, d.executor]), ...k.key_scripts.flatMap((x) => [x.script.name, x.script.game_name])].some((v) => v?.toLowerCase().includes(text))));
       return <div className="space-y-4">
+        <div role="group" aria-label="Show" className="flex flex-wrap gap-2">{(["all", "active", "expired", "revoked"] as const).map((s) => { const n = s === "all" ? list.length : list.filter((k) => keyState(k) === s).length; return (
+          <button key={s} type="button" aria-pressed={show === s} onClick={() => setShow(s)} className={`${buttonClass(show === s ? "main" : "ghost", true)} capitalize`}>{s}<span className="tabular-nums opacity-70">{n}</span></button>); })}</div>
         <input type="search" aria-label="Search keys" placeholder="Search by player, game, key or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
-        {shown.length === 0 ? <Empty title="Nothing found">Only the 100 newest keys are searched.</Empty> : <ul className="space-y-3">{shown.map((k) => {
+        {shown.length === 0 ? <Empty title="Nothing found">Only the 500 newest keys are searched.</Empty> : <ul className="space-y-3">{shown.map((k) => {
           const state = keyState(k);
           return <li key={k.id} className="panel grid items-center gap-x-6 gap-y-4 p-4 sm:p-5 lg:grid-cols-[15rem_minmax(0,1fr)_auto]">
             <div className="space-y-3">{k.key_devices.length ? k.key_devices.map((d) => <Player key={d.device} k={k} d={d} avatars={avatars} />) : <Player k={k} avatars={avatars} />}</div>
             <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2"><code className="break-all font-mono text-sm">{k.key}</code><Badge tone={state}>{state}</Badge></div>
+              <div className="flex flex-wrap items-center gap-2"><code className="break-all font-mono text-sm">{k.key}</code><Badge tone={state}>{state}</Badge>{k.renewals > 0 && <span className="text-sm text-mute">Renewed {k.renewals === 1 ? "once" : `${k.renewals} times`}</span>}</div>
               <p className="flex items-center gap-2 text-sm">{k.method in SERVICE ? <><ServiceIcon id={k.method as Service} size={20} />{SERVICE[k.method as Service].name}</> : METHOD[k.method as keyof typeof METHOD]}{k.owner && <span className="text-mute">Account: {k.owner.username}</span>}</p>
               <p className="text-sm text-mute">Created {dateTime(k.created_at)}, {state === "active" ? "expires" : "valid until"} {dateTime(k.expires_at)}</p>
+              {state !== "active" && Date.parse(k.expires_at) <= Date.now() && <p className="text-sm text-warn">{state === "expired" ? "Can be renewed, deleted" : "Deleted"} in {until(new Date(Date.parse(k.expires_at) + (settings?.key_grace_hours ?? 24) * 36e5).toISOString())}</p>}
             </div>
             {k.key_scripts.length > 0 && <Used list={k.key_scripts} covers={covers} />}
-            <div className="flex flex-wrap gap-2 lg:justify-end">{state === "active" && k.key_devices.length > 0 && <Button kind="ghost" small busy={busy} onClick={() => resetHwid(k)}>Reset HWID</Button>}{state === "active" && <Button kind="danger" small busy={busy} onClick={() => revoke(k)}>Revoke</Button>}{k.key_devices.length > 0 && <Button kind="danger" small busy={busy} onClick={() => banHwid(k)}>Ban HWID</Button>}</div>
+            <div className="flex flex-wrap gap-2 lg:justify-end">{state !== "revoked" && <Button kind="ghost" small busy={busy} onClick={() => extend(k)}>{state === "active" ? "Add 24h" : "Renew 24h"}</Button>}{state === "active" && k.key_devices.length > 0 && <Button kind="ghost" small busy={busy} onClick={() => resetHwid(k)}>Reset HWID</Button>}{state === "active" && <Button kind="danger" small busy={busy} onClick={() => revoke(k)}>Revoke</Button>}{k.key_devices.length > 0 && <Button kind="danger" small busy={busy} onClick={() => banHwid(k)}>Ban HWID</Button>}</div>
           </li>;
         })}</ul>}
       </div>;
@@ -298,13 +304,19 @@ function Keys() {
 type Use = { device: string; loads: number; last_used: string; script: { name: string; slug: string; game_name: string }; key: { key: string; roblox_id: string | null; roblox_name: string | null; key_devices: Device[] } };
 const loadUses = async (limit: number) => {
   const list = await run<Use[]>(supabase.from("key_scripts").select("device, loads, last_used, script:scripts(name, slug, game_name), key:access_keys(key, roblox_id, roblox_name, key_devices(device, roblox_id, roblox_name, executor, last_seen))").order("last_used", { ascending: false }).limit(limit) as never);
-  return list.map((u) => { const d = u.key.key_devices.find((x) => x.device === u.device); return { ...u, id: d?.roblox_id ?? u.key.roblox_id, name: d?.roblox_name ?? u.key.roblox_name, executor: d?.executor }; });
+  // the same for keys that are already deleted
+  const past = await run<{ key: string; device: string; roblox_id: string | null; roblox_name: string | null; executor: string | null; loads: number; last_used: string; script: Use["script"] }[]>(
+    supabase.from("use_history").select("key, device, roblox_id, roblox_name, executor, loads, last_used, script:scripts(name, slug, game_name)").order("last_used", { ascending: false }).limit(limit) as never);
+  return [
+    ...list.map((u) => { const d = u.key.key_devices.find((x) => x.device === u.device); return { device: u.device, loads: u.loads, last_used: u.last_used, script: u.script, key: u.key.key, id: d?.roblox_id ?? u.key.roblox_id, name: d?.roblox_name ?? u.key.roblox_name, executor: d?.executor }; }),
+    ...past.map(({ roblox_id: id, roblox_name: name, ...u }) => ({ ...u, id, name })),
+  ].sort((a, b) => b.last_used.localeCompare(a.last_used)).slice(0, limit);
 };
 type UseRow = Awaited<ReturnType<typeof loadUses>>[number];
 function UseRows({ rows, small }: { rows: UseRow[]; small?: boolean }) {
   const covers = useCovers();
   const avatars = useAvatars(rows.flatMap((r) => r.id ?? []));
-  const key = (r: UseRow) => r.key.key + r.device + r.script.slug;
+  const key = (r: UseRow) => r.key + r.device + r.script.slug;
   if (small) return (
     <ul className="space-y-4">{rows.map((r) => (
       <li key={key(r)} className="flex items-center gap-3"><RobloxAvatar src={avatars[r.id ?? ""]} name={r.name} />
@@ -326,7 +338,7 @@ function Activity() {
   const [find, setFind] = useState("");
   const text = find.trim().toLowerCase();
   return <Loaded load={load}>{(rows) => {
-    const shown = rows.filter((r) => !text || [r.name, r.executor, r.key.key, r.script.name, r.script.game_name].some((v) => v?.toLowerCase().includes(text)));
+    const shown = rows.filter((r) => !text || [r.name, r.executor, r.key, r.script.name, r.script.game_name].some((v) => v?.toLowerCase().includes(text)));
     return rows.length === 0 ? <Empty title="No activity yet">Players appear here after they start a script.</Empty> : <div className="space-y-4">
       <input type="search" aria-label="Search activity" placeholder="Search by player, script or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
       {shown.length === 0 ? <Empty title="Nothing found" /> : <UseRows rows={shown} />}
@@ -373,14 +385,14 @@ function SettingsForm({ start }: { start: Settings }) {
   const save = (e: FormEvent) => {
     e.preventDefault();
     void act(async () => {
-      const { site_url, discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance, block_vpn, block_adblock, captcha, look } = f;
-      must((await supabase.from("site_settings").update({ site_url: site_url.replace(/\/+$/, ""), discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance, block_vpn, block_adblock, captcha, look }).eq("id", true)).error);
+      const { site_url, discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance, block_vpn, block_adblock, captcha, look, key_grace_hours } = f;
+      must((await supabase.from("site_settings").update({ site_url: site_url.replace(/\/+$/, ""), discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance, block_vpn, block_adblock, captcha, look, key_grace_hours }).eq("id", true)).error);
       if (newKey.trim()) { await rpc("admin_vpn_key", { p_key: newKey }); setNewKey(""); await vpnKey.reload(); }
       await reloadSettings();
     }, "Settings saved");
   };
   const url = (label: string, k: "site_url" | "discord_url" | "youtube_url", hint?: string) => <Field label={label} hint={hint}>{(id) => <input id={id} type="url" className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}</Field>;
-  const num = (label: string, k: "max_devices" | "daily_points", min: number, max: number) => <Field label={label}>{(id) => <input id={id} type="number" required min={min} max={max} className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} />}</Field>;
+  const num = (label: string, k: "max_devices" | "daily_points" | "key_grace_hours", min: number, max: number, hint?: string) => <Field label={label} hint={hint}>{(id) => <input id={id} type="number" required min={min} max={max} className="field" value={f[k]} onChange={(e) => setF({ ...f, [k]: Number(e.target.value) })} />}</Field>;
   const title = (text: string) => <h2 className="text-lg font-semibold">{text}</h2>;
   return <form onSubmit={save} className="space-y-5">
     <Card><fieldset><legend className="mb-4 text-lg font-semibold">Colours of the website</legend>
@@ -400,7 +412,7 @@ function SettingsForm({ start }: { start: Settings }) {
       {url("Website address", "site_url", "“Get key” in the loader copies this address with /key added")}
       <div className="grid gap-4 sm:grid-cols-2">{url("Discord invite", "discord_url")}{url("YouTube channel", "youtube_url")}</div></Card>
     <Card className="space-y-5">{title("Keys and loader")}
-      <div className="grid gap-4 sm:grid-cols-2">{num("Devices per key (HWID)", "max_devices", 1, 10)}{num("Daily points", "daily_points", 0, 1000)}</div>
+      <div className="grid gap-4 sm:grid-cols-2">{num("Devices per key (HWID)", "max_devices", 1, 10)}{num("Daily points", "daily_points", 0, 1000)}{num("Hours to renew an expired key", "key_grace_hours", 1, 720, "After this time the key is deleted by itself")}</div>
       <Toggle label="Maintenance mode" hint="Pauses every loader until you turn it off" on={f.maintenance} onChange={(maintenance) => setF({ ...f, maintenance })} /></Card>
     <Button type="submit" busy={busy}>Save settings</Button></form>;
 }
