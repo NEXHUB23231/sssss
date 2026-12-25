@@ -16,7 +16,7 @@ export function useAvatars(ids: string[]) {
 }
 
 export const RobloxAvatar = ({ src, name, size = 48 }: { src?: string; name?: string | null; size?: number }) => (
-  <span aria-hidden="true" style={{ width: size, height: size }} className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-[#16203a] font-semibold text-white/70">
+  <span aria-hidden="true" style={{ width: size, height: size }} className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-[#232325] font-semibold text-white/70">
     {src ? <img src={src} alt="" width={size} height={size} referrerPolicy="no-referrer" className="size-full object-cover" /> : (name?.[0] ?? "?").toUpperCase()}
   </span>
 );

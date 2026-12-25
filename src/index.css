@@ -8,11 +8,11 @@
   --color-bg: var(--bg);
   --color-panel: var(--panel);
   --color-brand: var(--brand);
-  --color-onbrand: #fff;
-  --color-link: #7fb0ff;
+  --color-onbrand: #0a0a0b;
+  --color-link: #ffffff;
   --color-ink: #ffffff;
-  --color-mute: #a4aec2;
-  --color-faint: #78839a;
+  --color-mute: #a6a6ab;
+  --color-faint: #7e7e84;
   --color-line: rgb(255 255 255 / 0.1);
   --color-line2: rgb(255 255 255 / 0.2);
   --color-ok: #4fe08f;
@@ -20,9 +20,8 @@
   --color-bad: #ff7084;
 }
 
-:root { --bg: #05070d; --panel: #0d121e; --brand: #0059ff; --glow: #0a45c4; color-scheme: dark; }
-:root[data-theme="cobalt"]   { --bg: #020a22; --panel: #0a1638; --glow: #0b57ff; }
-:root[data-theme="graphite"] { --bg: #101113; --panel: #1a1c20; --glow: #3a4150; }
+:root { --bg: #080809; --panel: #131314; --brand: #ececee; --glow: #3d3d41; color-scheme: dark; }
+:root[data-theme="graphite"] { --bg: #161617; --panel: #212123; --glow: #505056; }
 :root[data-compact="true"]   { font-size: 14px; }
 
 @layer base {
@@ -32,8 +31,10 @@
   h1, h2, h3 { @apply font-display; text-wrap: balance; }
   button, [role="button"], summary { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  :focus-visible { outline: 2px solid #7fb0ff; outline-offset: 3px; }
-  ::selection { background: var(--brand); color: #fff; }
+  :focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  ::selection { background: var(--brand); color: var(--color-onbrand); }
+  a.text-link { text-decoration: underline; text-decoration-color: rgb(255 255 255 / 0.4); text-underline-offset: 3px; }
+  a.text-link:hover { text-decoration-color: currentColor; }
   select option { background: var(--panel); }
   summary::-webkit-details-marker { display: none; }
 }

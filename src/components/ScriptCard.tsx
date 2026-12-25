@@ -10,7 +10,7 @@ import { CopyButton } from "./ui";
 export function Cover({ script, className = "", eager }: { script: Script; className?: string; eager?: boolean }) {
   const src = useCovers()[script.slug];
   return (
-    <span className={`grid aspect-video w-full place-items-center overflow-hidden bg-[#16203a] ${className}`}>
+    <span className={`grid aspect-video w-full place-items-center overflow-hidden bg-[#232325] ${className}`}>
       {src ? <img src={src} alt="" width={768} height={432} loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" className="size-full object-cover" />
         : <span className="px-4 text-center text-lg font-semibold text-white/60">{script.game_name || script.name}</span>}
     </span>
@@ -36,7 +36,7 @@ export function ScriptCard({ script: s }: { script: Script }) {
         <Cover script={s} className="rounded-xl" />
         <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium">{s.needs_key ? <><KeyRound size={12} className="text-warn" />Key</> : <span className="text-ok">No key</span>}</span>
         {premiere
-          ? <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-brand px-2.5 py-1 text-xs font-semibold tabular-nums"><CalendarClock size={12} />Premiere in {until(s.release_at!)}</span>
+          ? <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-brand text-onbrand px-2.5 py-1 text-xs font-semibold tabular-nums"><CalendarClock size={12} />Premiere in {until(s.release_at!)}</span>
           : <time dateTime={s.updated_at} className="absolute right-2.5 top-2.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium">Updated {ago(s.updated_at)}</time>}
         {!premiere && <span className="absolute bottom-2.5 left-2.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium"><StateLabel script={s} /></span>}
       </div>

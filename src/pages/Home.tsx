@@ -16,10 +16,10 @@ function News() {
   const n = data?.[0];
   if (!n) return null;
   return (
-    <section aria-label="Announcement" className="mx-auto mb-10 flex max-w-3xl items-start gap-4 rounded-2xl border border-link/45 bg-[#0b1430]/85 p-5 text-left">
-      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand"><Megaphone size={19} aria-hidden="true" /></span>
+    <section aria-label="Announcement" className="mx-auto mb-10 flex max-w-3xl items-start gap-4 rounded-2xl border border-link/45 bg-panel/90 p-5 text-left">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand text-onbrand"><Megaphone size={19} aria-hidden="true" /></span>
       <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-semibold leading-snug">{n.title}</h2>
-        {n.body && <p className="mt-1 whitespace-pre-line break-words text-[#c3cbdb]">{n.body}</p>}
+        {n.body && <p className="mt-1 whitespace-pre-line break-words text-[#c9c9ce]">{n.body}</p>}
         <time dateTime={n.created_at} className="mt-2 block text-sm text-mute">{ago(n.created_at)}</time></div>
     </section>
   );
@@ -43,7 +43,7 @@ function Stats() {
   const n = (v?: number) => v === undefined ? "–" : v.toLocaleString("en-US");
   const items = [[n(stats.data?.scripts), "scripts"], [n(stats.data?.games), "games"], [n(stats.data?.users), stats.data?.users === 1 ? "member" : "members"]];
   return (
-    <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[#c3cbdb]">
+    <ul className="mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[#c9c9ce]">
       <li className="flex items-center gap-2"><span className={`size-2 rounded-full ${health ? dot[health] : "bg-white/40"}`} />{health ? `Key server ${health.toLowerCase()}` : "Checking key server"}</li>
       {items.map(([value, label]) => <li key={label}><strong className="font-semibold text-white">{value}</strong> {label}</li>)}
     </ul>
@@ -85,7 +85,7 @@ export function Home() {
       <News />
       <section className="pt-6 text-center sm:pt-12">
         <h1 className="mx-auto max-w-3xl text-[clamp(2.5rem,6.4vw,4.4rem)] font-semibold leading-[1.04]">One loader for all your games</h1>
-        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-[#c3cbdb]">Paste it once. It finds the Roblox game you are in, checks your key and starts the right script on PC or mobile.</p>
+        <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-[#c9c9ce]">Paste it once. It finds the Roblox game you are in, checks your key and starts the right script on PC or mobile.</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3"><CopyButton text={loaderCode()} label="Copy loader" kind="main" /><LinkButton to="/key" kind="ghost">Get a key</LinkButton></div>
         <Stats />
         {list.length >= 5 && <div className="fan mt-14 pb-16 sm:mt-16">{list.slice(0, 5).map((s) => (
@@ -102,11 +102,11 @@ export function Home() {
       <section className="mt-24">
         <h2 className="text-3xl font-semibold sm:text-4xl">Running in three steps</h2>
         <ol className="panel mt-7 grid divide-line max-md:divide-y md:grid-cols-3 md:divide-x">{STEPS.map(([title, text], i) => (
-          <li key={title} className="p-6 sm:p-7"><span className="grid size-9 place-items-center rounded-full bg-brand font-semibold">{i + 1}</span><h3 className="mt-4 text-xl font-semibold">{title}</h3><p className="mt-2 text-mute">{text}</p></li>))}
+          <li key={title} className="p-6 sm:p-7"><span className="grid size-9 place-items-center rounded-full bg-brand text-onbrand font-semibold">{i + 1}</span><h3 className="mt-4 text-xl font-semibold">{title}</h3><p className="mt-2 text-mute">{text}</p></li>))}
         </ol>
       </section>
       <Questions />
-      {settings?.discord_url && <section className="mt-24 flex flex-wrap items-center justify-between gap-6 rounded-[1.75rem] bg-brand p-8 sm:p-10">
+      {settings?.discord_url && <section className="mt-24 flex flex-wrap items-center justify-between gap-6 rounded-[1.75rem] border border-line2 bg-white/[0.08] p-8 sm:p-10">
         <div><h2 className="text-3xl font-semibold">Join us on Discord</h2><p className="mt-2 text-white/85">New scripts, updates and help from the team.</p></div>
         <a href={settings.discord_url} target="_blank" rel="noreferrer" className={buttonClass()}>Open Discord</a></section>}
     </>
@@ -133,7 +133,7 @@ export function HowItWorks() {
       <ol className="panel mt-6 divide-y divide-line px-6">
         {steps.map(([title, text], i) => (
           <li key={title} className="grid grid-cols-[3.5rem_1fr] py-6">
-            <span className="grid size-9 place-items-center rounded-full bg-brand font-semibold">{i + 1}</span>
+            <span className="grid size-9 place-items-center rounded-full bg-brand text-onbrand font-semibold">{i + 1}</span>
             <div><h2 className="text-xl font-bold">{title}</h2><p className="mt-1.5 text-mute">{text}</p></div>
           </li>
         ))}
