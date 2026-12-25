@@ -1,4 +1,5 @@
 // Roblox profile pictures by user id. Their links expire, so they are looked up here and kept for an hour.
+const USERS = Deno.env.get("ROBLOX_USERS_API") ?? "https://users.roblox.com/v1/usernames/users";
 const saved = new Map<string, { at: number; url: string }>();
 
 export async function avatars(ids: string[]): Promise<Record<string, string>> {
@@ -15,4 +16,16 @@ export async function avatars(ids: string[]): Promise<Record<string, string>> {
     }
   }
   return Object.fromEntries(list.flatMap((id) => saved.has(id) ? [[id, saved.get(id)!.url]] : []));
+}
+
+/** The Roblox account with this name; null when there is none. */
+export async function findPlayer(name: string): Promise<{ id: string; name: string } | null> {
+  if (!/^[A-Za-z0-9_]{3,20}$/.test(name)) return null;
+  const res = await fetch(USERS, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ usernames: [name], excludeBannedUsers: true }), signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) throw new Error(`users.roblox.com: ${res.status}`);
+  const user = (await res.json()).data?.[0];
+  return user?.id ? { id: String(user.id), name: user.name } : null;
 }

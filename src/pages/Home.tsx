@@ -41,7 +41,7 @@ function Questions() {
   const { settings } = useApp();
   const n = settings?.max_devices ?? 1;
   const list = [
-    ["Do I need an account?", "No. You can copy scripts and get keys without one. An account keeps your keys in one place and lets you open support tickets."],
+    ["Do I need an account?", "Not on this site. You only tell us your Roblox username, so the key can be made for you. An account keeps your keys in one place and lets you open support tickets."],
     ["How long does a key last?", "24 or 48 hours, you choose. One key opens every script in the library."],
     ["Can I share my key?", `A key locks to the first ${n === 1 ? "device" : `${n} devices`} it is used on, so it will not work for a friend.`],
     ["What does the loader send?", "Your Roblox name and id, the name of your executor and a scrambled device id. They are stored with your key so it can be locked to you and so support can help."],

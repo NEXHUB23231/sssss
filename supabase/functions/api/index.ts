@@ -4,16 +4,17 @@
 //   /api/find?place=&universe=[&s=slug]      which script fits this game
 //   /api/covers                              game pictures from Roblox, by script slug
 //   /api/avatars?ids=1,2                     Roblox profile pictures by user id
-//   /api/check?key=&device=[&rid=&rname=&exec=]  is the key valid on this device
+//   /api/check?key=&device=[&rid=&rname=&exec=]  is the key valid on this device (rid, the Roblox id, is required)
 //   /api/script?s=&key=&device=&mobile=0|1   the script (only with a valid key)
 //   /api/key/plans                           services and how many checkpoints each needs
-//   /api/key/start[?device=]                 new key session (the loader sends its HWID)
+//   /api/key/start[?device=&rid=&rname=]     new key session (the loader sends its HWID and player)
+//   /api/key/account?s=&name=                the Roblox account the key is for
 //   /api/key/status?s=                       progress, and the key once it is ready
 //   /api/key/open?s=&hours=24|48[&provider=] link of the next checkpoint
 //   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
-import { avatars } from "./avatars.ts";
+import { avatars, findPlayer } from "./avatars.ts";
 import { covers } from "./covers.ts";
 import { linkvertiseProof, lockerLink, workinkProof } from "./providers.ts";
 
@@ -70,6 +71,9 @@ Deno.serve(async (req) => {
       if (!q("key") || !q("rid")) return;
       await db("rpc/loader_seen", { p_key: q("key"), p_device: q("device", 200), p_roblox_id: q("rid"), p_roblox_name: q("rname"), p_executor: q("exec") }).catch((e) => console.error(e));
     };
+    if ((route === "check" || route === "script") && q("key") && !/^[1-9][0-9]{0,19}$/.test(q("rid"))) {
+      return fail("Your Roblox account was not recognised. Run the loader again");
+    }
     if (route === "check") {
       const r = await db("rpc/loader_check", { p_key: q("key"), p_device: q("device", 200) });
       if (r.ok) await seen();
@@ -87,7 +91,16 @@ Deno.serve(async (req) => {
     if (route === "key/status") return json(await db("rpc/key_status", { p_token: q("s") }));
     if (route === "key/start") {
       const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-      return json(await db("rpc/key_start", { p_device: q("device", 200), p_ip: ip }));
+      const r = await db("rpc/key_start", { p_device: q("device", 200), p_ip: ip });
+      if (r.ok && /^[1-9][0-9]{0,19}$/.test(q("rid")) && /^[A-Za-z0-9_]{1,30}$/.test(q("rname"))) {
+        await db("rpc/key_account", { p_token: r.token, p_roblox_id: q("rid"), p_roblox_name: q("rname") });
+      }
+      return json(r);
+    }
+    if (route === "key/account") {
+      const player = await findPlayer(q("name").trim().replace(/^@/, ""));
+      if (!player) return fail("There is no Roblox account with that username");
+      return json(await db("rpc/key_account", { p_token: q("s"), p_roblox_id: player.id, p_roblox_name: player.name }));
     }
     if (route === "key/open") {
       const r = await db("rpc/key_open", { p_token: q("s"), p_hours: Number(q("hours")) || 0, p_provider: q("provider") });

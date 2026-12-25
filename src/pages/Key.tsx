@@ -4,6 +4,7 @@ import { API, rpc, run, supabase } from "../lib/supabase";
 import { useAction, useApp, useLoad, useToast } from "../lib/state";
 import { dateTime, keyState, type AccessKey } from "../lib/types";
 import { SERVICE, ServiceIcon, ServicePicker, checkpoints, choiceClass, type Offer, type Service } from "../components/Service";
+import { RobloxAvatar, useAvatars } from "../components/Roblox";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loading, useTitle } from "../components/ui";
 
 export const loadKeys = (userId: string) =>
@@ -15,8 +16,25 @@ function useNow() {
   return now;
 }
 
+/** The Roblox account a key belongs to. */
+function Account({ id, name, label = "Key for" }: { id: string; name: string | null; label?: string }) {
+  const src = useAvatars([id])[id];
+  return <span className="flex items-center gap-3"><RobloxAvatar src={src} name={name} size={52} /><span><span className="block text-sm text-mute">{label}</span><span className="block font-semibold">{name}</span></span></span>;
+}
+
+function AccountForm({ busy, onFind }: { busy: boolean; onFind: (name: string) => void }) {
+  const [name, setName] = useState("");
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); onFind(name.trim()); }}>
+      <label htmlFor="roblox" className="text-lg font-bold">What is your Roblox username?</label>
+      <p id="roblox-hint" className="mb-3 mt-1 text-mute">The key is made for this account. We never ask for your password.</p>
+      <div className="flex gap-2 max-sm:flex-col"><input id="roblox" aria-describedby="roblox-hint" required minLength={3} maxLength={21} pattern="@?[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or _" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Username, not display name" className="field" value={name} onChange={(e) => setName(e.target.value)} /><Button type="submit" busy={busy}>Find my account</Button></div>
+    </form>
+  );
+}
+
 /** The active key with a live countdown. */
-export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" | "expires_at">; onExpire: () => void }) {
+export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" | "expires_at" | "roblox_id" | "roblox_name">; onExpire: () => void }) {
   const left = Math.max(0, Date.parse(k.expires_at) - useNow());
   const done = left === 0;
   useEffect(() => { if (done) onExpire(); }, [done, onExpire]);
@@ -25,7 +43,7 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Badge tone="active">Active</Badge>
+        {k.roblox_id ? <Account id={k.roblox_id} name={k.roblox_name} /> : <Badge tone="active">Active</Badge>}
         <span className="font-mono text-sm text-mute">Expires {dateTime(k.expires_at)}</span>
       </div>
       <code className="mt-4 block break-all font-mono text-lg font-semibold sm:text-xl">{k.key}</code>
@@ -66,7 +84,7 @@ const STORE = "nexus-key-session";
 const remember = (token: string | null) => { try { token ? localStorage.setItem(STORE, token) : localStorage.removeItem(STORE); } catch { /* private mode */ } };
 const recall = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
 
-type Progress = { service: Service | null; step: number; total: number; hours: number; device: boolean; key: string | null; expires_at: string | null };
+type Progress = { roblox_id: string | null; roblox_name: string | null; service: Service | null; step: number; total: number; hours: number; device: boolean; key: string | null; expires_at: string | null };
 type Plans = { services: Offer[] };
 
 async function ask<T>(route: string, params: Record<string, string> = {}): Promise<T> {
@@ -81,7 +99,7 @@ export function KeyPage() {
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-4xl font-semibold sm:text-5xl">Get your key</h1>
-      <p className="mt-3 max-w-xl text-mute">One key unlocks every script in the library. You do not need an account.</p>
+      <p className="mt-3 max-w-xl text-mute">One key unlocks every script in the library. No sign-up, just your Roblox username.</p>
       <div className="mt-9 space-y-5">
         {profile && profile.role !== "member" ? <VipKeys userId={profile.id} /> : <Checkpoints />}
       </div>
@@ -100,6 +118,7 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   const [error, setError] = useState("");
   const [choice, setChoice] = useState<Service>();
   const [hours, setHours] = useState<24 | 48>(24);
+  const [editing, setEditing] = useState(false);
   const ran = useRef(false);
   const attached = useRef(onAttached);
   attached.current = onAttached;
@@ -141,18 +160,26 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
     if (r.url) window.location.href = r.url;
     else setState(r);
   });
+  const find = (name: string) => act(async () => {
+    const s = token ?? (await ask<{ token: string }>("start")).token;
+    remember(s); setToken(s);
+    setState(await ask<Progress>("account", { s, name }));
+    setEditing(false);
+  });
   const reset = () => { remember(null); setToken(null); setState(undefined); };
 
   if (error) return <Empty title="Keys are not available">{error}</Empty>;
   if (!plans) return <Loading />;
   if (state?.key && state.expires_at) return (
     <Card>
-      <ActiveKey k={{ key: state.key, hours: state.hours, expires_at: state.expires_at }} onExpire={reset} />
+      <ActiveKey k={{ key: state.key, hours: state.hours, expires_at: state.expires_at, roblox_id: state.roblox_id, roblox_name: state.roblox_name }} onExpire={reset} />
       <p className="mt-5 border-t border-line pt-4 text-sm text-mute">{state.device ? "Locked to the device you opened the loader on (HWID)." : "The key locks to the first device you use it on (HWID)."} Paste it into the loader window. This browser remembers it until it expires, other people do not see it.</p>
     </Card>
   );
-  if (state && state.step > 0) return (
+  const known = state?.roblox_id && !editing;
+  if (state && state.step > 0) return !known ? <Card><AccountForm busy={busy} onFind={find} /></Card> : (
     <Card>
+      <div className="mb-6"><Account id={state.roblox_id!} name={state.roblox_name} /></div>
       <p className="font-display text-2xl font-bold">Checkpoint {state.step} of {state.total} done</p>
       <Steps done={state.step} total={state.total} />
       <Button busy={busy} className="w-full" onClick={() => open(state.hours)}>Open checkpoint {state.step + 1}</Button>
@@ -164,6 +191,9 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   return (
     <section className="panel overflow-hidden">
       {state?.device && <p className="border-b border-line px-5 py-3 text-ok sm:px-7">Your device was recognised. The key will work on it right away.</p>}
+      <div className="border-b border-line p-5 sm:p-7">{known
+        ? <div className="flex flex-wrap items-center justify-between gap-3"><Account id={state!.roblox_id!} name={state!.roblox_name} /><Button kind="ghost" small onClick={() => setEditing(true)}>Not you?</Button></div>
+        : <AccountForm busy={busy} onFind={find} />}</div>
       <div className="space-y-8 p-5 sm:p-7">
         <ServicePicker options={plans.services} value={service.id} hours={hours} onChange={setChoice} />
         <fieldset>
@@ -176,8 +206,8 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
         </fieldset>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-line bg-bg/60 p-5 sm:px-7">
-        <p className="flex items-center gap-3"><ServiceIcon id={service.id} size={32} /><span><span className="font-semibold">{checkpoints(steps)} on {SERVICE[service.id].name}</span><span className="block text-sm text-mute">Then you get a {hours}-hour key.</span></span></p>
-        <Button className="max-sm:w-full" busy={busy} onClick={() => open(hours)}>Open {steps > 1 ? "first " : ""}checkpoint</Button>
+        <p className="flex items-center gap-3"><ServiceIcon id={service.id} size={32} /><span><span className="font-semibold">{checkpoints(steps)} on {SERVICE[service.id].name}</span><span className="block text-sm text-mute">{known ? `Then you get a ${hours}-hour key.` : "Add your Roblox username first."}</span></span></p>
+        <Button className="max-sm:w-full" busy={busy} disabled={!known} onClick={() => open(hours)}>Open {steps > 1 ? "first " : ""}checkpoint</Button>
       </div>
     </section>
   );

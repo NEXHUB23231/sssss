@@ -1,11 +1,12 @@
 import { SERVICE, ServiceIcon, type Offer, type Service } from "../../components/Service";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Plus, TriangleAlert } from "lucide-react";
-import { API, rpc, run, supabase } from "../../lib/supabase";
+import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
 import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, type AccessKey, type Announcement, type Role, type Script, type Settings, type Submission, type Ticket } from "../../lib/types";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, useTitle } from "../../components/ui";
+import { RobloxAvatar, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
 
 // The server checks every action again; hiding tabs here is only for convenience.
@@ -180,30 +181,16 @@ type Device = { device: string; roblox_id: string | null; roblox_name: string | 
 type KeyRow = AccessKey & { owner: { username: string } | null; key_devices: Device[] };
 const METHOD = { rank: "Rank, no checkpoints", admin: "Made by admin", free: "Free, before checkpoints" };
 
-/** Roblox profile pictures for the ids in the list. */
-function useAvatars(ids: string[]) {
-  const [map, setMap] = useState<Record<string, string>>({});
-  const list = [...new Set(ids)].sort().join(",");
-  useEffect(() => {
-    if (!list) return;
-    let on = true;
-    const all = list.split(","), parts = Array.from({ length: Math.ceil(all.length / 100) }, (_, i) => all.slice(i * 100, i * 100 + 100));
-    for (const part of parts) fetch(`${API}/avatars?ids=${part}`).then((r) => r.json()).then((d) => on && setMap((m) => ({ ...m, ...d.avatars }))).catch(() => {});
-    return () => { on = false; };
-  }, [list]);
-  return map;
-}
-
-function Player({ d, src }: { d: Device; src?: string }) {
+function Player({ k, d, avatars }: { k: KeyRow; d?: Device; avatars: Record<string, string> }) {
+  const id = d?.roblox_id ?? k.roblox_id, name = d?.roblox_id ? d.roblox_name : k.roblox_name;
   return (
     <div className="flex items-center gap-3">
-      <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-[#16203a] font-semibold text-white/70">
-        {src ? <img src={src} alt="" width={48} height={48} referrerPolicy="no-referrer" className="size-full object-cover" /> : (d.roblox_name?.[0] ?? "?").toUpperCase()}
-      </span>
+      <RobloxAvatar src={avatars[id ?? ""]} name={name} />
       <span className="min-w-0">
-        {d.roblox_id ? <a href={`https://www.roblox.com/users/${d.roblox_id}/profile`} target="_blank" rel="noreferrer" className="block truncate font-medium hover:underline">{d.roblox_name ?? d.roblox_id}</a> : <span className="block font-medium text-mute">Player not known yet</span>}
-        <span className="block truncate text-sm text-mute">{d.executor ?? "Executor not known yet"}</span>
-        <span className="block text-xs text-faint">HWID {d.device.slice(0, 8)}{d.last_seen && `, last used ${ago(d.last_seen)}`}</span>
+        {id ? <a href={`https://www.roblox.com/users/${id}/profile`} target="_blank" rel="noreferrer" className="block truncate font-medium hover:underline">{name ?? id}</a> : <span className="block font-medium text-mute">Player not known yet</span>}
+        <span className="block truncate text-sm text-mute">{d?.executor ?? (d?.last_seen ? "Unknown executor" : "Not used in a game yet")}</span>
+        {d && <span className="block text-xs text-faint">HWID {d.device.slice(0, 8)}{d.last_seen && `, last used ${ago(d.last_seen)}`}</span>}
+        {d?.roblox_id && k.roblox_id && d.roblox_id !== k.roblox_id && <span className="block text-xs text-warn">Key was made for {k.roblox_name}</span>}
       </span>
     </div>
   );
@@ -211,7 +198,7 @@ function Player({ d, src }: { d: Device; src?: string }) {
 
 function Keys() {
   const load = useLoad(() => run<KeyRow[]>(supabase.from("access_keys").select("*, owner:profiles!access_keys_user_id_fkey(username), key_devices(device, roblox_id, roblox_name, executor, last_seen)").order("created_at", { ascending: false }).limit(100) as never));
-  const avatars = useAvatars((load.data ?? []).flatMap((k) => k.key_devices.flatMap((d) => d.roblox_id ?? [])));
+  const avatars = useAvatars((load.data ?? []).flatMap((k) => [k.roblox_id ?? [], ...k.key_devices.map((d) => d.roblox_id ?? [])].flat()));
   const [find, setFind] = useState("");
   const { act, busy } = useAction();
   const [f, setF] = useState({ hours: 24, count: 1, username: "" });
@@ -232,13 +219,13 @@ function Keys() {
     <Loaded load={load}>{(list) => {
       if (list.length === 0) return <Empty title="No keys yet" />;
       const text = find.trim().toLowerCase();
-      const shown = list.filter((k) => !text || [k.key, k.owner?.username, k.method, ...k.key_devices.flatMap((d) => [d.roblox_name, d.executor])].some((v) => v?.toLowerCase().includes(text)));
+      const shown = list.filter((k) => !text || [k.key, k.roblox_name, k.owner?.username, k.method, ...k.key_devices.flatMap((d) => [d.roblox_name, d.executor])].some((v) => v?.toLowerCase().includes(text)));
       return <div className="space-y-4">
         <input type="search" aria-label="Search keys" placeholder="Search by player, key or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
         {shown.length === 0 ? <Empty title="Nothing found">Only the 100 newest keys are searched.</Empty> : <ul className="space-y-3">{shown.map((k) => {
           const state = keyState(k);
           return <li key={k.id} className="panel grid items-center gap-x-6 gap-y-4 p-4 sm:p-5 lg:grid-cols-[15rem_minmax(0,1fr)_auto]">
-            <div className="space-y-3">{k.key_devices.length ? k.key_devices.map((d) => <Player key={d.device} d={d} src={avatars[d.roblox_id ?? ""]} />) : <p className="text-mute">Not used yet</p>}</div>
+            <div className="space-y-3">{k.key_devices.length ? k.key_devices.map((d) => <Player key={d.device} k={k} d={d} avatars={avatars} />) : <Player k={k} avatars={avatars} />}</div>
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2"><code className="break-all font-mono text-sm">{k.key}</code><Badge tone={state}>{state}</Badge></div>
               <p className="flex items-center gap-2 text-sm">{k.method in SERVICE ? <><ServiceIcon id={k.method as Service} size={20} />{SERVICE[k.method as Service].name}</> : METHOD[k.method as keyof typeof METHOD]}{k.owner && <span className="text-mute">Account: {k.owner.username}</span>}</p>

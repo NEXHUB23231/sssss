@@ -20,6 +20,7 @@ export type Script = {
 export type AccessKey = {
   id: string; key: string; user_id: string | null; hours: number; created_at: string;
   expires_at: string; revoked_at: string | null; last_used_at: string | null; method: Service | "rank" | "admin" | "free";
+  roblox_id: string | null; roblox_name: string | null;
 };
 export type Submission = {
   id: string; display_name: string; slug: string; version: string; description: string; category: Category;

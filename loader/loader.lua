@@ -1,5 +1,5 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v11
+	NEXUS SCRIPTS loader  v12
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- WindUI key window; keys are checked by the website's server
 	- loads the PC or mobile version, and reloads itself after a teleport
@@ -11,7 +11,7 @@ local API  = "__API__"
 local SLUG = "__SLUG__" -- empty: pick the script by game
 
 local CONFIG = {
-	version       = "v11",
+	version       = "v12",
 	tries         = 3,    -- download attempts before giving up
 	oncePerServer = true, -- block a second load on the same server
 	windui        = "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
@@ -150,7 +150,7 @@ local function askKey(found, device, rid, rname, exec)
 				Copy = function()
 					-- a personal link: the key it gives is already locked to this device
 					local link = tostring(found.site or "") .. "/key"
-					local started = api("key/start", { device = device })
+					local started = api("key/start", { device = device, rid = rid, rname = rname })
 					if started.ok then
 						link = link .. "?s=" .. started.token
 					end
