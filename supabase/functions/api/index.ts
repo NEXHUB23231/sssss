@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
     // who uses the key, for the admin panel; a problem here never stops the player
     const seen = async () => {
       if (!q("key") || !q("rid")) return;
-      await db("rpc/loader_seen", { p_key: q("key"), p_device: q("device", 200), p_roblox_id: q("rid"), p_roblox_name: q("rname"), p_executor: q("exec") }).catch((e) => console.error(e));
+      await db("rpc/loader_seen", { p_key: q("key"), p_device: q("device", 200), p_roblox_id: q("rid"), p_roblox_name: q("rname"), p_executor: q("exec"), p_slug: route === "script" ? q("s") : "" }).catch((e) => console.error(e));
     };
     if ((route === "check" || route === "script") && q("key") && !/^[1-9][0-9]{0,19}$/.test(q("rid"))) {
       return fail("Your Roblox account was not recognised. Run the loader again");
