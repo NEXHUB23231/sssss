@@ -8,25 +8,25 @@
   --color-bg: var(--bg);
   --color-panel: var(--panel);
   --color-brand: var(--brand);
-  --color-onbrand: #ffffff;
-  --color-link: #8fc6ff;
+  --color-onbrand: #06152b;
+  --color-link: #a3d3fa;
   --color-ink: #ffffff;
   --color-mute: #adbddb;
   --color-faint: #8094ba;
-  --color-line: rgb(140 182 255 / 0.17);
-  --color-line2: rgb(140 182 255 / 0.32);
+  --color-line: rgb(150 195 240 / 0.17);
+  --color-line2: rgb(150 195 240 / 0.32);
   --color-ok: #4fe08f;
   --color-warn: #ffc857;
   --color-bad: #ff7084;
 }
 
 :root {
-  --bg: #050d21; --panel: #0c1c3f; --brand: #2272f3; --glow: #1c62ff; color-scheme: dark;
-  --blue: linear-gradient(120deg, #2b80f7, #1a47dd); /* buttons, marks and everything chosen; white text stays readable on it */
-  --beam: linear-gradient(90deg, #64d2ff, #2272f3); /* bars and lines */
-  --page: linear-gradient(180deg, #0a2260, #071536 34rem, #050d21 78rem);
+  --bg: #040a15; --panel: #0a1526; --brand: #8cc5f4; --glow: #15396a; color-scheme: dark;
+  --blue: linear-gradient(120deg, #a6d6fb, #6daeea); /* buttons, marks and everything chosen; dark text on it */
+  --beam: linear-gradient(90deg, #b8e0fc, #5c9cdc); /* bars and lines */
+  --page: linear-gradient(180deg, #0a1a33, #060f1f 36rem, #040a15 80rem);
 }
-:root[data-theme="graphite"] { --bg: #0b1e4d; --panel: #14306d; --page: linear-gradient(180deg, #17439f, #0f2c6c 34rem, #0b1e4d 78rem); }
+:root[data-theme="graphite"] { --bg: #0c1a30; --panel: #142744; --glow: #24538f; --page: linear-gradient(180deg, #1b3a66, #11233f 36rem, #0c1a30 80rem); }
 :root[data-compact="true"]   { font-size: 14px; }
 
 @layer base {
@@ -45,7 +45,7 @@
 }
 
 @utility font-display { letter-spacing: -0.025em; }
-@utility panel { background: linear-gradient(165deg, color-mix(in oklab, var(--panel) 80%, #2f6fe0), var(--panel) 45%, color-mix(in oklab, var(--panel) 72%, var(--bg))); border: 1px solid var(--color-line); border-radius: 1.25rem; }
+@utility panel { background: linear-gradient(165deg, color-mix(in oklab, var(--panel) 80%, #2a5a94), var(--panel) 45%, color-mix(in oklab, var(--panel) 72%, var(--bg))); border: 1px solid var(--color-line); border-radius: 1.25rem; }
 @utility field {
   @apply w-full rounded-xl border border-line2 bg-black/30 px-4 py-2.5 text-ink transition-colors placeholder:text-faint hover:border-white/35 focus:border-link focus:outline-none;
 }

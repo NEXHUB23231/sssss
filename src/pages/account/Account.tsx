@@ -198,7 +198,7 @@ function Security() {
   );
 }
 
-const THEMES = [["nexus", "Deep blue", "#2272f3", "#64d2ff", "#050d21"], ["graphite", "Light blue", "#2272f3", "#64d2ff", "#17439f"]];
+const THEMES = [["nexus", "Dark blue", "#8cc5f4", "#5c9cdc", "#040a15"], ["graphite", "Lighter blue", "#8cc5f4", "#5c9cdc", "#1b3a66"]];
 function Appearance() {
   const { profile, refresh } = useApp();
   const me = profile!;

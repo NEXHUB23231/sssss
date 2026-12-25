@@ -106,7 +106,7 @@ export function Home() {
         </ol>
       </section>
       <Questions />
-      {settings?.discord_url && <section className="mt-24 flex flex-wrap items-center justify-between gap-6 rounded-[1.75rem] border border-line2 bg-brand p-8 sm:p-10">
+      {settings?.discord_url && <section className="mt-24 flex flex-wrap items-center justify-between gap-6 rounded-[1.75rem] border border-line2 bg-white/[0.06] p-8 sm:p-10">
         <div><h2 className="text-3xl font-semibold">Join us on Discord</h2><p className="mt-2 text-white/85">New scripts, updates and help from the team.</p></div>
         <a href={settings.discord_url} target="_blank" rel="noreferrer" className={buttonClass()}>Open Discord</a></section>}
     </>

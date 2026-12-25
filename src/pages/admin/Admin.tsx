@@ -99,7 +99,7 @@ const NEW: Draft = { id: "", name: "", slug: "", description: "", category: "gam
 
 /** A moment as the browser's date field wants it, in the admin's own time. */
 const local = (iso: string | null) => iso ? new Date(Date.parse(iso) - new Date(iso).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "";
-const Picture = ({ src }: { src?: string }) => <span className="h-12 w-[5.4rem] shrink-0 overflow-hidden rounded-lg bg-[#14306b]">{src && <img src={src} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>;
+const Picture = ({ src }: { src?: string }) => <span className="h-12 w-[5.4rem] shrink-0 overflow-hidden rounded-lg bg-[#12233f]">{src && <img src={src} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>;
 function Scripts() {
   const covers = useCovers();
   const setState = (s: Script, state: State) => act(async () => { await rpc("admin_script_state", { p_id: s.id, p_state: state, p_release_at: s.release_at }); await load.reload(); }, `${s.name}: ${STATE_LABEL[state]}`);
@@ -205,7 +205,7 @@ function Used({ list, covers }: { list: KeyRow["key_scripts"]; covers: Record<st
   return (
     <ul aria-label="Scripts used" className="flex flex-wrap gap-x-6 gap-y-3 border-t border-line pt-4 lg:order-last lg:col-span-3">{rows.map((x) => (
       <li key={x.device + x.script.slug} className="flex items-center gap-3">
-        <span className="h-10 w-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-[#14306b]">{covers[x.script.slug] && <img src={covers[x.script.slug]} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>
+        <span className="h-10 w-[4.5rem] shrink-0 overflow-hidden rounded-lg bg-[#12233f]">{covers[x.script.slug] && <img src={covers[x.script.slug]} alt="" referrerPolicy="no-referrer" className="size-full object-cover" />}</span>
         <span><span className="block text-sm font-medium">{x.script.name}</span><span className="block text-xs text-mute">Started {x.loads === 1 ? "once" : `${x.loads} times`}, {x.loads === 1 ? "" : "last "}{ago(x.last_used)}</span></span>
       </li>))}
     </ul>

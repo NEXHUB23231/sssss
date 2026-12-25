@@ -10,7 +10,7 @@ import { CopyButton } from "./ui";
 export function Cover({ script, className = "", eager }: { script: Script; className?: string; eager?: boolean }) {
   const src = useCovers()[script.slug];
   return (
-    <span className={`grid aspect-video w-full place-items-center overflow-hidden bg-[#14306b] ${className}`}>
+    <span className={`grid aspect-video w-full place-items-center overflow-hidden bg-[#12233f] ${className}`}>
       {src ? <img src={src} alt="" width={768} height={432} loading={eager ? "eager" : "lazy"} referrerPolicy="no-referrer" className="size-full object-cover" />
         : <span className="px-4 text-center text-lg font-semibold text-white/60">{script.game_name || script.name}</span>}
     </span>

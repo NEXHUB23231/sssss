@@ -5,7 +5,7 @@ import { useToast } from "../lib/state";
 
 type Kind = "main" | "ghost" | "danger";
 const KIND: Record<Kind, string> = {
-  main: "bg-brand text-white shadow-[0_8px_24px_-8px_#2272f3aa,inset_0_1px_0_#ffffff40] hover:brightness-115",
+  main: "bg-brand text-onbrand hover:brightness-110",
   ghost: "border border-line2 bg-white/[0.07] text-ink hover:bg-white/15",
   danger: "border border-bad/50 text-bad hover:bg-bad/15",
 };
@@ -67,7 +67,7 @@ export function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (
     <button type="button" role="switch" aria-checked={on} onClick={() => onChange(!on)} className="flex w-full items-center justify-between gap-4 py-1 text-left">
       <span><span className="block font-medium">{label}</span>{hint && <span className="text-sm text-mute">{hint}</span>}</span>
       <span className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-white/15"}`}>
-        <span className={`absolute left-1 top-1 size-4 rounded-full bg-white transition-transform ${on ? "translate-x-5" : ""}`} />
+        <span className={`absolute left-1 top-1 size-4 rounded-full transition-transform ${on ? "translate-x-5 bg-onbrand" : "bg-white"}`} />
       </span>
     </button>
   );
