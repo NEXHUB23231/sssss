@@ -1,14 +1,29 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Megaphone } from "lucide-react";
 import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
 import { useApp, useLoad } from "../lib/state";
-import { isPremiere, type Script } from "../lib/types";
+import { ago, isPremiere, type Announcement, type Script } from "../lib/types";
 import { Cover, ScriptGrid } from "../components/ScriptCard";
 import { Card, CopyButton, Empty, LinkButton, Loaded, buttonClass, useTitle } from "../components/ui";
 
 export const loadScripts = () =>
   run<Script[]>(supabase.from("scripts").select().eq("status", "published").order("updated_at", { ascending: false }).limit(1000));
+
+/** The announcement for everyone, set in the admin panel. */
+function News() {
+  const { data } = useLoad(() => run<Announcement[]>(supabase.from("announcements").select().eq("global", true).or("ends_at.is.null,ends_at.gt.now").order("created_at", { ascending: false }).limit(1)));
+  const n = data?.[0];
+  if (!n) return null;
+  return (
+    <section aria-label="Announcement" className="mx-auto mb-10 flex max-w-3xl items-start gap-4 rounded-2xl border border-link/45 bg-[#0b1430]/85 p-5 text-left">
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-brand"><Megaphone size={19} aria-hidden="true" /></span>
+      <div className="min-w-0 flex-1"><h2 className="break-words text-lg font-semibold leading-snug">{n.title}</h2>
+        {n.body && <p className="mt-1 whitespace-pre-line break-words text-[#c3cbdb]">{n.body}</p>}
+        <time dateTime={n.created_at} className="mt-2 block text-sm text-mute">{ago(n.created_at)}</time></div>
+    </section>
+  );
+}
 
 type Health = "Online" | "Maintenance" | "Offline";
 function useHealth() {
@@ -44,8 +59,9 @@ function Questions() {
     ["Do I need an account?", "Not on this site. You only tell us your Roblox username, so the key can be made for you. An account keeps your keys in one place and lets you open support tickets."],
     ["How long does a key last?", "24 or 48 hours, you choose. One key opens every script in the library."],
     ["Can I share my key?", `A key locks to the first ${n === 1 ? "device" : `${n} devices`} it is used on, so it will not work for a friend.`],
-    ["What does the loader send?", "Your Roblox name and id, the name of your executor, the scripts you start and a scrambled device id. They are stored with your key so it can be locked to you and so support can help."],
+    ["What does the loader send?", "Your Roblox name and id, the name of your executor, the scripts you start a scrambled device id and your country. They are stored with your key so it can be locked to you and so support can help."],
     ["Why are there checkpoints?", "They pay for the work on the scripts and keep the keys free."],
+    ...(settings?.block_vpn || settings?.block_adblock ? [["Why can I not use a VPN or an ad blocker?", "The checkpoints do not count with them, so the key page asks you to turn them off first. Your address is checked with proxycheck.io. You can turn them back on once you have your key."]] : []),
     ["What if my game is not listed?", "The loader will tell you that the game is not supported yet. New games are added to the library as they are finished."],
   ];
   return (
@@ -66,6 +82,7 @@ export function Home() {
   const soon = all.filter(isPremiere).sort((a, b) => a.release_at!.localeCompare(b.release_at!));
   return (
     <>
+      <News />
       <section className="pt-6 text-center sm:pt-12">
         <h1 className="mx-auto max-w-3xl text-[clamp(2.5rem,6.4vw,4.4rem)] font-semibold leading-[1.04]">One loader for all your games</h1>
         <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-[#c3cbdb]">Paste it once. It finds the Roblox game you are in, checks your key and starts the right script on PC or mobile.</p>

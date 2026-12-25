@@ -5,7 +5,7 @@ export type Category = "game" | "universal" | "utility";
 export type Settings = {
   site_url: string; discord_url: string; youtube_url: string;
   max_devices: number; streak_for_48h: number; daily_points: number; maintenance: boolean;
-  min_seconds: number;
+  min_seconds: number; block_vpn: boolean; block_adblock: boolean;
 };
 export type Profile = {
   id: string; username: string; avatar_url: string | null; bio: string; role: Role; points: number;
@@ -32,7 +32,7 @@ export type AccessKey = {
   expires_at: string; revoked_at: string | null; last_used_at: string | null; method: Service | "rank" | "admin" | "free";
   roblox_id: string | null; roblox_name: string | null;
 };
-export type Announcement = { id: string; kind: "news" | "update"; title: string; body: string; created_at: string };
+export type Announcement = { id: string; kind: "news" | "update"; title: string; body: string; created_at: string; global: boolean; ends_at: string | null };
 export type Notification = { id: string; title: string; body: string; read_at: string | null; created_at: string };
 export type Ticket = { id: string; user_id: string; category: string; subject: string; status: "open" | "answered" | "closed"; updated_at: string };
 export type TicketMessage = { id: string; author_name: string; from_staff: boolean; body: string; created_at: string };

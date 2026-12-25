@@ -2,11 +2,13 @@
 //   /api/health                              platform status for the website
 //   /api/loader[?s=slug]                     the Lua loader itself
 //   /api/find?place=&universe=[&s=slug]      which script fits this game
+//   /api/news                                the global announcement, or null
 //   /api/covers                              game pictures from Roblox, by script slug
 //   /api/avatars?ids=1,2                     Roblox profile pictures by user id
 //   /api/check?key=&device=[&rid=&rname=&exec=]  is the key valid on this device (rid, the Roblox id, is required)
 //   /api/script?s=&key=&device=&mobile=0|1   the script (only with a valid key)
 //   /api/key/plans                           services and how many checkpoints each needs
+//   /api/key/guard                           must this visitor turn off a VPN or ad blocker first
 //   /api/key/start[?device=&rid=&rname=]     new key session (the loader sends its HWID and player)
 //   /api/key/account?s=&name=                the Roblox account the key is for
 //   /api/key/status?s=                       progress, and the key once it is ready
@@ -16,6 +18,7 @@
 import { LOADER } from "./loader.ts";
 import { avatars, findPlayer } from "./avatars.ts";
 import { covers } from "./covers.ts";
+import { clientIp, country, usesVpn } from "./guard.ts";
 import { linkvertiseProof, lockerLink, workinkProof } from "./providers.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -36,6 +39,17 @@ async function db(path: string, body?: unknown) {
   return res.json();
 }
 
+/** The announcement for everyone; a problem here never stops the loader. */
+async function news() {
+  try {
+    const [n] = await db("announcements?global=is.true&or=(ends_at.is.null,ends_at.gt.now)&order=created_at.desc&limit=1&select=id,title,body");
+    return n ? { id: n.id, title: n.title, body: [...n.body].slice(0, 300).join("") } : null;
+  } catch (e) {
+    console.error(e);
+    return null;
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers });
   if (req.method !== "GET") return fail("Use GET");
@@ -51,7 +65,7 @@ Deno.serve(async (req) => {
       return new Response(lua, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
     }
 
-    const [settings] = await db("site_settings?select=maintenance,site_url");
+    const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock");
     if (route === "health") return json({ ok: true, maintenance: settings.maintenance });
     if (settings.maintenance) return fail("NEXUS SCRIPTS is under maintenance. Try again later");
 
@@ -60,16 +74,22 @@ Deno.serve(async (req) => {
       return Response.json({ ok: true, covers: list }, { headers: { ...headers, "cache-control": "public, max-age=1800" } });
     }
     if (route === "find") {
-      const script = await db("rpc/loader_find", { p_place: q("place"), p_universe: q("universe"), p_slug: q("s") });
-      if (!script) return fail("This game is not supported yet");
-      return json({ ok: true, ...script, site: settings.site_url });
+      const [script, latest] = await Promise.all([db("rpc/loader_find", { p_place: q("place"), p_universe: q("universe"), p_slug: q("s") }), news()]);
+      if (!script) return json({ ok: false, error: "This game is not supported yet", news: latest });
+      return json({ ok: true, ...script, site: settings.site_url, news: latest });
     }
+    if (route === "news") return json({ ok: true, news: await news() });
     if (route === "avatars") return json({ ok: true, avatars: await avatars(q("ids", 2200).split(",")) });
 
+    // players by country, for the map in the admin panel
+    const place = async (id: string) => {
+      if (country(req) && /^[1-9][0-9]{0,19}$/.test(id)) await db("rpc/player_seen", { p_roblox_id: id, p_country: country(req) }).catch((e) => console.error(e));
+    };
     // who uses the key, for the admin panel; a problem here never stops the player
     const seen = async () => {
       if (!q("key") || !q("rid")) return;
       await db("rpc/loader_seen", { p_key: q("key"), p_device: q("device", 200), p_roblox_id: q("rid"), p_roblox_name: q("rname"), p_executor: q("exec"), p_slug: route === "script" ? q("s") : "" }).catch((e) => console.error(e));
+      await place(q("rid"));
     };
     if ((route === "check" || route === "script") && q("key") && !/^[1-9][0-9]{0,19}$/.test(q("rid"))) {
       return fail("Your Roblox account was not recognised. Run the loader again");
@@ -89,9 +109,9 @@ Deno.serve(async (req) => {
 
     if (route === "key/plans") return json(await db("rpc/key_plans", {}));
     if (route === "key/status") return json(await db("rpc/key_status", { p_token: q("s") }));
+    if (route === "key/guard") return json({ ok: true, vpn: settings.block_vpn && await usesVpn(clientIp(req), db), adblock: settings.block_adblock });
     if (route === "key/start") {
-      const ip = (req.headers.get("x-forwarded-for") ?? "").split(",")[0].trim();
-      const r = await db("rpc/key_start", { p_device: q("device", 200), p_ip: ip });
+      const r = await db("rpc/key_start", { p_device: q("device", 200), p_ip: clientIp(req) });
       if (r.ok && /^[1-9][0-9]{0,19}$/.test(q("rid")) && /^[A-Za-z0-9_]{1,30}$/.test(q("rname"))) {
         await db("rpc/key_account", { p_token: r.token, p_roblox_id: q("rid"), p_roblox_name: q("rname") });
       }
@@ -100,9 +120,12 @@ Deno.serve(async (req) => {
     if (route === "key/account") {
       const player = await findPlayer(q("name").trim().replace(/^@/, ""));
       if (!player) return fail("There is no Roblox account with that username");
-      return json(await db("rpc/key_account", { p_token: q("s"), p_roblox_id: player.id, p_roblox_name: player.name }));
+      const r = await db("rpc/key_account", { p_token: q("s"), p_roblox_id: player.id, p_roblox_name: player.name });
+      if (r.ok) await place(String(player.id));
+      return json(r);
     }
     if (route === "key/open") {
+      if (settings.block_vpn && await usesVpn(clientIp(req), db)) return fail("Turn off your VPN or proxy to get a key");
       const r = await db("rpc/key_open", { p_token: q("s"), p_hours: Number(q("hours")) || 0, p_provider: q("provider") });
       if (!r.link) return json(r); // the key, or an error
       const back = `${settings.site_url}/key?s=${q("s")}&pass=${r.pass}`;

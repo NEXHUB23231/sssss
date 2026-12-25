@@ -4,6 +4,7 @@ import { NavLink, Navigate, useParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
+import { WorldMap } from "../../components/WorldMap";
 import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, useTitle } from "../../components/ui";
 import { useCovers } from "../../lib/covers";
@@ -51,7 +52,8 @@ function Statistics() {
   const load = useLoad(() => rpc<Stats>("admin_stats"));
   const scripts = useLoad(() => run<Script[]>(supabase.from("scripts").select().eq("status", "published").order("loads", { ascending: false }).order("name").limit(1000)));
   const covers = useCovers();
-  useEvery20s(load.reload, scripts.reload);
+  const countries = useLoad(() => rpc<{ country: string; n: number }[]>("admin_countries"));
+  useEvery20s(load.reload, scripts.reload, countries.reload);
   const list = scripts.data, top = Math.max(1, ...(list ?? []).map((t) => t.loads));
   return <Loaded load={load}>{(s) => {
     const facts: [string, number][] = [["Users", s.users], ["New this week", s.users_week], ["Active keys", s.active_keys], ["Script loads", s.loads], ["Open tickets", s.tickets]];
@@ -59,6 +61,7 @@ function Statistics() {
     return (
       <div className="space-y-5">
         <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">{facts.map(([k, v]) => <div key={k} className="panel flex flex-col-reverse rounded-2xl p-5"><dt className="text-sm text-mute">{k}</dt><dd className="font-display text-3xl font-bold">{v.toLocaleString("en-US")}</dd></div>)}</dl>
+        <Card><h2 className="mb-1 text-lg font-semibold">Players by country</h2>{countries.data ? <WorldMap rows={countries.data} /> : <p className="text-mute">{countries.error || "Loading"}</p>}</Card>
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[repeat(2,minmax(0,1fr))]">
           <Card><h2 className="mb-5 text-lg font-semibold">Keys generated, last 14 days</h2>
             <ol className="flex h-40 items-end gap-1.5">{s.keys_by_day.map((d) => (
@@ -282,17 +285,27 @@ function Activity() {
 function Announcements() {
   const load = useLoad(() => run<Announcement[]>(supabase.from("announcements").select().order("created_at", { ascending: false }).limit(50)));
   const { act, busy } = useAction();
-  const blank = { kind: "news", title: "", body: "" };
+  const blank = { kind: "news", title: "", body: "", global: true, hours: "24" };
+  const live = (load.data ?? []).find((a) => a.global && (!a.ends_at || Date.parse(a.ends_at) > Date.now()));
+  // one global announcement at a time: a new one replaces the last
+  const clear = async () => must((await supabase.from("announcements").update({ global: false }).eq("global", true)).error);
+  const show = (a: Announcement, on: boolean) => act(async () => { await clear(); if (on) must((await supabase.from("announcements").update({ global: true, ends_at: null }).eq("id", a.id)).error); await load.reload(); }, on ? "Now shown to everyone" : "No longer shown to everyone");
   const [f, setF] = useState(blank);
-  const publish = async (e: FormEvent) => { e.preventDefault(); if (await act(async () => must((await supabase.from("announcements").insert(f)).error), "Announcement published")) { setF(blank); void load.reload(); } };
+  const publish = async (e: FormEvent) => { e.preventDefault(); if (await act(async () => {
+    const { hours, ...rest } = f;
+    if (f.global) await clear();
+    must((await supabase.from("announcements").insert({ ...rest, ends_at: f.global && hours ? new Date(Date.now() + Number(hours) * 36e5).toISOString() : null })).error);
+  }, "Announcement published")) { setF(blank); void load.reload(); } };
   const remove = (a: Announcement) => confirm(`Delete "${a.title}"?`) && act(async () => { must((await supabase.from("announcements").delete().eq("id", a.id)).error); await load.reload(); }, "Announcement deleted");
   return <div className="space-y-5">
     <Card><form onSubmit={publish} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-[12rem_1fr]"><Field label="Type">{(id) => <select id={id} className="field" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="news">News</option><option value="update">Platform update</option></select>}</Field>
         <Field label="Title">{(id) => <input id={id} required minLength={2} maxLength={120} className="field" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />}</Field></div>
       <Field label="Text">{(id) => <textarea id={id} rows={3} maxLength={4000} className="field" value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} />}</Field>
+      <Toggle label="Show to everyone" hint="On the home page and inside the loader. The loader shows the first 300 characters" on={f.global} onChange={(global) => setF({ ...f, global })} />
+      {f.global && <Field label="Show for">{(id) => <select id={id} className="field sm:w-60!" value={f.hours} onChange={(e) => setF({ ...f, hours: e.target.value })}><option value="1">1 hour</option><option value="24">24 hours</option><option value="72">3 days</option><option value="168">7 days</option><option value="">Until I stop it</option></select>}</Field>}
       <Button type="submit" small busy={busy}>Publish announcement</Button></form></Card>
-    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No announcements yet" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((a) => <li key={a.id} className="flex items-center justify-between gap-4 p-5"><span className="min-w-0"><span className="block break-words font-medium">{a.title}</span><span className="text-sm text-mute">{date(a.created_at)}</span></span><Button kind="danger" small busy={busy} onClick={() => remove(a)}>Delete</Button></li>)}</ul>}</Loaded>
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No announcements yet" /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((a) => <li key={a.id} className="flex flex-wrap items-center justify-between gap-4 p-5"><span className="min-w-0"><span className="block break-words font-medium">{a.title}</span><span className="text-sm text-mute">{date(a.created_at)}</span>{a === live && <span className="block text-sm text-ok">Shown to everyone {a.ends_at ? `until ${dateTime(a.ends_at)}` : "until you stop it"}</span>}</span><span className="flex gap-2"><Button kind="ghost" small busy={busy} onClick={() => show(a, a !== live)}>{a === live ? "Stop showing" : "Show to everyone"}</Button><Button kind="danger" small busy={busy} onClick={() => remove(a)}>Delete</Button></span></li>)}</ul>}</Loaded>
   </div>;
 }
 
@@ -301,12 +314,15 @@ function SiteSettings() { const { settings } = useApp(); return settings ? <Sett
 function SettingsForm({ start }: { start: Settings }) {
   const { reloadSettings } = useApp();
   const { act, busy } = useAction();
+  const vpnKey = useLoad(() => rpc<boolean>("admin_vpn_key", { p_key: "" }));
+  const [newKey, setNewKey] = useState("");
   const [f, setF] = useState({ ...start, site_url: start.site_url || location.origin });
   const save = (e: FormEvent) => {
     e.preventDefault();
     void act(async () => {
-      const { site_url, discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance } = f;
-      must((await supabase.from("site_settings").update({ site_url: site_url.replace(/\/+$/, ""), discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance }).eq("id", true)).error);
+      const { site_url, discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance, block_vpn, block_adblock } = f;
+      must((await supabase.from("site_settings").update({ site_url: site_url.replace(/\/+$/, ""), discord_url, youtube_url, max_devices, streak_for_48h, daily_points, maintenance, block_vpn, block_adblock }).eq("id", true)).error);
+      if (newKey.trim()) { await rpc("admin_vpn_key", { p_key: newKey }); setNewKey(""); await vpnKey.reload(); }
       await reloadSettings();
     }, "Settings saved");
   };
@@ -316,6 +332,9 @@ function SettingsForm({ start }: { start: Settings }) {
     {url("Website address", "site_url", "“Get key” in the loader copies this address with /key added")}
     {url("Discord invite", "discord_url")}{url("YouTube channel", "youtube_url")}
     <div className="grid gap-4 sm:grid-cols-2">{num("Devices per key (HWID)", "max_devices", 1, 10)}{num("Daily points", "daily_points", 0, 1000)}</div>
+    <Toggle label="Block VPN and proxy on Get key" hint="Visitors have to turn it off before a checkpoint opens" on={f.block_vpn} onChange={(block_vpn) => setF({ ...f, block_vpn })} />
+    <Toggle label="Block ad blockers on Get key" hint="uBlock, AdBlock, Brave Shields and DNS blockers" on={f.block_adblock} onChange={(block_adblock) => setF({ ...f, block_adblock })} />
+    {f.block_vpn && <Field label="proxycheck.io key (optional)" hint="Free account on proxycheck.io: 1,000 VPN checks a day instead of 100. Over the limit nobody is blocked">{(id) => <input id={id} type="password" autoComplete="off" className="field font-mono" placeholder={vpnKey.data ? "Saved. Type a new one to replace it" : "Not set"} value={newKey} onChange={(e) => setNewKey(e.target.value)} />}</Field>}
     <Toggle label="Maintenance mode" hint="Pauses every loader until you turn it off" on={f.maintenance} onChange={(maintenance) => setF({ ...f, maintenance })} />
     <Button type="submit" busy={busy}>Save settings</Button></form></Card>;
 }

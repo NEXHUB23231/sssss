@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import { hasAdBlocker } from "../lib/adblock";
+import { ShieldAlert } from "lucide-react";
 import { API, rpc, run, supabase } from "../lib/supabase";
 import { useAction, useApp, useLoad, useToast } from "../lib/state";
 import { dateTime, keyState, type AccessKey } from "../lib/types";
@@ -107,6 +109,28 @@ export function KeyPage() {
   );
 }
 
+type Wall = { vpn: boolean; adblock: boolean };
+/** What the visitor has to turn off before a checkpoint opens. The server checks the VPN again on its own. */
+async function findWall(): Promise<Wall | undefined> {
+  const [guard, adblock] = await Promise.all([ask<Wall>("guard"), hasAdBlocker()]);
+  const wall = { vpn: guard.vpn, adblock: guard.adblock && adblock };
+  return wall.vpn || wall.adblock ? wall : undefined;
+}
+function TurnOff({ wall }: { wall: Wall }) {
+  const parts = [
+    wall.vpn && ["Turn off your VPN or proxy", "Disconnect it in its app or in your browser. On a phone, look in the system settings too."],
+    wall.adblock && ["Turn off your ad blocker", "Allow this website in uBlock, AdBlock or Brave Shields, and turn off a DNS that blocks ads. The checkpoint pages need it off too."],
+  ].filter((x) => !!x);
+  return (
+    <Card className="border-warn/50!">
+      <div className="flex items-center gap-3"><ShieldAlert size={28} aria-hidden="true" className="shrink-0 text-warn" /><h2 className="text-2xl font-semibold">Before you get your key</h2></div>
+      <ul className="mt-5 space-y-4">{parts.map(([title, text]) => <li key={title}><h3 className="text-lg font-semibold">{title}</h3><p className="mt-1 text-mute">{text}</p></li>)}</ul>
+      <Button className="mt-6 max-sm:w-full" onClick={() => location.reload()}>I turned it off, check again</Button>
+      <p className="mt-4 text-sm text-mute">Your progress is saved. You can turn it back on once you have your key.</p>
+    </Card>
+  );
+}
+
 function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   const { profile } = useApp();
   const toast = useToast();
@@ -116,6 +140,7 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   const [token, setToken] = useState<string | null>(null);
   const [state, setState] = useState<Progress>();
   const [error, setError] = useState("");
+  const [wall, setWall] = useState<Wall>();
   const [choice, setChoice] = useState<Service>();
   const [hours, setHours] = useState<24 | 48>(24);
   const [editing, setEditing] = useState(false);
@@ -126,6 +151,7 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
   useEffect(() => {
     if (ran.current) return; // a checkpoint return may only be reported once
     ran.current = true;
+    findWall().then(setWall).catch(() => {});
     void (async () => {
       const s = params.get("s") ?? recall(), pass = params.get("pass") ?? "";
       const proof = params.get("token") ?? params.get("hash") ?? "";
@@ -154,6 +180,8 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
 
   const service = plans?.services.find((x) => x.id === choice) ?? plans?.services[0];
   const open = (hours: number) => act(async () => {
+    const now = await findWall();
+    if (now) { setWall(now); return; }
     const s = token ?? (await ask<{ token: string }>("start")).token;
     remember(s); setToken(s);
     const r = await ask<{ url?: string } & Progress>("open", { s, hours: String(hours), provider: service?.id ?? "" });
@@ -176,6 +204,7 @@ function Checkpoints({ onAttached }: { onAttached?: () => void }) {
       <p className="mt-5 border-t border-line pt-4 text-sm text-mute">{state.device ? "Locked to the device you opened the loader on (HWID)." : "The key locks to the first device you use it on (HWID)."} Paste it into the loader window. This browser remembers it until it expires, other people do not see it.</p>
     </Card>
   );
+  if (wall) return <TurnOff wall={wall} />;
   const known = state?.roblox_id && !editing;
   if (state && state.step > 0) return !known ? <Card><AccountForm busy={busy} onFind={find} /></Card> : (
     <Card>

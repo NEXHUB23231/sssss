@@ -1,7 +1,8 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v12
+	NEXUS SCRIPTS loader  v13
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- WindUI key window; keys are checked by the website's server
+	- shows the announcement from Admin > Announcements, also while playing
 	- loads the PC or mobile version, and reloads itself after a teleport
 
 	ADD A GAME: Admin > Scripts on the website. This file does not change.
@@ -11,8 +12,10 @@ local API  = "__API__"
 local SLUG = "__SLUG__" -- empty: pick the script by game
 
 local CONFIG = {
-	version       = "v12",
+	version       = "v13",
 	tries         = 3,    -- download attempts before giving up
+	newsEvery     = 600,  -- seconds between checks for a new announcement
+	newsStays     = 20,   -- seconds the announcement stays on screen
 	oncePerServer = true, -- block a second load on the same server
 	windui        = "https://github.com/Footagesus/WindUI/releases/latest/download/main.lua",
 	icon          = "rocket",
@@ -116,6 +119,95 @@ local function api(route, params)
 end
 
 -- ---------------------------------------------------------------------------
+-- announcement card at the top of the screen; each one is shown once per server
+local function make(class, parent, props)
+	local item = Instance.new(class)
+	for name, value in pairs(props) do
+		item[name] = value
+	end
+	item.Parent = parent
+	return item
+end
+
+local function showNews(news)
+	if type(news) ~= "table" or not news.id then
+		return
+	end
+	local flag = "NexusNews_" .. game.JobId
+	if env[flag] == news.id then
+		return
+	end
+	env[flag] = news.id
+
+	local title, body = tostring(news.title), tostring(news.body or "")
+	local shown = pcall(function()
+		local parent = (gethui and gethui()) or game:GetService("CoreGui")
+		local old = parent:FindFirstChild("NexusNews")
+		if old then
+			old:Destroy()
+		end
+		local gui = make("ScreenGui", nil, { Name = "NexusNews", ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = 9999 })
+		local card = make("Frame", gui, {
+			AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 56), Size = UDim2.new(0.9, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = Color3.fromRGB(13, 17, 28), BorderSizePixel = 0,
+		})
+		make("UISizeConstraint", card, { MaxSize = Vector2.new(440, math.huge) })
+		make("UICorner", card, { CornerRadius = UDim.new(0, 14) })
+		make("UIStroke", card, { Color = Color3.fromRGB(0, 85, 255), Thickness = 1.5 })
+		make("UIPadding", card, {
+			PaddingTop = UDim.new(0, 14), PaddingBottom = UDim.new(0, 16), PaddingLeft = UDim.new(0, 18), PaddingRight = UDim.new(0, 18),
+		})
+		local texts = make("Frame", card, {
+			Size = UDim2.new(1, -36, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+		})
+		make("UIListLayout", texts, { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder })
+		local function line(order, text, size, font, color)
+			make("TextLabel", texts, {
+				LayoutOrder = order, Text = text, TextSize = size, Font = font, TextColor3 = color,
+				Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1,
+				TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left,
+			})
+		end
+		line(1, "NEXUS SCRIPTS", 12, Enum.Font.GothamBold, Color3.fromRGB(90, 145, 255))
+		line(2, title, 18, Enum.Font.GothamBold, Color3.fromRGB(255, 255, 255))
+		if body ~= "" then
+			line(3, body, 14, Enum.Font.Gotham, Color3.fromRGB(195, 203, 219))
+		end
+		local close = make("TextButton", card, {
+			AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 8, 0, -6), Size = UDim2.new(0, 36, 0, 36),
+			BackgroundTransparency = 1, Text = "X", TextSize = 16, Font = Enum.Font.GothamBold, TextColor3 = Color3.fromRGB(195, 203, 219),
+		})
+		close.MouseButton1Click:Connect(function()
+			gui:Destroy()
+		end)
+		gui.Parent = parent
+		task.delay(CONFIG.newsStays, function()
+			gui:Destroy()
+		end)
+	end)
+	if not shown then
+		notify(title .. (body ~= "" and ": " .. body or ""))
+	end
+end
+
+-- keeps looking for a new announcement while the player is in the game
+local function watchNews()
+	if env.NexusNewsWatch == game.JobId then
+		return
+	end
+	env.NexusNewsWatch = game.JobId
+	task.spawn(function()
+		while true do
+			task.wait(CONFIG.newsEvery)
+			local latest = api("news", {})
+			if latest.ok then
+				showNews(latest.news)
+			end
+		end
+	end)
+end
+
+-- ---------------------------------------------------------------------------
 -- key window; returns the accepted key, or nil if the window could not open
 local function askKey(found, device, rid, rname, exec)
 	local source, reason = fetch(CONFIG.windui)
@@ -196,6 +288,7 @@ local function boot()
 
 	local placeId, universeId = idToText(game.PlaceId), idToText(game.GameId)
 	local found = api("find", { place = placeId, universe = universeId, s = SLUG })
+	showNews(found.news)
 	if not found.ok then
 		notify(tostring(found.error) .. " (PlaceId " .. placeId .. ")")
 		return
@@ -247,6 +340,7 @@ local function boot()
 		pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. API .. "/loader" .. '"))()')
 	end
 
+	watchNews()
 	env[loadedFlag] = true
 	local ok, err = pcall(chunk)
 	if not ok then
