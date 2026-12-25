@@ -1,6 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Plus, Search } from "lucide-react";
+import { ArrowLeft, Search } from "lucide-react";
 import { loaderCode, run, supabase } from "../lib/supabase";
 import { useLoad } from "../lib/state";
 import { CATEGORY_LABEL, ago, date, dateTime, isPremiere, until, type Script } from "../lib/types";
@@ -31,10 +31,7 @@ export function Library() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-4xl font-semibold sm:text-5xl">Script library</h1>
-        <LinkButton to="/submit" kind="ghost" small><Plus size={16} />Submit script</LinkButton>
-      </div>
+      <h1 className="text-4xl font-semibold sm:text-5xl">Script library</h1>
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
           <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mute" />

@@ -46,7 +46,6 @@ function Footer() {
       <p className="max-w-md">NEXUS SCRIPTS is an independent project and is not affiliated with Roblox Corporation. Using scripts can break the Roblox Terms of Use, so your account may be at risk.</p>
       <nav aria-label="Footer" className="flex flex-wrap gap-5">
         <Link className="hover:text-ink" to="/scripts">Scripts</Link>
-        <Link className="hover:text-ink" to="/submit">Submit script</Link>
         <Link className="hover:text-ink" to="/account/support">Support</Link>
         {settings?.discord_url && <a className="hover:text-ink" href={settings.discord_url} target="_blank" rel="noreferrer">Discord</a>}
         {settings?.youtube_url && <a className="hover:text-ink" href={settings.youtube_url} target="_blank" rel="noreferrer">YouTube</a>}

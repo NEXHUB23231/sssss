@@ -12,7 +12,6 @@ import { Library, ScriptPage } from "./pages/Scripts";
 import { Forgot, Login, Register, Reset } from "./pages/Auth";
 import { KeyPage } from "./pages/Key";
 import { Community } from "./pages/Community";
-import { Submit } from "./pages/Submit";
 
 const Account = lazy(() => import("./pages/account/Account"));
 const Admin = lazy(() => import("./pages/admin/Admin"));
@@ -55,7 +54,6 @@ const App = () => (
                 <Route path="register" element={<Register />} />
                 <Route path="forgot" element={<Forgot />} />
                 <Route path="reset" element={<Reset />} />
-                <Route path="submit" element={<SignedIn><Submit /></SignedIn>} />
                 <Route path="account/:tab?" element={<SignedIn><Account /></SignedIn>} />
                 <Route path="admin/:tab?" element={<SignedIn staff><Admin /></SignedIn>} />
                 <Route path="*" element={<NotFound />} />

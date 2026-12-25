@@ -1,10 +1,10 @@
 import { SERVICE, ServiceIcon, type Offer, type Service } from "../../components/Service";
 import { useState, type FormEvent } from "react";
 import { NavLink, Navigate, useParams } from "react-router-dom";
-import { Plus, TriangleAlert } from "lucide-react";
+import { Plus } from "lucide-react";
 import { rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
-import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Role, type Script, type Settings, type Submission, type Ticket } from "../../lib/types";
+import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loaded, Modal, Toggle, useTitle } from "../../components/ui";
 import { useCovers } from "../../lib/covers";
 import { RobloxAvatar, useAvatars } from "../../components/Roblox";
@@ -12,7 +12,7 @@ import { Thread } from "../../components/Thread";
 
 // The server checks every action again; hiding tabs here is only for convenience.
 const TABS = [
-  ["stats", "Statistics", Statistics, false], ["submissions", "Submissions", Submissions, false], ["tickets", "Tickets", Tickets, false],
+  ["stats", "Statistics", Statistics, false], ["tickets", "Tickets", Tickets, false],
   ["scripts", "Scripts", Scripts, true], ["users", "Users", Users, true], ["keys", "Keys", Keys, true], ["activity", "Activity", Activity, true],
   ["checkpoints", "Checkpoints", Checkpoints, true],
   ["announcements", "Announcements", Announcements, true], ["settings", "Settings", SiteSettings, true],
@@ -43,7 +43,7 @@ type Stats = { users: number; users_week: number; active_keys: number; loads: nu
 function Statistics() {
   const load = useLoad(() => rpc<Stats>("admin_stats"));
   return <Loaded load={load}>{(s) => {
-    const facts: [string, number][] = [["Users", s.users], ["New this week", s.users_week], ["Active keys", s.active_keys], ["Script loads", s.loads], ["Waiting for review", s.pending], ["Open tickets", s.tickets]];
+    const facts: [string, number][] = [["Users", s.users], ["New this week", s.users_week], ["Active keys", s.active_keys], ["Script loads", s.loads], ["Open tickets", s.tickets]];
     const max = Math.max(1, ...s.keys_by_day.map((d) => d.n)), top = Math.max(1, ...s.top_scripts.map((t) => t.loads));
     return (
       <div className="space-y-5">
@@ -57,35 +57,6 @@ function Statistics() {
         </div>
       </div>);
   }}</Loaded>;
-}
-
-// ------------------------------------------------------------------ submissions
-const FLAGS: [RegExp, string][] = [
-  [/discord(app)?\.com\/api\/webhooks/i, "sends data to a Discord webhook"], [/\.ROBLOSECURITY|GetCookie/i, "touches the Roblox login cookie"],
-  [/\b(http_?request|syn\.request|PostAsync|HttpPost)\b|\brequest\s*\(/i, "sends web requests"], [/loadstring\s*\(/i, "downloads and runs other code"],
-  [/PromptPurchase|PerformPurchase|PromptGamePass/i, "opens Robux purchases"], [/(\\\d{2,3}){20}|(\\x[0-9a-f]{2}){20}|[A-Za-z0-9+/]{400}/i, "looks obfuscated"],
-];
-function Submissions() {
-  const load = useLoad(() => run<Submission[]>(supabase.from("submissions").select().eq("status", "pending").order("created_at").limit(50)));
-  const [open, setOpen] = useState<Submission>();
-  const [note, setNote] = useState("");
-  const { act, busy } = useAction();
-  const review = async (approve: boolean) => {
-    if (await act(() => rpc("review_submission", { p_id: open!.id, p_approve: approve, p_note: note }), approve ? "Published" : "Rejected")) { setOpen(undefined); void load.reload(); }
-  };
-  const flags = open ? FLAGS.filter(([r]) => r.test(open.code)).map(([, t]) => t) : [];
-  return <>
-    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="Nothing to review" /> : (
-      <ul className="panel divide-y divide-line rounded-2xl">{list.map((s) => <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-5"><span><span className="block font-medium">{s.display_name} <span className="text-mute">v{s.version}</span></span><span className="text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {dateTime(s.created_at)}</span></span><Button kind="ghost" small onClick={() => { setNote(""); setOpen(s); }}>Review</Button></li>)}</ul>)}</Loaded>
-    {open && <Modal wide title={`${open.display_name} v${open.version}`} onClose={() => setOpen(undefined)}>
-      <p className="whitespace-pre-wrap break-words text-mute">{open.description}</p>
-      <p className="mt-3 text-sm text-mute">ID <code className="text-ink">{open.slug}</code>{open.place_id && <> · Place <code className="text-ink">{open.place_id}</code></>}</p>
-      {flags.length > 0 && <div className="mt-4 flex gap-3 rounded-xl bg-warn/10 p-4 text-warn"><TriangleAlert className="shrink-0" /><p>This code {flags.join(", ")}. Read it closely before approving.</p></div>}
-      <pre className="my-4 max-h-80 overflow-auto rounded-xl bg-black/40 p-4 font-mono text-sm">{open.code}</pre>
-      <Field label="Note to the author (optional)">{(id) => <textarea id={id} rows={2} maxLength={1000} className="field" value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
-      <div className="mt-4 flex justify-end gap-3"><Button kind="danger" small busy={busy} onClick={() => review(false)}>Reject</Button><Button small busy={busy} onClick={() => review(true)}>Approve and publish</Button></div>
-    </Modal>}
-  </>;
 }
 
 // ------------------------------------------------------------------ tickets

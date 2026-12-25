@@ -32,11 +32,6 @@ export type AccessKey = {
   expires_at: string; revoked_at: string | null; last_used_at: string | null; method: Service | "rank" | "admin" | "free";
   roblox_id: string | null; roblox_name: string | null;
 };
-export type Submission = {
-  id: string; display_name: string; slug: string; version: string; description: string; category: Category;
-  game_name: string; place_id: string | null; code: string; status: "pending" | "approved" | "rejected";
-  review_note: string; created_at: string;
-};
 export type Announcement = { id: string; kind: "news" | "update"; title: string; body: string; created_at: string };
 export type Notification = { id: string; title: string; body: string; read_at: string | null; created_at: string };
 export type Ticket = { id: string; user_id: string; category: string; subject: string; status: "open" | "answered" | "closed"; updated_at: string };
@@ -47,8 +42,6 @@ export const CATEGORY_LABEL: Record<Category, string> = { game: "Game scripts", 
 export const TICKET_LABEL: Record<string, string> = {
   script: "Script not working", key: "Key problem", account: "Account", other: "Something else",
 };
-export const MAX_CODE = 512 * 1024;
-export const bytes = (s: string) => new Blob([s]).size;
 export const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 49);
 export const keyState = (k: AccessKey) => (k.revoked_at ? "revoked" : new Date(k.expires_at) <= new Date() ? "expired" : "active");
 

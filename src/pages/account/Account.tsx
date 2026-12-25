@@ -135,7 +135,7 @@ function Notifications() {
   const loaded = Boolean(load.data);
   // opening the tab marks everything as read; the "New" labels stay until you leave
   useEffect(() => { if (loaded) void rpc("mark_notifications_read").then(refresh, () => {}); }, [loaded, refresh]);
-  return <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No notifications yet">Reviews, support replies and announcements land here.</Empty> : (
+  return <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No notifications yet">Support replies and announcements land here.</Empty> : (
     <ul className="panel divide-y divide-line rounded-2xl">{list.map((n) => (
       <li key={n.id} className="p-5"><div className="flex items-start justify-between gap-4"><p className="font-semibold">{n.title} {n.fresh && <Badge tone="vip">New</Badge>}</p><time className="shrink-0 text-sm text-mute">{dateTime(n.created_at)}</time></div>{n.body && <p className="mt-1 whitespace-pre-wrap break-words text-mute">{n.body}</p>}</li>))}</ul>)}</Loaded>;
 }
