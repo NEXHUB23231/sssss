@@ -168,6 +168,9 @@ details[open]::details-content { height: auto; opacity: 1; }
 .goldfill { color: #1c1505; background: linear-gradient(120deg, #e2ac36, #ffe096); }
 .goldkey { position: absolute; right: -6px; bottom: -4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; color: #1c1505; background: linear-gradient(120deg, #e2ac36, #ffe096); box-shadow: 0 0 0 2px var(--color-panel, #0b1120); }
 .gold { --gold: #e2ac36; --gold2: #ffe096; border-color: color-mix(in srgb, var(--gold) 45%, transparent); background-image: radial-gradient(70% 90% at 0% 0%, color-mix(in srgb, var(--gold) 13%, transparent), transparent 70%); }
+.goldcard { border-width: 1.5px; border-color: color-mix(in srgb, var(--gold) 70%, transparent); }
+.goldcard:hover { border-color: var(--gold); }
+.goldtab { border-color: #e2ac36; color: #ffe096; }
 .goldtext { color: #ecc067; }
 .plan { display: block; cursor: pointer; border-radius: 1rem; border: 2px solid var(--color-line2); padding: 1rem 1.15rem; transition: border-color .2s, background-color .2s, transform .15s; }
 .plan:hover { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }

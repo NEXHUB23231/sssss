@@ -1,5 +1,5 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v18  (free and Premium: the website fills in TIER)
+	NEXUS SCRIPTS loader  v19  (free and Premium: the website fills in TIER)
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- key window and menus: NEXUSHUB UI (loader/ui); keys are checked by the website's server
 	- every script gets the NEXUSHUB menu, also the ones written for scriptnow UI
@@ -15,7 +15,7 @@ local SLUG = "__SLUG__" -- empty: pick the script by game
 local PREMIUM = "__TIER__" == "premium" -- the Premium loader takes Premium keys only
 
 local CONFIG = {
-	version       = "v18",
+	version       = "v19",
 	tries         = 3,    -- download attempts before giving up
 	newsEvery     = 600,  -- seconds between checks for an announcement or a new version
 	newsStays     = 20,   -- seconds the announcement stays on screen
@@ -249,12 +249,18 @@ local function openMenu(site)
 	return menus[name], reason
 end
 
-local function savedKey()
+local function savedKey(file, vip)
 	local key
 	pcall(function()
-		key = readfile("NexusHub/" .. CONFIG.keyFile .. ".txt")
+		key = readfile("NexusHub/" .. file .. ".txt")
 	end)
-	if (not key or key == "") and not PREMIUM then
+	if (not key or key == "") and vip then
+		-- a Premium key that was pasted into the normal loader; a free key stays where it is
+		pcall(function()
+			local other = readfile("NexusHub/nexus_scripts_key.txt")
+			key = string.find(other, "^%s*NEXUS%-PREMIUM") and other or nil
+		end)
+	elseif not key or key == "" then
 		-- key saved by the previous version of this loader
 		pcall(function()
 			for _, path in ipairs(listfiles("NexusScripts")) do
@@ -271,9 +277,11 @@ end
 -- saved key was used); nil if the player closed the window
 local function askKey(found, device, rid, rname, exec)
 	local answer
+	local vip = PREMIUM or found.premium == true -- a Premium script asks for a Premium key in every loader
+	local file = vip and "nexus_premium_key" or CONFIG.keyFile
 	local function check(key)
 		local result = api("check", { key = key, device = device, rid = rid, rname = rname, exec = exec })
-		if result.ok and PREMIUM and not result.premium then
+		if result.ok and vip and not result.premium then
 			return false, "This is a free key. Get Premium on our website"
 		end
 		if result.ok then
@@ -283,7 +291,7 @@ local function askKey(found, device, rid, rname, exec)
 			result.ok and (result.seconds_left and os.time() + result.seconds_left or "Lifetime") or nil
 	end
 
-	local old = savedKey()
+	local old = savedKey(file, vip)
 	local note
 	if old ~= "" then
 		local good, text = check(old)
@@ -293,13 +301,13 @@ local function askKey(found, device, rid, rname, exec)
 		note = text
 		if not string.find(text, "No connection", 1, true) then
 			pcall(function()
-				delfile("NexusHub/" .. CONFIG.keyFile .. ".txt") -- saved again once it works
+				delfile("NexusHub/" .. file .. ".txt") -- saved again once it works
 			end)
 		end
 	end
 
 	local lib, reason
-	if PREMIUM then
+	if vip then
 		lib, reason = library("premium", found.site)
 		menus.premium = lib
 	end
@@ -312,14 +320,14 @@ local function askKey(found, device, rid, rname, exec)
 	end
 	local accepted, closed
 	local window = lib:CreateLoader({
-		Game = found.name, GameVersion = "v" .. found.version, Version = CONFIG.version, KeyFile = CONFIG.keyFile, SaveKey = true,
-		OnTrial = PREMIUM and found.trial and function()
+		Game = found.name, GameVersion = "v" .. found.version, Version = CONFIG.version, KeyFile = file, SaveKey = true,
+		OnTrial = vip and found.trial and function()
 			local trial = api("trial/start", { device = device, rid = rid, rname = rname })
 			return trial.ok and trial.key or nil, tostring(trial.error)
 		end or nil,
 		Status = note, Discord = "https://" .. CONFIG.discord, Website = found.site,
 		OnGetKey = function()
-			if PREMIUM then
+			if vip then
 				return tostring(found.site or "") .. "/shop", "Open it in your browser to get Premium."
 			end
 			-- a personal link: the key it gives is already locked to this device
@@ -448,7 +456,7 @@ local function listOf(text, titles)
 end
 
 local function find()
-	return api("find", { place = idToText(game.PlaceId), universe = idToText(game.GameId), s = SLUG })
+	return api("find", { place = idToText(game.PlaceId), universe = idToText(game.GameId), s = SLUG, tier = PREMIUM and "premium" or nil })
 end
 
 local launch

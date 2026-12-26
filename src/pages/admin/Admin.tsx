@@ -11,6 +11,7 @@ import { WorldMap } from "../../components/WorldMap";
 import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, until, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Look, type Plan, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
 import { Avatar, Badge, Button, Card, Choices, CopyButton, Count, Empty, Field, Loaded, Modal, Toggle, buttonClass, useTitle } from "../../components/ui";
 import { useCovers } from "../../lib/covers";
+import { PremiumTag } from "../../components/ScriptCard";
 import { RobloxAvatar, isPremiumKey, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
 
@@ -155,8 +156,8 @@ function Tickets() {
 
 // ------------------------------------------------------------------ scripts
 type Source = { pc_code: string | null; pc_url: string | null; mobile_code: string | null; mobile_url: string | null };
-type Draft = { id: string; name: string; slug: string; description: string; category: string; game_name: string; place_ids: string; universe_id: string; version: string; needs_key: boolean; status: string; state: State; release_at: string; changes: string; pc_code: string; pc_url: string; mobile_code: string; mobile_url: string };
-const NEW: Draft = { id: "", name: "", slug: "", description: "", category: "game", game_name: "", place_ids: "", universe_id: "", version: "1.0", needs_key: true, status: "published", state: "working", release_at: "", changes: "", pc_code: "", pc_url: "", mobile_code: "", mobile_url: "" };
+type Draft = { id: string; name: string; slug: string; description: string; category: string; game_name: string; place_ids: string; universe_id: string; version: string; needs_key: boolean; premium: boolean; status: string; state: State; release_at: string; changes: string; pc_code: string; pc_url: string; mobile_code: string; mobile_url: string };
+const NEW: Draft = { id: "", name: "", slug: "", description: "", category: "game", game_name: "", place_ids: "", universe_id: "", version: "1.0", needs_key: true, premium: false, status: "published", state: "working", release_at: "", changes: "", pc_code: "", pc_url: "", mobile_code: "", mobile_url: "" };
 
 /** A moment as the browser's date field wants it, in the admin's own time. */
 const local = (iso: string | null) => iso ? new Date(Date.parse(iso) - new Date(iso).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "";
@@ -164,6 +165,7 @@ const Picture = ({ src }: { src?: string }) => <span className="h-12 w-[5.4rem] 
 function Scripts() {
   const covers = useCovers();
   const setState = (s: Script, state: State) => act(async () => { await rpc("admin_script_state", { p_id: s.id, p_state: state, p_release_at: s.release_at }); await load.reload(); }, `${s.name}: ${STATE_LABEL[state]}`);
+  const setPremium = (s: Script) => act(async () => { await rpc("admin_script_premium", { p_id: s.id, p_on: !s.premium }); await load.reload(); }, `${s.name}: ${s.premium ? "Free" : "Premium"}`);
   const load = useLoad(() => run<Script[]>(supabase.from("scripts").select().order("updated_at", { ascending: false }).limit(1000)));
   const [params, setParams] = useSearchParams();
   const [draft, setDraft] = useState<Draft | undefined>(() => (params.has("new") ? NEW : undefined));
@@ -180,8 +182,8 @@ function Scripts() {
     <div className="mb-4 flex gap-3 max-sm:flex-col"><input type="search" aria-label="Search scripts" placeholder="Search by name or game" className="field" value={find} onChange={(e) => setFind(e.target.value)} /><Button onClick={() => setDraft(NEW)}><Plus size={16} />Add script</Button></div>
     <div className="mb-4"><Choices label="Show" options={([["all", "All", load.data?.length ?? 0], ["working", "Working", count("working")], ["updating", "Updating", count("updating")], ["offline", "Offline", count("offline")], ["premiere", "Premieres", count("premiere")], ["draft", "Drafts", count("draft")]] as [typeof show, string, number][]).filter(([k, , n]) => k === "all" || n > 0 || k === show)} value={show} onChange={setShow} /></div>
     <Loaded load={load}>{(every) => { const list = every.filter((s) => (show === "all" || kind(s) === show) && `${s.name} ${s.game_name}`.toLowerCase().includes(find.trim().toLowerCase())); return list.length === 0 ? <Empty title={every.length ? "Nothing found" : "No scripts yet"} /> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((s) => (
-      <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"><span className="flex min-w-0 items-center gap-4"><Picture src={covers[s.slug]} /><span className="min-w-0"><span className="font-medium">{s.name}</span> <span className="text-mute">v{s.version}</span> {s.status === "draft" && <Badge tone="draft">Draft</Badge>}{isPremiere(s) && <Badge tone="premiere">Premiere {dateTime(s.release_at!)}</Badge>}<span className="block text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {s.loads} {s.loads === 1 ? "load" : "loads"}, {s.last_used_at ? `last used ${ago(s.last_used_at)}` : "not used yet"}</span></span></span>
-        <span className="flex flex-wrap items-center gap-2"><select aria-label={`Status of ${s.name}`} className="field w-36! py-2!" disabled={busy} value={s.state} onChange={(e) => setState(s, e.target.value as State)}>{Object.entries(STATE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><Button kind="ghost" small busy={busy} onClick={() => edit(s)}>Edit</Button><Button kind="danger" small busy={busy} onClick={() => remove(s)}>Delete</Button></span></li>))}</ul>; }}</Loaded>
+      <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5"><span className="flex min-w-0 items-center gap-4"><Picture src={covers[s.slug]} /><span className="min-w-0"><span className="font-medium">{s.name}</span> <span className="text-mute">v{s.version}</span> {s.premium && <PremiumTag />} {s.status === "draft" && <Badge tone="draft">Draft</Badge>}{isPremiere(s) && <Badge tone="premiere">Premiere {dateTime(s.release_at!)}</Badge>}<span className="block text-sm text-mute">{s.game_name || CATEGORY_LABEL[s.category]}, {s.loads} {s.loads === 1 ? "load" : "loads"}, {s.last_used_at ? `last used ${ago(s.last_used_at)}` : "not used yet"}</span></span></span>
+        <span className="flex flex-wrap items-center gap-2"><select aria-label={`Status of ${s.name}`} className="field w-36! py-2!" disabled={busy} value={s.state} onChange={(e) => setState(s, e.target.value as State)}>{Object.entries(STATE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select><Button kind="ghost" small busy={busy} onClick={() => setPremium(s)}>{s.premium ? "Make free" : "Make Premium"}</Button><Button kind="ghost" small busy={busy} onClick={() => edit(s)}>Edit</Button><Button kind="danger" small busy={busy} onClick={() => remove(s)}>Delete</Button></span></li>))}</ul>; }}</Loaded>
     {draft && <Modal wide title={draft.id ? "Edit script" : "Add script"} onClose={() => setDraft(undefined)}><ScriptForm start={draft} onSaved={() => { setDraft(undefined); void load.reload(); }} /></Modal>}
   </>;
 }
@@ -196,6 +198,7 @@ function ScriptForm({ start, onSaved }: { start: Draft; onSaved: () => void }) {
       const id = await rpc<string>("admin_save_script", { p: { ...f, place_ids: f.place_ids.split(/[\s,]+/).filter(Boolean) } });
       await rpc("admin_script_state", { p_id: id, p_state: f.state, p_release_at: f.release_at ? new Date(f.release_at).toISOString() : null });
       await rpc("admin_script_changes", { p_id: id, p_changes: f.changes });
+      await rpc("admin_script_premium", { p_id: id, p_on: f.premium });
     }, "Script saved")) onSaved();
   };
   const text = (label: string, k: keyof Draft, extra: object = {}, hint?: string) => <Field label={label} hint={hint}>{(id) => <input id={id} className="field" value={f[k] as string} onChange={set(k)} {...extra} />}</Field>;
@@ -214,7 +217,7 @@ function ScriptForm({ start, onSaved }: { start: Draft; onSaved: () => void }) {
       <Field label="Visibility">{(id) => <select id={id} className="field" value={f.status} onChange={set("status")}><option value="published">Published</option><option value="draft">Draft, hidden</option></select>}</Field>
       <div className="sm:col-span-2"><Field label="Description">{(id) => <textarea id={id} rows={3} maxLength={4000} className="field" value={f.description} onChange={set("description")} />}</Field></div>
       <div className="sm:col-span-2"><Field label="What's new" hint="One change per line, for example: Fixed: auto roll. Raise the version above and players get an update window in the game">{(id) => <textarea id={id} rows={3} maxLength={2000} className="field" value={f.changes} onChange={set("changes")} />}</Field></div>
-      <div className="sm:col-span-2"><Toggle label="Requires a key" on={f.needs_key} onChange={(needs_key) => setF({ ...f, needs_key })} /></div>
+      <div className="space-y-5 sm:col-span-2"><Toggle label="Premium script" hint="Only a Premium key starts it. It stands first on the Scripts page, and joins the most played list from 100 loads" on={f.premium} onChange={(premium) => setF({ ...f, premium })} /><Toggle label="Requires a key" on={f.needs_key} onChange={(needs_key) => setF({ ...f, needs_key })} /></div>
       <p className="rounded-xl bg-brand/10 p-4 text-sm sm:col-span-2">Pasted code is handed out only with a valid key. A link to a public repo can be opened by anyone who finds it. If both are filled in, the code is used.</p>
       {code("PC code", "pc_code")}
       <div className="sm:col-span-2">{text("PC link", "pc_url", { type: "url" })}</div>

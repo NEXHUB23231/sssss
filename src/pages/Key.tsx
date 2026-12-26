@@ -99,7 +99,7 @@ function way({ name, done, total, hours, service, renew, ready }: { name: string
     { title: "Your account", note: name ?? "Your Roblox username", state: name ? "done" : "now" },
     { title: "Length", note: name && (done > 0 || ready) ? hours === 0 ? "Lifetime" : `${hours} hours` : "24 or 48 hours", state: !name ? "later" : done > 0 || ready ? "done" : "now" },
     ...Array.from({ length: total }, (_, i): Step => ({ title: total > 1 ? `Checkpoint ${i + 1}` : "Checkpoint", note: ready || i < done ? "Done" : i === done && done > 0 ? "Next" : "Waiting", state: ready || i < done ? "done" : i === done && done > 0 && name ? "now" : "later", service: service ?? undefined })),
-    { title: renew ? "More time" : "Your key", note: ready ? "Ready to use" : renew ? "On the same key" : "Opens every script", state: ready ? "done" : "later" },
+    { title: renew ? "More time" : "Your key", note: ready ? "Ready to use" : renew ? "On the same key" : "Opens every free script", state: ready ? "done" : "later" },
   ];
 }
 
@@ -129,7 +129,7 @@ function Trouble() {
 /** Something to use the new key in. */
 function PlayNow() {
   const { data } = useLoad(loadScripts);
-  const list = (data ?? []).filter((x) => x.state === "working" && x.place_ids.length > 0 && !(x.release_at && Date.parse(x.release_at) > Date.now())).sort((a, b) => b.loads - a.loads).slice(0, 4);
+  const list = (data ?? []).filter((x) => x.state === "working" && !x.premium && x.place_ids.length > 0 && !(x.release_at && Date.parse(x.release_at) > Date.now())).sort((a, b) => b.loads - a.loads).slice(0, 4);
   if (!list.length) return null;
   return (
     <section className="mt-12"><h2 className="text-2xl font-semibold">Use it in these games</h2>
@@ -200,7 +200,7 @@ export function KeyPage() {
   const { profile } = useApp();
   return (
     <div>
-      <PageHead title="Get your key">One key opens every script in the library. You need no account here, just your Roblox username.</PageHead>
+      <PageHead title="Get your key">One key opens every free script in the library. You need no account here, just your Roblox username.</PageHead>
       <div className="space-y-5">
         {profile && profile.role !== "member" ? <VipKeys userId={profile.id} /> : <Checkpoints />}
       </div>

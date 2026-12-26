@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, KeyRound, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Gem, KeyRound, Pause, Play } from "lucide-react";
 import { loaderCode } from "../lib/supabase";
 import { useCovers } from "../lib/covers";
 import { isPremiere, until, type Script } from "../lib/types";
@@ -28,7 +28,7 @@ export function Spotlight({ scripts }: { scripts: Script[] }) {
           <p className="font-medium">{premiere ? <>Premiere in <span className="tabular-nums">{until(s.release_at!)}</span></> : <StateLabel script={s} />}</p>
           <h1 className="mt-3 text-4xl font-semibold leading-[1.02] sm:text-6xl"><Link to={`/scripts/${s.slug}`} className="hover:underline hover:decoration-2 hover:underline-offset-8">{s.name}</Link></h1>
           <p className="mt-4 text-lg text-white/85">{s.loads > 0 ? `Started ${s.loads.toLocaleString("en-US")} ${s.loads === 1 ? "time" : "times"}. ` : ""}Works on PC and mobile with one loader.</p>
-          <div className="mt-7 flex flex-wrap gap-3"><CopyButton text={loaderCode(s)} label="Copy loader" kind="main" className="max-sm:w-full" /><LinkButton to="/key" kind="ghost" className="bg-black/40! max-sm:w-full"><KeyRound size={17} aria-hidden="true" />Get key</LinkButton></div>
+          <div className="mt-7 flex flex-wrap gap-3"><CopyButton text={loaderCode(s)} label="Copy loader" kind="main" className="max-sm:w-full" />{s.premium ? <LinkButton to="/shop" kind="ghost" className="bg-black/40! max-sm:w-full"><Gem size={17} aria-hidden="true" />Get Premium</LinkButton> : <LinkButton to="/key" kind="ghost" className="bg-black/40! max-sm:w-full"><KeyRound size={17} aria-hidden="true" />Get key</LinkButton>}</div>
         </div>
       </div>
       <div className="mt-3 flex items-center gap-3">

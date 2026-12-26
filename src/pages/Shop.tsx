@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Bell, ExternalLink, EyeOff, Gauge, Gem, Zap, type LucideIcon } from "lucide-react";
+import { Bell, ExternalLink, EyeOff, Gauge, Gem, Lock, Zap, type LucideIcon } from "lucide-react";
 import { API, premiumLoader, rpc, run, supabase } from "../lib/supabase";
 import { dateTime, type Plan } from "../lib/types";
 import { useAction, useApp, useLoad } from "../lib/state";
 import { RobloxAvatar, useAvatars } from "../components/Roblox";
+import { loadScripts } from "./Home";
 import { ActiveKey } from "./Key";
 import { Badge, Button, Card, CopyButton, Field, LinkButton, Loaded, PageHead, buttonClass, useTitle } from "../components/ui";
 
@@ -20,6 +21,7 @@ const answer = async (route: string, params: Record<string, string>) => {
 
 const perks: [LucideIcon, string, string][] = [
   [Zap, "No checkpoints", "One key for every script. No ads, no waiting."],
+  [Lock, "Premium scripts", "Scripts that open only with a Premium key."],
   [Gem, "Premium menu", "A different, bigger menu made only for Premium: seven colours, six backgrounds, quick search, pinned options and saved profiles."],
   [Gauge, "FPS boost and full bright", "Turn off effects and dark places. A wider view too."],
   [EyeOff, "Hide my name", "For videos and streams, in the menu and above your head."],
@@ -31,6 +33,7 @@ export function Shop() {
   useTitle("Premium");
   const { settings } = useApp();
   const plans = useLoad(() => run<Plan[]>(supabase.from("premium_plans").select().order("position")));
+  const scripts = useLoad(loadScripts);
   const [picked, setPicked] = useState("month");
   const [order, setOrder] = useState<Order>();
   const [buying, setBuying] = useState(false);
@@ -57,7 +60,7 @@ export function Shop() {
                 <span className="block text-lg font-semibold">{p.name}</span><span className="mt-1 block text-mute">{priceOf(p) ? `${p.price.toLocaleString("en-US")} Robux` : "Coming soon"}</span></label>))}</div></fieldset>
           <button type="button" className="goldbtn mt-6 w-full" disabled={!ready || (buying && !order) || (!!order && order.status !== "done")} onClick={() => { setOrder(undefined); setBuying(true); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{ready ? `Get Premium for ${plan.name === "Lifetime" ? "life" : plan.name}` : "Opens soon"}</button>
           <p className="mt-4 text-sm text-mute">Already have Premium? A new plan is added to the time you have left, on the same key.</p></div>}</Loaded>
-        <ul className="space-y-5 border-line p-6 max-lg:border-t sm:p-9 lg:border-l">{perks.map(([Icon, title, text]) => <li key={title} className="flex gap-4"><Icon size={22} className="goldtext mt-0.5 shrink-0" aria-hidden="true" /><span><span className="block font-semibold">{title}</span><span className="mt-0.5 block text-mute">{text}</span></span></li>)}</ul>
+        <ul className="space-y-5 border-line p-6 max-lg:border-t sm:p-9 lg:border-l">{perks.filter(([, title]) => title !== "Premium scripts" || scripts.data?.some((x) => x.premium)).map(([Icon, title, text]) => <li key={title} className="flex gap-4"><Icon size={22} className="goldtext mt-0.5 shrink-0" aria-hidden="true" /><span><span className="block font-semibold">{title}</span><span className="mt-0.5 block text-mute">{text}</span></span></li>)}</ul>
       </div>
       {settings?.trial_on && <Trial />}
       <Card className="mt-5"><h2 className="text-xl font-semibold">Premium loader</h2>
@@ -65,7 +68,7 @@ export function Shop() {
         <code className="block rounded-2xl border border-line2 bg-black/40 p-4 font-mono text-sm [overflow-wrap:anywhere]">{premiumLoader}</code>
         <CopyButton text={premiumLoader} label="Copy Premium loader" className="mt-4" /></Card>
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
-        <Card className="flex flex-col"><h2 className="text-lg font-semibold">Free key</h2><p className="mb-5 mt-2 text-mute">Every script for 24 or 48 hours. You do a few checkpoints each time.</p><LinkButton to="/key" kind="ghost" className="mt-auto self-start">Get a free key</LinkButton></Card>
+        <Card className="flex flex-col"><h2 className="text-lg font-semibold">Free key</h2><p className="mb-5 mt-2 text-mute">Every free script for 24 or 48 hours. You do a few checkpoints each time.</p><LinkButton to="/key" kind="ghost" className="mt-auto self-start">Get a free key</LinkButton></Card>
         <Card className="text-mute"><h2 className="mb-2 text-lg font-semibold text-ink">Before you buy</h2>
           <p>One key works on one device. Lifetime means for as long as NEXUS SCRIPTS is running. Games change, so a script can stop working until it is updated. Using scripts can break the Roblox Terms of Use, so your account may be at risk. Need help? <Link to="/account/support" className="text-link hover:underline">Write to support</Link>.</p></Card></div>
     </>

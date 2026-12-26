@@ -3,7 +3,7 @@
 //   /api/ui?s=menu|premium|keywindow|premiere|update  NEXUSHUB UI for the loader
 //   /api/loader[?s=slug]                     the Lua loader itself
 //   /api/premium[?s=slug]                    the same loader for Premium keys
-//   /api/find?place=&universe=[&s=slug]      which script fits this game
+//   /api/find?place=&universe=[&s=slug&tier=premium]  which script fits this game
 //   /api/news                                the global announcement, or null
 //   /api/covers                              game pictures from Roblox, by script slug
 //   /api/avatars?ids=1,2                     Roblox profile pictures by user id
@@ -92,7 +92,7 @@ Deno.serve(async (req) => {
       return Response.json({ ok: true, covers: list }, { headers: { ...headers, "cache-control": "public, max-age=1800" } });
     }
     if (route === "find") {
-      const [script, latest] = await Promise.all([db("rpc/loader_find", { p_place: q("place"), p_universe: q("universe"), p_slug: q("s") }), news()]);
+      const [script, latest] = await Promise.all([db("rpc/loader_find", { p_place: q("place"), p_universe: q("universe"), p_slug: q("s"), p_premium: q("tier") === "premium" }), news()]);
       if (!script) return json({ ok: false, error: "This game is not supported yet", news: latest });
       return json({ ok: true, ...script, trial: settings.trial_on, site: settings.site_url, news: latest });
     }

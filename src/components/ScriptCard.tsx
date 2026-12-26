@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { CalendarClock, KeyRound } from "lucide-react";
+import { CalendarClock, Gem, KeyRound } from "lucide-react";
 import { loaderCode } from "../lib/supabase";
 import { useCovers } from "../lib/covers";
 import { STATE_LABEL, ago, isPremiere, until, type Script } from "../lib/types";
@@ -27,14 +27,16 @@ export function useCountdown(s: Script) {
 const DOT = { working: "bg-ok", updating: "bg-warn", offline: "bg-bad" };
 export const StateLabel = ({ script: s }: { script: Script }) => <span className="inline-flex items-center gap-1.5"><span className={`size-2 rounded-full ${DOT[s.state]}`} />{STATE_LABEL[s.state]}</span>;
 
+export const PremiumTag = ({ className = "" }: { className?: string }) => <span className={`goldfill inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${className}`}><Gem size={12} aria-hidden="true" />Premium</span>;
+
 export function ScriptCard({ script: s }: { script: Script }) {
   const game = s.game_name && s.game_name !== s.name ? `${s.game_name}, ` : "";
   const premiere = useCountdown(s);
   return (
-    <li className="panel group relative flex flex-col p-2.5 transition hover:-translate-y-1 hover:border-brand/70 motion-reduce:transform-none">
+    <li className={`panel group relative flex flex-col p-2.5 transition hover:-translate-y-1 motion-reduce:transform-none ${s.premium ? "gold goldcard" : "hover:border-brand/70"}`}>
       <div className="relative">
         <Cover script={s} className="rounded-xl" />
-        <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium">{s.needs_key ? <><KeyRound size={12} className="text-warn" />Key</> : <span className="text-ok">No key</span>}</span>
+        {s.premium ? <PremiumTag className="absolute left-2.5 top-2.5" /> : <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium">{s.needs_key ? <><KeyRound size={12} className="text-warn" />Key</> : <span className="text-ok">No key</span>}</span>}
         {premiere
           ? <span className="absolute right-2.5 top-2.5 inline-flex items-center gap-1.5 rounded-full bg-brand text-onbrand px-2.5 py-1 text-xs font-semibold tabular-nums"><CalendarClock size={12} />Premiere in {until(s.release_at!)}</span>
           : <time dateTime={s.updated_at} className="absolute right-2.5 top-2.5 rounded-full bg-black/75 px-2.5 py-1 text-xs font-medium">Updated {ago(s.updated_at)}</time>}

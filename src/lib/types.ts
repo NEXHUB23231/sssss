@@ -19,8 +19,11 @@ export type Script = {
   id: string; slug: string; name: string; description: string; category: Category; game_name: string;
   place_ids: string[]; universe_id: string | null; version: string; needs_key: boolean;
   status: "draft" | "published"; author_name: string; loads: number; created_at: string; updated_at: string;
-  state: State; release_at: string | null; last_used_at: string | null; changes: string;
+  state: State; release_at: string | null; last_used_at: string | null; changes: string; premium: boolean;
 };
+/** Premium scripts stand first in every list, but need 100 loads for a place among the most played. */
+export const premiumFirst = (a: Script, b: Script) => Number(b.premium) - Number(a.premium);
+export const inTop = (s: Script) => !s.premium || s.loads >= 100;
 export type State = "working" | "updating" | "offline";
 export const STATE_LABEL: Record<State, string> = { working: "Working", updating: "Updating", offline: "Offline" };
 export const isPremiere = (s: Script) => !!s.release_at && Date.parse(s.release_at) > Date.now();

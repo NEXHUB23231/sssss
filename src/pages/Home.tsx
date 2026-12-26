@@ -5,7 +5,7 @@ import { ChevronDown, KeyRound, Megaphone } from "lucide-react";
 import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
 import { useApp, useLoad } from "../lib/state";
 import { useStoredKey } from "../lib/keytime";
-import { ago, isPremiere, until, type Announcement, type Script } from "../lib/types";
+import { ago, inTop, isPremiere, premiumFirst, until, type Announcement, type Script } from "../lib/types";
 import { EXECUTORS, ExecutorIcon } from "../components/Executor";
 import { Cover, ScriptGrid } from "../components/ScriptCard";
 import { Shelf, Spotlight } from "../components/Spotlight";
@@ -49,7 +49,7 @@ function MyKey() {
 
 /** The most started scripts, with their place next to the picture. */
 function Ranking({ scripts }: { scripts: Script[] }) {
-  const list = scripts.filter((s) => s.loads > 0).sort((a, b) => b.loads - a.loads).slice(0, 8);
+  const list = scripts.filter((s) => s.loads > 0 && inTop(s)).sort((a, b) => b.loads - a.loads).slice(0, 8);
   if (list.length < 3) return null;
   return (
     <Shelf title="Played the most">{list.map((s, i) => (
@@ -102,7 +102,7 @@ function Questions() {
   const n = settings?.max_devices ?? 1;
   const list = [
     ["Do I need an account?", "Not on this site. You only tell us your Roblox username, so the key can be made for you. An account keeps your keys in one place and lets you open support tickets."],
-    ["How long does a key last?", "24 or 48 hours, you choose. One key opens every script in the library."],
+    ["How long does a key last?", "24 or 48 hours, you choose. One key opens every free script in the library. Premium scripts need a Premium key."],
     ["What happens when my key expires?", `You have ${settings?.key_grace_hours ?? 24} hours to renew it on the Get key page. You keep the same key, so you do not have to paste a new one. After that it is deleted and you get a new one.`],
     ["Can I share my key?", `A key locks to the first ${n === 1 ? "device" : `${n} devices`} it is used on, so it will not work for a friend.`],
     ["What does the loader send?", "Your Roblox name and id, the name of your executor, the scripts you start, a scrambled device id and your country. They are stored with your key so it can be locked to you and so support can help. The list of started scripts stays after the key is deleted."],
@@ -125,10 +125,10 @@ export function Home() {
   useTitle("");
   const scripts = useLoad(loadScripts);
   const { settings } = useApp();
-  const all = scripts.data ?? [], list = all.filter((s) => !isPremiere(s));
+  const all = scripts.data ?? [], list = all.filter((s) => !isPremiere(s)).sort(premiumFirst);
   const soon = all.filter(isPremiere).sort((a, b) => a.release_at!.localeCompare(b.release_at!));
   // premieres first, then what people play the most
-  const feature = [...soon, ...[...list].filter((s) => s.state !== "offline").sort((a, b) => b.loads - a.loads)].slice(0, 6);
+  const feature = [...soon, ...[...list].filter((s) => s.state !== "offline" && inTop(s)).sort((a, b) => b.loads - a.loads)].slice(0, 6);
   return (
     <>
       <MyKey />
