@@ -2,6 +2,7 @@
 //   /api/health                              platform status for the website
 //   /api/ui?s=menu|keywindow|premiere|update NEXUSHUB UI for the loader
 //   /api/loader[?s=slug]                     the Lua loader itself
+//   /api/premium[?s=slug]                    the same loader for Premium keys
 //   /api/find?place=&universe=[&s=slug]      which script fits this game
 //   /api/news                                the global announcement, or null
 //   /api/covers                              game pictures from Roblox, by script slug
@@ -17,10 +18,12 @@
 //   /api/key/status?s=                       progress, and the key once it is ready
 //   /api/key/open?s=&hours=24|48[&provider=] link of the next checkpoint
 //   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
-//   /api/shop/start?name=                    new order for a Lifetime key
+//   /api/trial/start?device=&rid=&rname=     24 hours of Premium, once for each player
+//   /api/shop/start?name=&plan=              new order for Premium
 //   /api/shop/check?s=                       looks for the purchase on Roblox
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
+import { PREMIUM } from "./premium.ts";
 import { puzzle } from "./captcha.ts";
 import { avatars, findPlayer, ownsPass } from "./avatars.ts";
 import { covers } from "./covers.ts";
@@ -65,14 +68,14 @@ Deno.serve(async (req) => {
   try {
     const seg = url.pathname.split("/").filter(Boolean);
     const group = seg[seg.length - 2];
-    const route = group === "key" || group === "shop" ? `${group}/${seg[seg.length - 1]}` : seg[seg.length - 1];
-    if (route === "loader") {
+    const route = ["key", "shop", "trial"].includes(group) ? `${group}/${seg[seg.length - 1]}` : seg[seg.length - 1];
+    if (route === "loader" || route === "premium") {
       const slug = q("s").replace(/[^a-z0-9-]/g, "");
-      const lua = LOADER.replace("__API__", () => PUBLIC_API).replace("__SLUG__", () => slug);
+      const lua = LOADER.replace("__API__", () => PUBLIC_API).replace("__SLUG__", () => slug).replace("__TIER__", () => route);
       return new Response(lua, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
     }
 
-    const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha,shop_open,robux_pass");
+    const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha,shop_open");
     if (route === "health") return json({ ok: true, maintenance: settings.maintenance });
     if (route === "ui") { // second way to the menu files, for executors that cannot open the website
       const file = await fetch(`${settings.site_url}/ui/${["menu", "premiere", "update"].find((x) => x === q("s")) ?? "keywindow"}.lua`);
@@ -117,15 +120,23 @@ Deno.serve(async (req) => {
       const r = await db("rpc/loader_script", {
         p_slug: q("s"), p_key: q("key"), p_device: q("device", 200), p_mobile: q("mobile") === "1",
       });
-      if (r.ok) await seen();
-      return json(r);
+      if (!r.ok) return json(r);
+      await seen();
+      const plan = q("key") ? await db("rpc/premium_plan", { p_key: q("key") }) : null;
+      return json(plan ? { ...r, premium: { plan, code: PREMIUM } } : r);
     }
 
+    if (route === "trial/start") {
+      if (!/^[1-9][0-9]{0,19}$/.test(q("rid")) || !/^[A-Za-z0-9_]{1,30}$/.test(q("rname"))) return fail("Your Roblox account was not recognised. Run the loader again");
+      if (settings.block_vpn && await usesVpn(clientIp(req), db)) return fail("Turn off your VPN or proxy to start the trial");
+      return json(await db("rpc/trial_start", { p_device: q("device", 200), p_roblox_id: q("rid"), p_roblox_name: q("rname"), p_ip: clientIp(req) }));
+    }
     if (route === "shop/start") {
-      if (!settings.shop_open || !settings.robux_pass) return fail("The shop is closed right now");
+      const [plan] = await db(`premium_plans?id=eq.${encodeURIComponent(q("plan").replace(/[^a-z]/g, ""))}&select=id,pass`);
+      if (!settings.shop_open || !plan?.pass) return fail("The shop is closed right now");
       const player = await findPlayer(q("name").trim().replace(/^@/, ""));
       if (!player) return fail("There is no Roblox account with that username");
-      return json(await db("rpc/shop_start", { p_roblox_id: player.id, p_roblox_name: player.name, p_had_pass: await ownsPass(player.id, settings.robux_pass), p_ip: clientIp(req) }));
+      return json(await db("rpc/shop_start", { p_plan: plan.id, p_roblox_id: player.id, p_roblox_name: player.name, p_had_pass: await ownsPass(player.id, plan.pass), p_ip: clientIp(req) }));
     }
     if (route === "shop/check") {
       const o = await db("rpc/shop_order", { p_token: q("s") });

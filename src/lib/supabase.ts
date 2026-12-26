@@ -11,6 +11,9 @@ export const loaderCode = (script?: { slug: string; place_ids: string[] }) =>
   // the time in the address makes the game download the newest loader instead of a remembered one
   `loadstring(game:HttpGet("${API}/loader?${script && script.place_ids.length === 0 ? `s=${script.slug}&` : ""}t="..os.time()))()`;
 
+/** The same for Premium keys, with the Premium menu. */
+export const premiumLoader = `loadstring(game:HttpGet("${API}/premium?t="..os.time()))()`;
+
 /** Unwraps a Supabase answer: returns the data or throws a readable error. */
 export async function run<T>(query: PromiseLike<{ data: T | null; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await query;

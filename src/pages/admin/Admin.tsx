@@ -4,11 +4,11 @@ import { Link, NavLink, Navigate, useParams, useSearchParams } from "react-route
 import { ChevronRight, CircleCheck, ExternalLink, Globe2, KeyRound, LifeBuoy, Megaphone, Play, Plus, type LucideIcon } from "lucide-react";
 import { adminPath, adminTabs } from "../../lib/adminTabs";
 import { GamePicture, type GameRequest } from "../Requests";
-import { rpc, run, supabase } from "../../lib/supabase";
+import { premiumLoader, rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
 import { ExecutorIcon, ExecutorName, EXECUTORS } from "../../components/Executor";
 import { WorldMap } from "../../components/WorldMap";
-import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, until, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Look, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
+import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, until, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Look, type Plan, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
 import { Avatar, Badge, Button, Card, Choices, CopyButton, Count, Empty, Field, Loaded, Modal, Toggle, buttonClass, useTitle } from "../../components/ui";
 import { useCovers } from "../../lib/covers";
 import { RobloxAvatar, useAvatars } from "../../components/Roblox";
@@ -274,7 +274,7 @@ function Requests() {
 // ------------------------------------------------------------------ keys
 type Device = { device: string; roblox_id: string | null; roblox_name: string | null; executor: string | null; last_seen: string | null };
 type KeyRow = AccessKey & { owner: { username: string } | null; key_devices: Device[]; key_scripts: { device: string; loads: number; last_used: string; script: { name: string; slug: string; game_name: string } }[] };
-const METHOD = { rank: "Rank, no checkpoints", admin: "Made by admin", free: "Free, before checkpoints", robux: "Bought with Robux" };
+const METHOD = { rank: "Rank, no checkpoints", admin: "Made by admin", free: "Free, before checkpoints", robux: "Bought with Robux", trial: "Premium trial" };
 
 function Player({ k, d, avatars }: { k: KeyRow; d?: Device; avatars: Record<string, string> }) {
   const id = d?.roblox_id ?? k.roblox_id, name = d?.roblox_id ? d.roblox_name : k.roblox_name;
@@ -312,9 +312,10 @@ function Keys() {
   const covers = useCovers();
   const [find, setFind] = useState("");
   const { act, busy } = useAction();
-  const [f, setF] = useState({ hours: 24, count: 1, username: "" });
+  const [f, setF] = useState({ hours: 24, plan: "", count: 1, username: "" });
   const [made, setMade] = useState<AccessKey[]>([]);
-  const create = (e: FormEvent) => { e.preventDefault(); void act(async () => { setMade(await rpc<AccessKey[]>("admin_create_keys", { p_hours: f.hours, p_count: f.count, p_username: f.username })); await load.reload(); }, "Keys created"); };
+  const plans = usePlans();
+  const create = (e: FormEvent) => { e.preventDefault(); void act(async () => { setMade(f.plan ? await rpc<AccessKey[]>("admin_create_premium", { p_plan: f.plan, p_count: f.count }) : await rpc<AccessKey[]>("admin_create_keys", { p_hours: f.hours, p_count: f.count, p_username: f.username })); await load.reload(); }, "Keys created"); };
   const extend = (k: AccessKey) => act(async () => { await rpc("admin_renew_key", { p_id: k.id, p_hours: 24 }); await load.reload(); }, "24 hours added");
   const revoke = (k: AccessKey) => act(async () => { await rpc("admin_revoke_key", { p_id: k.id }); await load.reload(); }, "Key revoked");
   const resetHwid = (k: AccessKey) => act(async () => { await rpc("admin_reset_hwid", { p_id: k.id }); await load.reload(); }, "HWID reset");
@@ -322,10 +323,10 @@ function Keys() {
   const bans = useLoad(() => run<{ device: string; created_at: string }[]>(supabase.from("banned_devices").select().order("created_at", { ascending: false }).limit(100)));
   const unban = (device: string) => act(async () => { must((await supabase.from("banned_devices").delete().eq("device", device)).error); await bans.reload(); }, "Device unbanned");
   return <div className="space-y-5">
-    <Card><form onSubmit={create} className="grid items-end gap-4 sm:grid-cols-[7rem_7rem_1fr_auto]">
-      <Field label="Length">{(id) => <select id={id} className="field" value={f.hours} onChange={(e) => setF({ ...f, hours: Number(e.target.value) })}><option value={24}>24h</option><option value={48}>48h</option><option value={0}>Lifetime</option></select>}</Field>
+    <Card><form onSubmit={create} className="grid items-end gap-4 sm:grid-cols-[13rem_7rem_1fr_auto]">
+      <Field label="Key">{(id) => <select id={id} className="field" value={f.plan || f.hours} onChange={(e) => { const n = Number(e.target.value); setF({ ...f, plan: n ? "" : e.target.value, hours: n || 24 }); }}><option value={24}>Free, 24h</option><option value={48}>Free, 48h</option>{(plans.data ?? []).map((p) => <option key={p.id} value={p.id}>Premium, {p.name}</option>)}</select>}</Field>
       <Field label="How many">{(id) => <input id={id} type="number" required min={1} max={50} className="field" value={f.count} onChange={(e) => setF({ ...f, count: Number(e.target.value) })} />}</Field>
-      <Field label="Username (optional)">{(id) => <input id={id} className="field" placeholder="Leave empty for free keys" value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} />}</Field>
+      <Field label="Username (optional)">{(id) => <input id={id} className="field" disabled={!!f.plan} placeholder={f.plan ? "Premium belongs to the first device" : "Leave empty for free keys"} value={f.plan ? "" : f.username} onChange={(e) => setF({ ...f, username: e.target.value })} />}</Field>
       <Button type="submit" busy={busy}>Generate</Button></form>
       {made.length > 0 && <div className="mt-5 border-t border-line pt-5"><pre className="mb-3 max-h-48 overflow-auto font-mono text-sm">{made.map((k) => k.key).join("\n")}</pre><CopyButton small text={made.map((k) => k.key).join("\n")} label="Copy all" /></div>}</Card>
     <Loaded load={load}>{(list) => {
@@ -341,7 +342,7 @@ function Keys() {
           return <li key={k.id} className="panel grid items-center gap-x-6 gap-y-4 p-4 sm:p-5 lg:grid-cols-[15rem_minmax(0,1fr)_auto]">
             <div className="space-y-3">{k.key_devices.length ? k.key_devices.map((d) => <Player key={d.device} k={k} d={d} avatars={avatars} />) : <Player k={k} avatars={avatars} />}</div>
             <div className="min-w-0 space-y-1.5">
-              <div className="flex flex-wrap items-center gap-2"><code className="break-all font-mono text-sm">{k.key}</code><Badge tone={state}>{state}</Badge>{k.renewals > 0 && <span className="text-sm text-mute">Renewed {k.renewals === 1 ? "once" : `${k.renewals} times`}</span>}</div>
+              <div className="flex flex-wrap items-center gap-2"><code className="break-all font-mono text-sm">{k.key}</code><Badge tone={state}>{state}</Badge>{k.premium && <Badge tone="vip">Premium, {k.plan}</Badge>}{k.renewals > 0 && <span className="text-sm text-mute">Renewed {k.renewals === 1 ? "once" : `${k.renewals} times`}</span>}</div>
               <p className="flex items-center gap-2 text-sm">{k.method in SERVICE ? <><ServiceIcon id={k.method as Service} size={20} />{SERVICE[k.method as Service].name}</> : METHOD[k.method as keyof typeof METHOD]}{k.owner && <span className="text-mute">Account: {k.owner.username}</span>}</p>
               <p className="text-sm text-mute">Created {dateTime(k.created_at)}, {k.hours === 0 ? "Lifetime" : `${state === "active" ? "expires" : "valid until"} ${dateTime(k.expires_at)}`}</p>
               {state !== "active" && Date.parse(k.expires_at) <= Date.now() && <p className="text-sm text-warn">{state === "expired" ? "Can be renewed, deleted" : "Deleted"} in {until(new Date(Date.parse(k.expires_at) + (settings?.key_grace_hours ?? 24) * 36e5).toISOString())}</p>}
@@ -357,35 +358,43 @@ function Keys() {
 }
 
 // ------------------------------------------------------------------ shop
-type OrderRow = { id: string; roblox_id: string; roblox_name: string; email: string; price: number; pass: string; had_pass: boolean | null; status: "waiting" | "done" | "rejected"; created_at: string; key: string | null };
+const usePlans = () => useLoad(() => run<Plan[]>(supabase.from("premium_plans").select().order("position")));
+type OrderRow = { id: string; roblox_id: string; roblox_name: string; email: string; plan: string; price: number; pass: string; had_pass: boolean | null; status: "waiting" | "done" | "rejected"; created_at: string; key: string | null };
 /** Opens a ready email in Gmail; the admin presses Send there. */
-const gmail = (o: OrderRow) => `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to: o.email, su: "Your NEXUS SCRIPTS Lifetime key", body: `Hi ${o.roblox_name},\n\nthank you for your purchase. This is your Lifetime key:\n\n${o.key}\n\nJoin a supported game, run the loader and paste the key. It locks to the first device you use it on, so do not share it.\n\nNEXUS SCRIPTS` })}`;
+const gmail = (o: OrderRow) => `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to: o.email, su: "Your NEXUS SCRIPTS Premium key", body: `Hi ${o.roblox_name},\n\nthank you for your purchase. This is your Premium key (${o.plan}):\n\n${o.key}\n\nJoin a supported game, run the Premium loader and paste the key:\n\n${premiumLoader}\n\n It locks to the first device you use it on, so do not share it.\n\nNEXUS SCRIPTS` })}`;
 function ShopTab() {
   const { settings, reloadSettings } = useApp();
   const { act, busy } = useAction();
   const load = useLoad(() => rpc<OrderRow[]>("admin_orders"));
   const avatars = useAvatars((load.data ?? []).map((o) => o.roblox_id));
-  const [f, setF] = useState<{ open: boolean; pass: string; price: string }>();
-  const now = f ?? { open: settings?.shop_open ?? false, pass: settings?.robux_pass ?? "", price: String(settings?.robux_price || "") };
+  const plans = usePlans();
+  const [edits, setEdits] = useState<Record<string, { price: string; pass: string }>>({});
+  const flip = (patch: Partial<Settings>, done: string) => act(async () => {
+    if (patch.shop_open && !plans.data?.some((p) => p.pass && p.price)) throw new Error("Give at least one plan a price and a game pass first");
+    must((await supabase.from("site_settings").update(patch).eq("id", true)).error); await reloadSettings();
+  }, done);
   const save = (e: FormEvent) => { e.preventDefault(); void act(async () => {
     // the number from a link such as roblox.com/game-pass/123456/Name
-    const pass = now.pass.match(/\d{3,20}/)?.[0] ?? "";
-    if (now.open && (!pass || !Number(now.price))) throw new Error("Add the game pass and the price before you open the shop");
-    must((await supabase.from("site_settings").update({ shop_open: now.open, robux_pass: pass, robux_price: Number(now.price) || 0 }).eq("id", true)).error);
-    await reloadSettings(); setF(undefined);
-  }, "Shop saved"); };
+    for (const [id, v] of Object.entries(edits)) await rpc("admin_plan_set", { p_id: id, p_price: Number(v.price) || 0, p_pass: v.pass.match(/\d{3,20}/)?.[0] ?? "" });
+    await plans.reload(); setEdits({});
+  }, "Plans saved"); };
   const set = (o: OrderRow, paid: boolean) => act(async () => { await rpc("admin_order_set", { p_id: o.id, p_paid: paid }); await load.reload(); }, paid ? "Key made" : "Order declined");
   return <div className="space-y-5">
-    <Card><form onSubmit={save} className="space-y-5">
-      <Toggle label="Shop is open" hint="Closed: people see the Lifetime key, but cannot buy it" on={now.open} onChange={(open) => setF({ ...now, open })} />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Game pass" hint="Its link or number. Make the pass on create.roblox.com">{(id) => <input id={id} className="field" maxLength={200} value={now.pass} onChange={(e) => setF({ ...now, pass: e.target.value })} />}</Field>
-        <Field label="Price in Robux" hint="The same as on the pass">{(id) => <input id={id} type="number" min={1} max={1000000} className="field" value={now.price} onChange={(e) => setF({ ...now, price: e.target.value })} />}</Field></div>
-      <Button type="submit" busy={busy} disabled={!f}>Save</Button></form></Card>
+    <Card className="space-y-5">
+      <Toggle label="Shop is open" hint="Closed: people see the prices, but cannot buy" on={settings?.shop_open ?? false} onChange={(shop_open) => flip({ shop_open }, shop_open ? "The shop is open" : "The shop is closed")} />
+      <Toggle label="24 hour trial" hint="Once for each Roblox account and device, started in the Premium loader" on={settings?.trial_on ?? false} onChange={(trial_on) => flip({ trial_on }, trial_on ? "Trial on" : "Trial off")} /></Card>
+    <Loaded load={plans}>{(list) => <Card><form onSubmit={save} className="space-y-4">
+      <h2 className="text-lg font-semibold">Plans</h2>
+      {list.map((p) => { const v = edits[p.id] ?? { price: String(p.price || ""), pass: p.pass }; const put = (x: Partial<typeof v>) => setEdits({ ...edits, [p.id]: { ...v, ...x } }); return (
+        <div key={p.id} className="grid items-end gap-4 border-b border-line pb-4 sm:grid-cols-[8rem_9rem_1fr]"><span className="font-medium sm:pb-2.5">{p.name}</span>
+          <Field label="Price in Robux">{(id) => <input id={id} aria-label={`${p.name}, price in Robux`} type="number" min={1} max={1000000} className="field" value={v.price} onChange={(e) => put({ price: e.target.value })} />}</Field>
+          <Field label="Game pass, link or number">{(id) => <input id={id} aria-label={`${p.name}, game pass`} maxLength={200} className="field" value={v.pass} onChange={(e) => put({ pass: e.target.value })} />}</Field></div>); })}
+      <p className="text-sm text-mute">Every plan needs its own pass from create.roblox.com with the same price. A plan without a pass is shown as coming soon.</p>
+      <Button type="submit" busy={busy} disabled={!Object.keys(edits).length}>Save plans</Button></form></Card>}</Loaded>
     <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No orders yet">Orders show up here after someone presses “I bought it”.</Empty> : <ul className="space-y-3">{list.map((o) => (
       <li key={o.id} className="panel flex flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-5"><RobloxAvatar src={avatars[o.roblox_id]} name={o.roblox_name} />
         <div className="mr-auto min-w-0"><p className="flex flex-wrap items-center gap-2"><a href={`https://www.roblox.com/users/${o.roblox_id}/profile`} target="_blank" rel="noreferrer" className="font-medium hover:underline">{o.roblox_name}</a><Badge tone={o.status === "done" ? "active" : o.status === "waiting" ? "updating" : "revoked"}>{o.status === "done" ? "Paid" : o.status === "waiting" ? "Check it" : "Declined"}</Badge></p>
-          <p className="text-sm text-mute">{o.price} Robux, {dateTime(o.created_at)}{o.email && `, ${o.email}`}</p>{o.key && <code className="block break-all font-mono text-sm">{o.key}</code>}
+          <p className="text-sm text-mute">{o.plan}, {o.price} Robux, {dateTime(o.created_at)}{o.email && `, ${o.email}`}</p>{o.key && <code className="block break-all font-mono text-sm">{o.key}</code>}
           {o.status === "waiting" && <p className="text-sm text-warn">Look for {o.roblox_name} in your sales on create.roblox.com before you press Paid{o.had_pass && ". This account already had the pass before the order"}</p>}</div>
         <div className="flex flex-wrap gap-2">{o.status === "waiting" && <><Button small busy={busy} onClick={() => set(o, true)}>Paid, make the key</Button><Button kind="danger" small busy={busy} onClick={() => set(o, false)}>Decline</Button></>}
           {o.key && <CopyButton small text={o.key} label="Copy key" />}{o.key && o.email && <a className={buttonClass("ghost", true)} href={gmail(o)} target="_blank" rel="noreferrer">Send in Gmail</a>}</div></li>))}</ul>}</Loaded>

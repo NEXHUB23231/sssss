@@ -8,7 +8,7 @@ export type Settings = {
   site_url: string; discord_url: string; youtube_url: string;
   max_devices: number; streak_for_48h: number; daily_points: number; maintenance: boolean;
   min_seconds: number; block_vpn: boolean; block_adblock: boolean; captcha: boolean; look: Look; key_grace_hours: number;
-  shop_open: boolean; robux_pass: string; robux_price: number;
+  shop_open: boolean; trial_on: boolean;
 };
 export type Profile = {
   id: string; username: string; avatar_url: string | null; bio: string; role: Role; points: number;
@@ -31,8 +31,8 @@ export function until(value: string) {
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${String(s % 60).padStart(2, "0")}s`;
 }
 export type AccessKey = {
-  id: string; key: string; user_id: string | null; hours: number; created_at: string;
-  expires_at: string; revoked_at: string | null; last_used_at: string | null; method: Service | "rank" | "admin" | "free" | "robux";
+  id: string; key: string; user_id: string | null; hours: number; premium: boolean; plan: string; created_at: string;
+  expires_at: string; revoked_at: string | null; last_used_at: string | null; method: Service | "rank" | "admin" | "free" | "robux" | "trial";
   roblox_id: string | null; roblox_name: string | null; renewals: number;
 };
 export type Announcement = { id: string; kind: "news" | "update"; title: string; body: string; created_at: string; global: boolean; ends_at: string | null };
@@ -61,3 +61,6 @@ export function ago(value: string) {
   if (min < 1440) return relative.format(-Math.floor(min / 60), "hour");
   return min < 43200 ? relative.format(-Math.floor(min / 1440), "day") : date(value);
 }
+
+/** Premium for a time; hours 0 is Lifetime. A plan is for sale once it has a price and a game pass. */
+export type Plan = { id: string; name: string; hours: number; position: number; price: number; pass: string };

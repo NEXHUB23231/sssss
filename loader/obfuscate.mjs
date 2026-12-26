@@ -4,7 +4,7 @@
 // output still runs in every executor. The source stays readable in loader.lua.
 // Placeholders listed in KEEP are left as plain strings so the Edge Function can
 // still swap them in at request time.
-const KEEP = new Set(["__API__", "__SLUG__"]);
+const KEEP = new Set(["__API__", "__SLUG__", "__TIER__"]);
 
 // ------------------------------------------------------------------ lexer
 const WORD = /[A-Za-z0-9_]/, NAME0 = /[A-Za-z_]/, DIGIT = /[0-9]/;

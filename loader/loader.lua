@@ -1,5 +1,5 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v15
+	NEXUS SCRIPTS loader  v16  (free and Premium: the website fills in TIER)
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- key window and menus: NEXUSHUB UI (loader/ui); keys are checked by the website's server
 	- every script gets the NEXUSHUB menu, also the ones written for scriptnow UI
@@ -12,14 +12,15 @@
 
 local API  = "__API__"
 local SLUG = "__SLUG__" -- empty: pick the script by game
+local PREMIUM = "__TIER__" == "premium" -- the Premium loader takes Premium keys only
 
 local CONFIG = {
-	version       = "v15",
+	version       = "v16",
 	tries         = 3,    -- download attempts before giving up
 	newsEvery     = 600,  -- seconds between checks for an announcement or a new version
 	newsStays     = 20,   -- seconds the announcement stays on screen
 	oncePerServer = true, -- block a second load on the same server
-	keyFile       = "nexus_scripts_key", -- saved key: workspace/NexusHub/<this>.txt
+	keyFile       = PREMIUM and "nexus_premium_key" or "nexus_scripts_key", -- saved key: workspace/NexusHub/<this>.txt
 	discord       = "dc.gg/nexsushub",
 }
 
@@ -29,7 +30,7 @@ local UIS         = game:GetService("UserInputService")
 local StarterGui  = game:GetService("StarterGui")
 local env         = (getgenv and getgenv()) or _G
 
-local TAG = "NEXUS SCRIPTS " .. CONFIG.version
+local TAG = (PREMIUM and "NEXUS PREMIUM " or "NEXUS SCRIPTS ") .. CONFIG.version
 
 local function notify(text)
 	print("[" .. TAG .. "] " .. text)
@@ -238,7 +239,7 @@ local function savedKey()
 	pcall(function()
 		key = readfile("NexusHub/" .. CONFIG.keyFile .. ".txt")
 	end)
-	if not key or key == "" then
+	if (not key or key == "") and not PREMIUM then
 		-- key saved by the previous version of this loader
 		pcall(function()
 			for _, path in ipairs(listfiles("NexusScripts")) do
@@ -257,6 +258,9 @@ local function askKey(found, device, rid, rname, exec)
 	local answer
 	local function check(key)
 		local result = api("check", { key = key, device = device, rid = rid, rname = rname, exec = exec })
+		if result.ok and PREMIUM and not result.premium then
+			return false, "This is a free key. Get Premium on our website"
+		end
 		if result.ok then
 			answer = result
 		end
@@ -286,8 +290,15 @@ local function askKey(found, device, rid, rname, exec)
 	local accepted, closed
 	local window = lib:CreateLoader({
 		Game = found.name, Version = CONFIG.version, KeyFile = CONFIG.keyFile, SaveKey = true,
+		Premium = PREMIUM, OnTrial = PREMIUM and function()
+			local trial = api("trial/start", { device = device, rid = rid, rname = rname })
+			return trial.ok and trial.key or nil, tostring(trial.error)
+		end or nil,
 		Status = note, Discord = "https://" .. CONFIG.discord, Website = found.site,
 		OnGetKey = function()
+			if PREMIUM then
+				return tostring(found.site or "") .. "/shop", "Open it in your browser to get Premium."
+			end
 			-- a personal link: the key it gives is already locked to this device
 			local link = tostring(found.site or "") .. "/key"
 			local started = api("key/start", { device = device, rid = rid, rname = rname })
@@ -337,7 +348,7 @@ local function openMenu(site)
 	return menuLibrary, reason
 end
 
-local function start(source, site, expires, onClose)
+local function start(source, site, expires, onClose, premium)
 	local menu, reason = openMenu(site)
 	if not menu then
 		notify("NEXUSHUB menu failed to load: " .. tostring(reason))
@@ -345,6 +356,14 @@ local function start(source, site, expires, onClose)
 	end
 	if expires then
 		env.NexusHubKeyExpires = expires
+	end
+	if premium and premium.code then
+		local ok, problem = pcall(function()
+			loadstring(premium.code)()(menu, { Plan = premium.plan, Expires = expires, Shop = tostring(site) .. "/shop" })
+		end)
+		if not ok then
+			warn("[" .. TAG .. "] Premium menu: " .. tostring(problem))
+		end
 	end
 	env.NexusHubUI = menu.ForScripts({
 		Discord = CONFIG.discord, KeyExpires = expires, OnClose = onClose,
@@ -482,7 +501,7 @@ launch = function(found, view, updated)
 	local device, key = deviceId(), ""
 	local rid, rname, exec = whoIsPlaying()
 	local answer, window
-	if found.needs_key then
+	if found.needs_key or PREMIUM then
 		key, answer, window = askKey(found, device, rid, rname, exec)
 		if not key then
 			return false, "No key entered"
@@ -537,7 +556,7 @@ launch = function(found, view, updated)
 				env.NexusHubUpdate.watch:Stop()
 			end
 		end
-	end)
+	end, script.premium)
 	if not chunk then
 		return fail("Script error: " .. tostring(compileError))
 	end
@@ -545,7 +564,7 @@ launch = function(found, view, updated)
 	-- run the loader again after a teleport; the saved key is reused
 	if queue_on_teleport and not env.NexusQueued then
 		env.NexusQueued = true
-		pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. API .. "/loader?t=" .. os.time() .. '"))()')
+		pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. API .. (PREMIUM and "/premium?t=" or "/loader?t=") .. os.time() .. '"))()')
 	end
 
 	env.NexusRound = round

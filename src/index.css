@@ -162,3 +162,16 @@ details[open]::details-content { height: auto; opacity: 1; }
   .animate-spin { animation: spin 1s linear infinite !important; }
   .confetti { display: none; }
 }
+
+/* Premium: gold, only on the shop page */
+.gold { --gold: #e2ac36; --gold2: #ffe096; border-color: color-mix(in srgb, var(--gold) 45%, transparent); background-image: radial-gradient(70% 90% at 0% 0%, color-mix(in srgb, var(--gold) 13%, transparent), transparent 70%); }
+.goldtext { color: #ecc067; }
+.plan { display: block; cursor: pointer; border-radius: 1rem; border: 2px solid var(--color-line2); padding: 1rem 1.15rem; transition: border-color .2s, background-color .2s, transform .15s; }
+.plan:hover { border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+.plan:active { transform: scale(.98); }
+.plan.is-on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); }
+.plan:has(:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+.goldbtn { min-height: 3.25rem; border-radius: 999px; padding: 0 1.5rem; font-weight: 600; color: #1c1505; background: linear-gradient(120deg, var(--gold), var(--gold2)); transition: filter .2s, transform .15s; }
+.goldbtn:hover:enabled { filter: brightness(1.08); }
+.goldbtn:active:enabled { transform: scale(.98); }
+.goldbtn:disabled { opacity: .5; cursor: not-allowed; }

@@ -2104,6 +2104,8 @@ function UI:Reset()
 end
 
 
+UI.ThemeNames = THEME_NAMES -- Premium adds its own themes
+
 -- ---------------------------------------------------------------------------
 -- NEXUS SCRIPTS bridge: hands NEXUSHUB UI to scripts written for scriptnow UI.
 -- Both have the same functions, so only the differences are handled here.

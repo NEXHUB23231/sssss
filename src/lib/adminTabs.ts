@@ -9,7 +9,7 @@ export const ADMIN: { name: string; tabs: AdminTab[] }[] = [
     { id: "tickets", label: "Tickets", about: "Questions from members.", icon: LifeBuoy, staff: true }] },
   { name: "People", tabs: [
     { id: "keys", label: "Keys", about: "Every key, the player it belongs to and the device it is locked to.", icon: KeyRound },
-    { id: "shop", label: "Shop", about: "Lifetime keys for Robux: the price, the pass and the orders.", icon: ShoppingBag },
+    { id: "shop", label: "Shop", about: "Premium: plans, prices, game passes and orders.", icon: ShoppingBag },
     { id: "users", label: "Users", about: "Accounts on this website.", icon: Users },
     { id: "requests", label: "Game votes", about: "Games players want a script for. A suggestion is public only after you accept it.", icon: ThumbsUp }] },
   { name: "Website", tabs: [

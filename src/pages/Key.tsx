@@ -48,6 +48,7 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
   useEffect(() => { if (done) onExpire(); }, [done, onExpire]);
   const total = k.hours * 36e5, life = k.hours === 0;
   useEffect(() => setKeyUntil(k.expires_at), [k.expires_at]);
+  const days = Math.floor(left / 864e5);
   const parts = [[36e5, 1000, 2], [6e4, 60, 2], [1e3, 60, 2]] as const;
   const share = life ? 1 : Math.min(1, left / total), round = 2 * Math.PI * 54;
   return (
@@ -60,7 +61,7 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
         <div role={life ? undefined : "timer"} aria-label={life ? undefined : "Time left"} className="relative grid size-40 shrink-0 place-items-center">
           <svg viewBox="0 0 120 120" aria-hidden="true" className="absolute inset-0 -rotate-90"><circle cx="60" cy="60" r="54" fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="7" />
             <circle cx="60" cy="60" r="54" fill="none" stroke="var(--brand)" strokeWidth="7" strokeLinecap="round" strokeDasharray={round} strokeDashoffset={round * (1 - share)} style={{ transition: "stroke-dashoffset 1s linear" }} /></svg>
-          <span className="text-center">{life ? <span className="block text-2xl font-semibold">Lifetime</span> : <><span className="block text-2xl font-semibold tabular-nums">{parts.map(([ms, mod, n]) => String(Math.floor(left / ms) % mod).padStart(n, "0")).join(":")}</span><span className="text-sm text-mute">left</span></>}</span>
+          <span className="text-center">{life ? <span className="block text-2xl font-semibold">Lifetime</span> : <><span className="block text-2xl font-semibold tabular-nums">{days > 3 ? `${days} days` : parts.map(([ms, mod, n]) => String(Math.floor(left / ms) % mod).padStart(n, "0")).join(":")}</span><span className="text-sm text-mute">left</span></>}</span>
         </div>
         <div className="w-full min-w-0 flex-1">
           <code className="block rounded-2xl border border-line2 bg-black/40 p-4 font-mono text-lg font-semibold [overflow-wrap:anywhere] sm:text-xl">{k.key}</code>
