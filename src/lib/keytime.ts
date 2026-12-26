@@ -18,6 +18,7 @@ export function useKeyLabel(graceHours: number) {
     return () => { clearInterval(t); window.removeEventListener(EVENT, go); window.removeEventListener("storage", go); };
   }, []);
   const min = Math.ceil((read() - Date.now()) / 6e4);
+  if (min > 6e6) return "Lifetime key";
   if (min > 0) return min >= 60 ? `Key: ${Math.floor(min / 60)}h left` : `Key: ${min}m left`;
   return min > -graceHours * 60 ? "Renew key" : "Get key";
 }

@@ -46,10 +46,10 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
   const left = Math.max(0, Date.parse(k.expires_at) - useNow());
   const done = left === 0;
   useEffect(() => { if (done) onExpire(); }, [done, onExpire]);
-  const total = k.hours * 36e5;
+  const total = k.hours * 36e5, life = k.hours === 0;
   useEffect(() => setKeyUntil(k.expires_at), [k.expires_at]);
   const parts = [[36e5, 1000, 2], [6e4, 60, 2], [1e3, 60, 2]] as const;
-  const share = Math.min(1, left / total), round = 2 * Math.PI * 54;
+  const share = life ? 1 : Math.min(1, left / total), round = 2 * Math.PI * 54;
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -57,14 +57,14 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
         <Badge tone="active">Active</Badge>
       </div>
       <div className="mt-6 flex items-center gap-x-8 gap-y-6 max-sm:flex-col">
-        <div role="timer" aria-label="Time left" className="relative grid size-40 shrink-0 place-items-center">
+        <div role={life ? undefined : "timer"} aria-label={life ? undefined : "Time left"} className="relative grid size-40 shrink-0 place-items-center">
           <svg viewBox="0 0 120 120" aria-hidden="true" className="absolute inset-0 -rotate-90"><circle cx="60" cy="60" r="54" fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="7" />
             <circle cx="60" cy="60" r="54" fill="none" stroke="var(--brand)" strokeWidth="7" strokeLinecap="round" strokeDasharray={round} strokeDashoffset={round * (1 - share)} style={{ transition: "stroke-dashoffset 1s linear" }} /></svg>
-          <span className="text-center"><span className="block text-2xl font-semibold tabular-nums">{parts.map(([ms, mod, n]) => String(Math.floor(left / ms) % mod).padStart(n, "0")).join(":")}</span><span className="text-sm text-mute">left</span></span>
+          <span className="text-center">{life ? <span className="block text-2xl font-semibold">Lifetime</span> : <><span className="block text-2xl font-semibold tabular-nums">{parts.map(([ms, mod, n]) => String(Math.floor(left / ms) % mod).padStart(n, "0")).join(":")}</span><span className="text-sm text-mute">left</span></>}</span>
         </div>
         <div className="w-full min-w-0 flex-1">
           <code className="block rounded-2xl border border-line2 bg-black/40 p-4 font-mono text-lg font-semibold [overflow-wrap:anywhere] sm:text-xl">{k.key}</code>
-          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2"><CopyButton text={k.key} label="Copy key" done="Copied" kind="main" className="max-sm:w-full" /><span className="text-sm text-mute max-sm:mx-auto">Works until {dateTime(k.expires_at)}</span></div>
+          <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2"><CopyButton text={k.key} label="Copy key" done="Copied" kind="main" className="max-sm:w-full" /><span className="text-sm text-mute max-sm:mx-auto">{life ? "Does not run out" : `Works until ${dateTime(k.expires_at)}`}</span></div>
         </div>
       </div>
     </div>
@@ -96,7 +96,7 @@ function Flow({ steps, children }: { steps: Step[]; children: ReactNode }) {
 function way({ name, done, total, hours, service, renew, ready }: { name: string | null; done: number; total: number; hours: number; service: Service | null; renew: boolean; ready?: boolean }): Step[] {
   return [
     { title: "Your account", note: name ?? "Your Roblox username", state: name ? "done" : "now" },
-    { title: "Length", note: name && (done > 0 || ready) ? `${hours} hours` : "24 or 48 hours", state: !name ? "later" : done > 0 || ready ? "done" : "now" },
+    { title: "Length", note: name && (done > 0 || ready) ? hours === 0 ? "Lifetime" : `${hours} hours` : "24 or 48 hours", state: !name ? "later" : done > 0 || ready ? "done" : "now" },
     ...Array.from({ length: total }, (_, i): Step => ({ title: total > 1 ? `Checkpoint ${i + 1}` : "Checkpoint", note: ready || i < done ? "Done" : i === done && done > 0 ? "Next" : "Waiting", state: ready || i < done ? "done" : i === done && done > 0 && name ? "now" : "later", service: service ?? undefined })),
     { title: renew ? "More time" : "Your key", note: ready ? "Ready to use" : renew ? "On the same key" : "Opens every script", state: ready ? "done" : "later" },
   ];
@@ -149,7 +149,7 @@ export function KeyChecker({ onAttached }: { onAttached: () => void }) {
     });
   };
   const text = !result ? "" : result.state === "unknown" ? "No such key on your account."
-    : result.state === "active" ? `Active until ${dateTime(result.expires_at!)}.${result.attached ? " Added to your account." : ""}`
+    : result.state === "active" ? `Active${result.expires_at! > "9" ? ", it does not run out" : ` until ${dateTime(result.expires_at!)}`}.${result.attached ? " Added to your account." : ""}`
     : result.state === "expired" ? `Expired ${dateTime(result.expires_at!)}. You can renew it on the Get key page.` : "This key was revoked.";
   return (
     <form onSubmit={submit}>

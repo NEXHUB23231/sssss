@@ -9,7 +9,7 @@ import { Cover } from "./ScriptCard";
 import { useKeyLabel } from "../lib/keytime";
 import { Avatar, LinkButton, Modal } from "./ui";
 
-const LINKS = [["/", "Home"], ["/scripts", "Scripts"], ["/requests", "Vote"], ["/executors", "Executors"], ["/how-it-works", "How it works"], ["/community", "Community"]];
+const LINKS = [["/", "Home"], ["/scripts", "Scripts"], ["/shop", "Shop"], ["/requests", "Vote"], ["/executors", "Executors"], ["/how-it-works", "How it works"], ["/community", "Community"]];
 
 /** Finds a script from any page. */
 function GlobalSearch({ onDone }: { onDone: () => void }) {
@@ -43,13 +43,13 @@ function Navbar() {
 
   const links = (wide: boolean) => LINKS.map(([to, label]) => (
     <NavLink key={to} to={to} end={to === "/"}
-      className={({ isActive }) => `relative flex min-h-10 items-center rounded-full font-medium transition-colors whitespace-nowrap hover:text-ink lg:px-3.5 ${isActive ? "text-ink" : "text-mute"}`}>{({ isActive }) => <>{wide && isActive && <motion.span layoutId="nav" aria-hidden="true" className="absolute inset-0 rounded-full bg-white/12" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}<span className="relative">{label}</span></>}</NavLink>
+      className={({ isActive }) => `relative flex min-h-10 items-center rounded-full font-medium transition-colors whitespace-nowrap hover:text-ink lg:px-2.5 xl:px-3.5 ${isActive ? "text-ink" : "text-mute"}`}>{({ isActive }) => <>{wide && isActive && <motion.span layoutId="nav" aria-hidden="true" className="absolute inset-0 rounded-full bg-white/12" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}<span className="relative">{label}</span></>}</NavLink>
   ));
   return (
     <header className="sticky top-0 z-40 border-b border-white/5 bg-bg/75 backdrop-blur-xl">
       <div className="mx-auto flex h-18 max-w-6xl items-center gap-4 px-5">
         <Link to="/" aria-label="NEXUS SCRIPTS home" className="shrink-0"><img src="/logo.png" alt="" width={1598} height={298} className="h-6 w-auto max-[400px]:h-5 sm:h-7" /></Link>
-        <nav aria-label="Main" className="mx-auto hidden gap-1 lg:flex">{links(true)}</nav>
+        <nav aria-label="Main" className="mx-auto hidden lg:flex xl:gap-1">{links(true)}</nav>
         <div className="flex items-center gap-2 max-lg:ml-auto">
           <button type="button" aria-label="Search" onClick={() => setFind(true)} className="grid size-10 shrink-0 place-items-center rounded-full border border-line2 text-mute hover:text-ink max-[400px]:hidden"><Search size={18} /></button>
           <LinkButton to="/key" small className="tabular-nums max-[360px]:hidden">{keyLabel}</LinkButton>

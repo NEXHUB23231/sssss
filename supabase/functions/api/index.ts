@@ -17,10 +17,12 @@
 //   /api/key/status?s=                       progress, and the key once it is ready
 //   /api/key/open?s=&hours=24|48[&provider=] link of the next checkpoint
 //   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
+//   /api/shop/start?name=                    new order for a Lifetime key
+//   /api/shop/check?s=                       looks for the purchase on Roblox
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
 import { puzzle } from "./captcha.ts";
-import { avatars, findPlayer } from "./avatars.ts";
+import { avatars, findPlayer, ownsPass } from "./avatars.ts";
 import { covers } from "./covers.ts";
 import { clientIp, country, usesVpn } from "./guard.ts";
 import { linkvertiseProof, lockerLink, workinkProof } from "./providers.ts";
@@ -62,14 +64,15 @@ Deno.serve(async (req) => {
 
   try {
     const seg = url.pathname.split("/").filter(Boolean);
-    const route = seg[seg.length - 2] === "key" ? `key/${seg[seg.length - 1]}` : seg[seg.length - 1];
+    const group = seg[seg.length - 2];
+    const route = group === "key" || group === "shop" ? `${group}/${seg[seg.length - 1]}` : seg[seg.length - 1];
     if (route === "loader") {
       const slug = q("s").replace(/[^a-z0-9-]/g, "");
       const lua = LOADER.replace("__API__", () => PUBLIC_API).replace("__SLUG__", () => slug);
       return new Response(lua, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
     }
 
-    const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha");
+    const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha,shop_open,robux_pass");
     if (route === "health") return json({ ok: true, maintenance: settings.maintenance });
     if (route === "ui") { // second way to the menu files, for executors that cannot open the website
       const file = await fetch(`${settings.site_url}/ui/${["menu", "premiere", "update"].find((x) => x === q("s")) ?? "keywindow"}.lua`);
@@ -118,6 +121,17 @@ Deno.serve(async (req) => {
       return json(r);
     }
 
+    if (route === "shop/start") {
+      if (!settings.shop_open || !settings.robux_pass) return fail("The shop is closed right now");
+      const player = await findPlayer(q("name").trim().replace(/^@/, ""));
+      if (!player) return fail("There is no Roblox account with that username");
+      return json(await db("rpc/shop_start", { p_roblox_id: player.id, p_roblox_name: player.name, p_had_pass: await ownsPass(player.id, settings.robux_pass), p_ip: clientIp(req) }));
+    }
+    if (route === "shop/check") {
+      const o = await db("rpc/shop_order", { p_token: q("s") });
+      if (!o.ok || o.status === "done" || o.status === "rejected") return json(o);
+      return json(await db("rpc/shop_check", { p_token: q("s"), p_has_pass: await ownsPass(o.roblox_id, o.pass) }));
+    }
     if (route === "key/plans") return json(await db("rpc/key_plans", {}));
     if (route === "key/status") return json(await db("rpc/key_status", { p_token: q("s") }));
     if (route === "key/guard") return json({ ok: true, vpn: settings.block_vpn && await usesVpn(clientIp(req), db), adblock: settings.block_adblock, captcha: settings.captcha });

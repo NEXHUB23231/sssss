@@ -14,6 +14,7 @@ import { KeyPage } from "./pages/Key";
 import { Executors } from "./pages/Executors";
 import { Requests } from "./pages/Requests";
 import { Community } from "./pages/Community";
+import { Shop } from "./pages/Shop";
 
 const Account = lazy(() => import("./pages/account/Account"));
 const Admin = lazy(() => import("./pages/admin/Admin"));
@@ -53,6 +54,7 @@ const App = () => (
                 <Route path="executors" element={<Executors />} />
                 <Route path="community" element={<Community />} />
                 <Route path="requests" element={<Requests />} />
+                <Route path="shop" element={<Shop />} />
                 <Route path="key" element={<KeyPage />} />
                 <Route path="login" element={<Login />} />
                 <Route path="register" element={<Register />} />
