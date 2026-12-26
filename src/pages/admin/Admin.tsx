@@ -155,8 +155,8 @@ function Tickets() {
 
 // ------------------------------------------------------------------ scripts
 type Source = { pc_code: string | null; pc_url: string | null; mobile_code: string | null; mobile_url: string | null };
-type Draft = { id: string; name: string; slug: string; description: string; category: string; game_name: string; place_ids: string; universe_id: string; version: string; needs_key: boolean; status: string; state: State; release_at: string; pc_code: string; pc_url: string; mobile_code: string; mobile_url: string };
-const NEW: Draft = { id: "", name: "", slug: "", description: "", category: "game", game_name: "", place_ids: "", universe_id: "", version: "1.0", needs_key: true, status: "published", state: "working", release_at: "", pc_code: "", pc_url: "", mobile_code: "", mobile_url: "" };
+type Draft = { id: string; name: string; slug: string; description: string; category: string; game_name: string; place_ids: string; universe_id: string; version: string; needs_key: boolean; status: string; state: State; release_at: string; changes: string; pc_code: string; pc_url: string; mobile_code: string; mobile_url: string };
+const NEW: Draft = { id: "", name: "", slug: "", description: "", category: "game", game_name: "", place_ids: "", universe_id: "", version: "1.0", needs_key: true, status: "published", state: "working", release_at: "", changes: "", pc_code: "", pc_url: "", mobile_code: "", mobile_url: "" };
 
 /** A moment as the browser's date field wants it, in the admin's own time. */
 const local = (iso: string | null) => iso ? new Date(Date.parse(iso) - new Date(iso).getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "";
@@ -195,6 +195,7 @@ function ScriptForm({ start, onSaved }: { start: Draft; onSaved: () => void }) {
     if (await act(async () => {
       const id = await rpc<string>("admin_save_script", { p: { ...f, place_ids: f.place_ids.split(/[\s,]+/).filter(Boolean) } });
       await rpc("admin_script_state", { p_id: id, p_state: f.state, p_release_at: f.release_at ? new Date(f.release_at).toISOString() : null });
+      await rpc("admin_script_changes", { p_id: id, p_changes: f.changes });
     }, "Script saved")) onSaved();
   };
   const text = (label: string, k: keyof Draft, extra: object = {}, hint?: string) => <Field label={label} hint={hint}>{(id) => <input id={id} className="field" value={f[k] as string} onChange={set(k)} {...extra} />}</Field>;
@@ -212,6 +213,7 @@ function ScriptForm({ start, onSaved }: { start: Draft; onSaved: () => void }) {
       {text("Premiere", "release_at", { type: "datetime-local" }, "Your time. Until then people see a countdown. Leave empty to release now")}
       <Field label="Visibility">{(id) => <select id={id} className="field" value={f.status} onChange={set("status")}><option value="published">Published</option><option value="draft">Draft, hidden</option></select>}</Field>
       <div className="sm:col-span-2"><Field label="Description">{(id) => <textarea id={id} rows={3} maxLength={4000} className="field" value={f.description} onChange={set("description")} />}</Field></div>
+      <div className="sm:col-span-2"><Field label="What's new" hint="One change per line, for example: Fixed: auto roll. Raise the version above and players get an update window in the game">{(id) => <textarea id={id} rows={3} maxLength={2000} className="field" value={f.changes} onChange={set("changes")} />}</Field></div>
       <div className="sm:col-span-2"><Toggle label="Requires a key" on={f.needs_key} onChange={(needs_key) => setF({ ...f, needs_key })} /></div>
       <p className="rounded-xl bg-brand/10 p-4 text-sm sm:col-span-2">Pasted code is handed out only with a valid key. A link to a public repo can be opened by anyone who finds it. If both are filled in, the code is used.</p>
       {code("PC code", "pc_code")}

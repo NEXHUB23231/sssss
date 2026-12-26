@@ -1,8 +1,9 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v14
+	NEXUS SCRIPTS loader  v15
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- key window and menus: NEXUSHUB UI (loader/ui); keys are checked by the website's server
 	- every script gets the NEXUSHUB menu, also the ones written for scriptnow UI
+	- before a premiere it opens a countdown, and an update window when a script changes
 	- shows the announcement from Admin > Announcements, also while playing
 	- loads the PC or mobile version, and reloads itself after a teleport
 
@@ -13,9 +14,9 @@ local API  = "__API__"
 local SLUG = "__SLUG__" -- empty: pick the script by game
 
 local CONFIG = {
-	version       = "v14",
+	version       = "v15",
 	tries         = 3,    -- download attempts before giving up
-	newsEvery     = 600,  -- seconds between checks for a new announcement
+	newsEvery     = 600,  -- seconds between checks for an announcement or a new version
 	newsStays     = 20,   -- seconds the announcement stays on screen
 	oncePerServer = true, -- block a second load on the same server
 	keyFile       = "nexus_scripts_key", -- saved key: workspace/NexusHub/<this>.txt
@@ -327,8 +328,17 @@ local function withOurMenu(code)
 	return (string.gsub(code, MENU_CALL, "((getgenv and getgenv() or _G).NexusHubUI)"))
 end
 
+local menuLibrary
+local function openMenu(site)
+	local reason
+	if not menuLibrary then
+		menuLibrary, reason = library("menu", site)
+	end
+	return menuLibrary, reason
+end
+
 local function start(source, site, expires, onClose)
-	local menu, reason = library("menu", site)
+	local menu, reason = openMenu(site)
 	if not menu then
 		notify("NEXUSHUB menu failed to load: " .. tostring(reason))
 		return loadstring(source)
@@ -365,23 +375,108 @@ local function start(source, site, expires, onClose)
 end
 
 -- ---------------------------------------------------------------------------
-local function boot()
-	if not game:IsLoaded() then
-		game.Loaded:Wait()
+-- small windows of NEXUSHUB UI: "premiere" (countdown) and "update"
+local function smallWindow(name, global, site)
+	local old = env[global]
+	if type(old) == "table" then
+		pcall(function()
+			if old.watch then
+				old.watch:Stop()
+			end
+			if old.window then
+				old.window:Close()
+			end
+		end)
 	end
+	local menu, reason = openMenu(site)
+	if not menu then
+		return nil, reason
+	end
+	local lib, problem = library(name, site)
+	if lib then
+		lib.UI = menu
+	end
+	return lib, problem
+end
 
-	local placeId, universeId = idToText(game.PlaceId), idToText(game.GameId)
-	local found = api("find", { place = placeId, universe = universeId, s = SLUG })
-	showNews(found.news)
-	if not found.ok then
-		notify(tostring(found.error) .. " (PlaceId " .. placeId .. ")")
+-- lines of a text from the admin panel; "Fixed: the menu" becomes a title with a text
+local function listOf(text, titles)
+	local list = {}
+	for line in string.gmatch(tostring(text or ""), "[^\r\n]+") do
+		line = string.gsub(string.gsub(line, "%*%*", ""), "^[%s%-%*#]+", "")
+		if line ~= "" and #list < 12 then
+			local title, rest = string.match(line, "^(%a+):%s*(.+)$")
+			table.insert(list, titles and title and { title, rest } or line)
+		end
+	end
+	return list
+end
+
+local function find()
+	return api("find", { place = idToText(game.PlaceId), universe = idToText(game.GameId), s = SLUG })
+end
+
+local launch
+
+-- "What's new" once per version, and a check for new versions while playing
+local function follow(found, justUpdated)
+	local lib = smallWindow("update", "NexusHubUpdate", found.site)
+	if not lib then
+		watchNews()
 		return
 	end
+	local version = "v" .. found.version
+	local wasUpdating = found.state == "updating"
+	local news = {
+		Id = found.slug, Game = found.name, To = version, Changes = listOf(found.changes, true),
+		Date = os.date("%d %b %Y", found.updated), Discord = CONFIG.discord, Website = found.site,
+	}
+	if justUpdated then
+		pcall(function()
+			writefile("NexusHub/seen_" .. found.slug .. ".txt", version)
+		end)
+	elseif not wasUpdating and #news.Changes > 0 then
+		lib:News(news)
+	end
+	lib:Watch({
+		Game = found.name, Version = version, Discord = CONFIG.discord, Website = found.site, Every = CONFIG.newsEvery,
+		GetLatest = function()
+			local now = find()
+			showNews(now.news)
+			if not now.ok or now.slug ~= found.slug then
+				return nil
+			end
+			local latest = "v" .. now.version
+			if now.state == "updating" then
+				wasUpdating = true
+			elseif wasUpdating and latest == version then
+				latest = version .. " (fixed)" -- the update is out, but the version number stayed
+			end
+			return {
+				Version = latest, Changes = listOf(now.changes, true), Date = os.date("%d %b %Y", now.updated),
+				Updating = now.state == "updating",
+				Message = "The script still starts, but some features may not work until the update is out.",
+			}
+		end,
+		OnUpdate = function(view)
+			local now = find()
+			if not now.ok then
+				error(tostring(now.error), 0)
+			end
+			local ok, problem = launch(now, view, true)
+			if not ok then
+				error(problem, 0)
+			end
+		end,
+	})
+end
 
+-- key, download and start; view is an open small window that shows the progress.
+-- Returns true, or false and the reason
+launch = function(found, view, updated)
 	local loadedFlag = "NexusLoaded_" .. game.JobId .. "_" .. found.slug
-	if CONFIG.oncePerServer and env[loadedFlag] then
-		notify(found.name .. " is already loaded on this server")
-		return
+	if CONFIG.oncePerServer and env[loadedFlag] and not updated then
+		return false, found.name .. " is already loaded on this server"
 	end
 
 	local device, key = deviceId(), ""
@@ -390,7 +485,7 @@ local function boot()
 	if found.needs_key then
 		key, answer, window = askKey(found, device, rid, rname, exec)
 		if not key then
-			return
+			return false, "No key entered"
 		end
 	end
 	env.SCRIPT_KEY = key
@@ -399,12 +494,15 @@ local function boot()
 		if window then
 			window:SetProgress(part, text)
 		end
+		if view then
+			view:SetProgress(part, text)
+		end
 	end
 	local function fail(text)
-		notify(text)
 		if window then
 			window:Close()
 		end
+		return false, text
 	end
 
 	progress(0.25, "Finding the script...")
@@ -414,30 +512,34 @@ local function boot()
 		rid = rid, rname = rname, exec = exec,
 	})
 	if not script.ok then
-		fail(tostring(script.error))
-		return
+		return fail(tostring(script.error))
 	end
 
 	progress(0.5, "Downloading...")
 	local source, reason = script.code, nil
 	if not source then
-		source, reason = fetch(script.url)
+		-- the time again, so an update is not served from the game's memory
+		source, reason = fetch(script.url .. (string.find(script.url, "?", 1, true) and "&" or "?") .. "t=" .. os.time())
 	end
 	if not source then
-		fail("Download failed: " .. tostring(reason))
-		return
+		return fail("Download failed: " .. tostring(reason))
 	end
 	progress(0.75, "Opening the menu...")
 	local expires
 	if answer then
 		expires = answer.seconds_left and os.time() + answer.seconds_left or "Lifetime"
 	end
+	local round = {}
 	local chunk, compileError = start(source, found.site, expires, function()
-		env[loadedFlag] = nil -- closed menu: the loader may be run again
+		if env.NexusRound == round then -- closed menu: the loader may be run again
+			env[loadedFlag] = nil
+			if env.NexusHubUpdate and env.NexusHubUpdate.watch then
+				env.NexusHubUpdate.watch:Stop()
+			end
+		end
 	end)
 	if not chunk then
-		fail("Script error: " .. tostring(compileError))
-		return
+		return fail("Script error: " .. tostring(compileError))
 	end
 
 	-- run the loader again after a teleport; the saved key is reused
@@ -446,15 +548,84 @@ local function boot()
 		pcall(queue_on_teleport, 'loadstring(game:HttpGet("' .. API .. "/loader?t=" .. os.time() .. '"))()')
 	end
 
-	watchNews()
+	env.NexusRound = round
+	if updated and env.NexusHubWindow then
+		pcall(function()
+			env.NexusHubWindow:Destroy() -- the old version, with everything it was doing
+		end)
+		task.wait(0.2)
+	end
 	env[loadedFlag] = true
 	local ok, err = pcall(chunk)
 	if not ok then
 		env[loadedFlag] = nil
-		fail("Error: " .. tostring(err))
 		warn("[" .. TAG .. "] " .. tostring(err))
-	elseif window then
+		return fail("Error: " .. tostring(err))
+	end
+	if window then
 		window.scriptReady = true
+	end
+	task.spawn(follow, found, updated)
+	return true
+end
+
+local function premiere(found)
+	local lib, reason = smallWindow("premiere", "NexusHubPremiere", found.site)
+	if not lib then
+		notify(tostring(found.error) .. " (" .. tostring(reason) .. ")")
+		return
+	end
+	lib:Show({
+		Game = found.name, Version = "v" .. found.version, Features = listOf(found.about),
+		StartsAt = lib:Now() + found.opens_in + 1, -- counted by the website, so nobody starts early
+		Link = tostring(found.site) .. "/scripts/" .. found.slug, Discord = CONFIG.discord, Website = found.site,
+		OnStart = function(view)
+			local now = find()
+			for _ = 1, 5 do
+				if now.kind ~= "premiere" then
+					break
+				end
+				task.wait(1)
+				now = find()
+			end
+			if not now.ok then
+				error(tostring(now.error), 0)
+			end
+			local ok, problem = launch(now, view)
+			if not ok then
+				error(problem, 0)
+			end
+		end,
+	})
+end
+
+local function boot()
+	if not game:IsLoaded() then
+		game.Loaded:Wait()
+	end
+
+	local found = find()
+	showNews(found.news)
+	if found.kind == "premiere" then
+		return premiere(found)
+	end
+	if found.kind == "offline" then
+		local lib = smallWindow("update", "NexusHubUpdate", found.site)
+		if lib then
+			lib:Show({
+				Kind = "updating", Game = found.name, To = "v" .. found.version, Title = "Script is offline",
+				Message = "It is turned off until it is fixed. Try again later.", Discord = CONFIG.discord, Website = found.site,
+			})
+			return
+		end
+	end
+	if not found.ok then
+		notify(tostring(found.error) .. " (PlaceId " .. idToText(game.PlaceId) .. ")")
+		return
+	end
+	local ok, problem = launch(found)
+	if not ok then
+		notify(problem)
 	end
 end
 

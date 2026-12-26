@@ -12,5 +12,5 @@ console.log(`loader.ts written (${lua.length} chars${process.argv.includes("--ra
 const part = (name) => readFileSync(new URL(`./ui/${name}.lua`, import.meta.url), "utf8").trimEnd();
 const menu = part("menu").replace(/return UI$/, "") + part("bridge");
 mkdirSync(new URL("../public/ui/", import.meta.url), { recursive: true });
-for (const [name, lua] of Object.entries({ menu, keywindow: part("keywindow") })) writeFileSync(new URL(`../public/ui/${name}.lua`, import.meta.url), lua + "\n");
+for (const [name, lua] of Object.entries({ menu, keywindow: part("keywindow"), premiere: part("premiere"), update: part("update") })) writeFileSync(new URL(`../public/ui/${name}.lua`, import.meta.url), lua + "\n");
 console.log(`public/ui written (menu ${menu.length}, key window ${part("keywindow").length})`);

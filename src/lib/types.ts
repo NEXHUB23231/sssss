@@ -18,7 +18,7 @@ export type Script = {
   id: string; slug: string; name: string; description: string; category: Category; game_name: string;
   place_ids: string[]; universe_id: string | null; version: string; needs_key: boolean;
   status: "draft" | "published"; author_name: string; loads: number; created_at: string; updated_at: string;
-  state: State; release_at: string | null; last_used_at: string | null;
+  state: State; release_at: string | null; last_used_at: string | null; changes: string;
 };
 export type State = "working" | "updating" | "offline";
 export const STATE_LABEL: Record<State, string> = { working: "Working", updating: "Updating", offline: "Offline" };
