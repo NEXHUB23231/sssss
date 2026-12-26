@@ -53,7 +53,7 @@ export function Library() {
       </div>
       <div className="mt-8">
         <Loaded load={scripts}>{() => list.length === 0
-          ? access === "premium" && !vip.length ? <Empty title="No Premium scripts yet">The first ones will appear here. A Premium key opens them and every free script.<LinkButton to="/shop" kind="ghost" small className="mt-4">See Premium</LinkButton></Empty> : <Empty title="No scripts found">{(q || cat || state) && <Button kind="ghost" small className="mt-3" onClick={() => setParams({})}>Clear filters</Button>}</Empty>
+          ? access === "premium" && !vip.length ? <Empty title="No Premium scripts yet">The first ones will appear here. A Premium key opens them and every free script.<span className="mt-4 block"><LinkButton to="/shop" kind="ghost" small>See Premium</LinkButton></span></Empty> : <Empty title="No scripts found">{(q || cat || state) && <Button kind="ghost" small className="mt-3" onClick={() => setParams({})}>Clear filters</Button>}</Empty>
           : <ScriptGrid scripts={list} />}
         </Loaded>
       </div>
