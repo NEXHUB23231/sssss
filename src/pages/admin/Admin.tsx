@@ -11,7 +11,7 @@ import { WorldMap } from "../../components/WorldMap";
 import { ROLE_LABEL, TICKET_LABEL, ago, date, dateTime, keyState, slugify, until, CATEGORY_LABEL, STATE_LABEL, isPremiere, type State, type AccessKey, type Announcement, type Look, type Plan, type Role, type Script, type Settings, type Ticket } from "../../lib/types";
 import { Avatar, Badge, Button, Card, Choices, CopyButton, Count, Empty, Field, Loaded, Modal, Toggle, buttonClass, useTitle } from "../../components/ui";
 import { useCovers } from "../../lib/covers";
-import { RobloxAvatar, useAvatars } from "../../components/Roblox";
+import { RobloxAvatar, isPremiumKey, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
 
 const VIEWS: Record<string, () => ReactNode> = { stats: Overview, activity: Activity, tickets: Tickets, keys: Keys, shop: ShopTab, users: Users, requests: Requests, scripts: Scripts, announcements: Announcements, checkpoints: Checkpoints, settings: SiteSettings };
@@ -280,7 +280,7 @@ function Player({ k, d, avatars }: { k: KeyRow; d?: Device; avatars: Record<stri
   const id = d?.roblox_id ?? k.roblox_id, name = d?.roblox_id ? d.roblox_name : k.roblox_name;
   return (
     <div className="flex items-center gap-3">
-      <RobloxAvatar src={avatars[id ?? ""]} name={name} />
+      <RobloxAvatar src={avatars[id ?? ""]} name={name} premium={k.premium} />
       <span className="min-w-0">
         {id ? <a href={`https://www.roblox.com/users/${id}/profile`} target="_blank" rel="noreferrer" className="block truncate font-medium hover:underline">{name ?? id}</a> : <span className="block font-medium text-mute">Player not known yet</span>}
         <ExecutorName name={d?.executor} empty={d?.last_seen ? "Unknown executor" : "Not used in a game yet"} />
@@ -339,7 +339,7 @@ function Keys() {
         <input type="search" aria-label="Search keys" placeholder="Search by player, game, key or executor" className="field" value={find} onChange={(e) => setFind(e.target.value)} />
         {shown.length === 0 ? <Empty title="Nothing found">Only the 500 newest keys are searched.</Empty> : <ul className="space-y-3">{shown.map((k) => {
           const state = keyState(k);
-          return <li key={k.id} className="panel grid items-center gap-x-6 gap-y-4 p-4 sm:p-5 lg:grid-cols-[15rem_minmax(0,1fr)_auto]">
+          return <li key={k.id} className={`panel grid items-center gap-x-6 gap-y-4 p-4 sm:p-5 lg:grid-cols-[15rem_minmax(0,1fr)_auto] ${k.premium ? "gold" : ""}`}>
             <div className="space-y-3">{k.key_devices.length ? k.key_devices.map((d) => <Player key={d.device} k={k} d={d} avatars={avatars} />) : <Player k={k} avatars={avatars} />}</div>
             <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2"><code className="break-all font-mono text-sm">{k.key}</code><Badge tone={state}>{state}</Badge>{k.premium && <Badge tone="vip">Premium, {k.plan}</Badge>}{k.renewals > 0 && <span className="text-sm text-mute">Renewed {k.renewals === 1 ? "once" : `${k.renewals} times`}</span>}</div>
@@ -382,7 +382,7 @@ function ShopTab() {
   return <div className="space-y-5">
     <Card className="space-y-5">
       <Toggle label="Shop is open" hint="Closed: people see the prices, but cannot buy" on={settings?.shop_open ?? false} onChange={(shop_open) => flip({ shop_open }, shop_open ? "The shop is open" : "The shop is closed")} />
-      <Toggle label="24 hour trial" hint="Once for each Roblox account and device, started in the Premium loader" on={settings?.trial_on ?? false} onChange={(trial_on) => flip({ trial_on }, trial_on ? "Trial on" : "Trial off")} /></Card>
+      <Toggle label="24 hour trial" hint="On the Shop page and in the Premium loader. Once for each Roblox account, device (HWID) and network, never with a VPN" on={settings?.trial_on ?? false} onChange={(trial_on) => flip({ trial_on }, trial_on ? "Trial on" : "Trial off")} /></Card>
     <Loaded load={plans}>{(list) => <Card><form onSubmit={save} className="space-y-4">
       <h2 className="text-lg font-semibold">Plans</h2>
       {list.map((p) => { const v = edits[p.id] ?? { price: String(p.price || ""), pass: p.pass }; const put = (x: Partial<typeof v>) => setEdits({ ...edits, [p.id]: { ...v, ...x } }); return (
@@ -392,7 +392,7 @@ function ShopTab() {
       <p className="text-sm text-mute">Every plan needs its own pass from create.roblox.com with the same price. A plan without a pass is shown as coming soon.</p>
       <Button type="submit" busy={busy} disabled={!Object.keys(edits).length}>Save plans</Button></form></Card>}</Loaded>
     <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No orders yet">Orders show up here after someone presses “I bought it”.</Empty> : <ul className="space-y-3">{list.map((o) => (
-      <li key={o.id} className="panel flex flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-5"><RobloxAvatar src={avatars[o.roblox_id]} name={o.roblox_name} />
+      <li key={o.id} className="panel flex flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-5"><RobloxAvatar src={avatars[o.roblox_id]} name={o.roblox_name} premium={!!o.key} />
         <div className="mr-auto min-w-0"><p className="flex flex-wrap items-center gap-2"><a href={`https://www.roblox.com/users/${o.roblox_id}/profile`} target="_blank" rel="noreferrer" className="font-medium hover:underline">{o.roblox_name}</a><Badge tone={o.status === "done" ? "active" : o.status === "waiting" ? "updating" : "revoked"}>{o.status === "done" ? "Paid" : o.status === "waiting" ? "Check it" : "Declined"}</Badge></p>
           <p className="text-sm text-mute">{o.plan}, {o.price} Robux, {dateTime(o.created_at)}{o.email && `, ${o.email}`}</p>{o.key && <code className="block break-all font-mono text-sm">{o.key}</code>}
           {o.status === "waiting" && <p className="text-sm text-warn">Look for {o.roblox_name} in your sales on create.roblox.com before you press Paid{o.had_pass && ". This account already had the pass before the order"}</p>}</div>
@@ -420,13 +420,13 @@ function UseRows({ rows, small }: { rows: UseRow[]; small?: boolean }) {
   const key = (r: UseRow) => r.key + r.device + r.script.slug;
   if (small) return (
     <ul className="space-y-4">{rows.map((r) => (
-      <li key={key(r)} className="flex items-center gap-3"><RobloxAvatar src={avatars[r.id ?? ""]} name={r.name} />
+      <li key={key(r)} className="flex items-center gap-3"><RobloxAvatar src={avatars[r.id ?? ""]} name={r.name} premium={isPremiumKey(r.key)} />
         <span className="min-w-0 flex-1"><span className="block truncate font-medium">{r.name ?? "Player not known"}</span><ExecutorName name={r.executor} /></span>
         <span className="min-w-0 text-right text-sm"><span className="block truncate">{r.script.name}</span><time dateTime={r.last_used} className="text-mute">{ago(r.last_used)}</time></span></li>))}</ul>);
   return (
     <ul className="panel divide-y divide-line">{rows.map((r) => (
       <li key={key(r)} className="grid items-center gap-x-6 gap-y-3 p-4 sm:grid-cols-2 sm:p-5 xl:grid-cols-[1fr_1fr_9rem]">
-        <span className="flex min-w-0 items-center gap-3"><RobloxAvatar src={avatars[r.id ?? ""]} name={r.name} /><span className="min-w-0">
+        <span className="flex min-w-0 items-center gap-3"><RobloxAvatar src={avatars[r.id ?? ""]} name={r.name} premium={isPremiumKey(r.key)} /><span className="min-w-0">
           {r.id ? <a href={`https://www.roblox.com/users/${r.id}/profile`} target="_blank" rel="noreferrer" className="block truncate font-medium hover:underline">{r.name ?? r.id}</a> : <span className="block font-medium text-mute">Player not known</span>}
           <ExecutorName name={r.executor} /></span></span>
         <span className="flex min-w-0 items-center gap-3"><Picture src={covers[r.script.slug]} /><span className="min-w-0"><span className="block truncate font-medium">{r.script.name}</span><span className="block text-sm text-mute">Started {r.loads === 1 ? "once" : `${r.loads} times`}</span></span></span>

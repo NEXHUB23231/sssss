@@ -11,7 +11,7 @@ import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
 import { useAction, useApp, useLoad, useToast } from "../lib/state";
 import { dateTime, keyState, until, type AccessKey } from "../lib/types";
 import { SERVICE, ServiceIcon, ServicePicker, checkpoints, choiceClass, type Offer, type Service } from "../components/Service";
-import { RobloxAvatar, useAvatars } from "../components/Roblox";
+import { RobloxAvatar, isPremiumKey, useAvatars } from "../components/Roblox";
 import { Badge, Button, Card, CopyButton, Empty, Field, Loading, PageHead, useTitle } from "../components/ui";
 
 export const loadKeys = (userId: string) =>
@@ -24,9 +24,9 @@ function useNow() {
 }
 
 /** The Roblox account a key belongs to. */
-function Account({ id, name, label = "Key for" }: { id: string; name: string | null; label?: string }) {
+function Account({ id, name, label = "Key for", premium }: { id: string; name: string | null; label?: string; premium?: boolean }) {
   const src = useAvatars([id])[id];
-  return <span className="flex items-center gap-3"><RobloxAvatar src={src} name={name} size={52} /><span><span className="block text-sm text-mute">{label}</span><span className="block font-semibold">{name}</span></span></span>;
+  return <span className="flex items-center gap-3"><RobloxAvatar src={src} name={name} size={52} premium={premium} /><span><span className="block text-sm text-mute">{label}</span><span className="block font-semibold">{name}</span></span></span>;
 }
 
 function AccountForm({ busy, onFind }: { busy: boolean; onFind: (name: string) => void }) {
@@ -46,21 +46,21 @@ export function ActiveKey({ k, onExpire }: { k: Pick<AccessKey, "key" | "hours" 
   const left = Math.max(0, Date.parse(k.expires_at) - useNow());
   const done = left === 0;
   useEffect(() => { if (done) onExpire(); }, [done, onExpire]);
-  const total = k.hours * 36e5, life = k.hours === 0;
+  const premium = isPremiumKey(k.key), total = k.hours * 36e5, life = k.hours === 0;
   useEffect(() => setKeyUntil(k.expires_at), [k.expires_at]);
   const days = Math.floor(left / 864e5);
   const parts = [[36e5, 1000, 2], [6e4, 60, 2], [1e3, 60, 2]] as const;
   const share = life ? 1 : Math.min(1, left / total), round = 2 * Math.PI * 54;
   return (
-    <div>
+    <div className={premium ? "gold rounded-3xl border p-5 sm:p-7" : ""}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {k.roblox_id ? <Account id={k.roblox_id} name={k.roblox_name} /> : <span className="text-mute">Works in every script</span>}
+        {k.roblox_id ? <Account id={k.roblox_id} name={k.roblox_name} label={premium ? "Premium key for" : undefined} premium={premium} /> : <span className="text-mute">Works in every script</span>}
         <Badge tone="active">Active</Badge>
       </div>
       <div className="mt-6 flex items-center gap-x-8 gap-y-6 max-sm:flex-col">
         <div role={life ? undefined : "timer"} aria-label={life ? undefined : "Time left"} className="relative grid size-40 shrink-0 place-items-center">
           <svg viewBox="0 0 120 120" aria-hidden="true" className="absolute inset-0 -rotate-90"><circle cx="60" cy="60" r="54" fill="none" stroke="rgb(255 255 255 / 0.1)" strokeWidth="7" />
-            <circle cx="60" cy="60" r="54" fill="none" stroke="var(--brand)" strokeWidth="7" strokeLinecap="round" strokeDasharray={round} strokeDashoffset={round * (1 - share)} style={{ transition: "stroke-dashoffset 1s linear" }} /></svg>
+            <circle cx="60" cy="60" r="54" fill="none" stroke={premium ? "#e2ac36" : "var(--brand)"} strokeWidth="7" strokeLinecap="round" strokeDasharray={round} strokeDashoffset={round * (1 - share)} style={{ transition: "stroke-dashoffset 1s linear" }} /></svg>
           <span className="text-center">{life ? <span className="block text-2xl font-semibold">Lifetime</span> : <><span className="block text-2xl font-semibold tabular-nums">{days > 3 ? `${days} days` : parts.map(([ms, mod, n]) => String(Math.floor(left / ms) % mod).padStart(n, "0")).join(":")}</span><span className="text-sm text-mute">left</span></>}</span>
         </div>
         <div className="w-full min-w-0 flex-1">

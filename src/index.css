@@ -163,7 +163,10 @@ details[open]::details-content { height: auto; opacity: 1; }
   .confetti { display: none; }
 }
 
-/* Premium: gold, only on the shop page */
+/* Premium: gold on the shop page and wherever a Premium key is shown */
+.goldring { box-shadow: 0 0 0 2px var(--color-panel, #0b1120), 0 0 0 4px #e2ac36; }
+.goldfill { color: #1c1505; background: linear-gradient(120deg, #e2ac36, #ffe096); }
+.goldkey { position: absolute; right: -6px; bottom: -4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 999px; color: #1c1505; background: linear-gradient(120deg, #e2ac36, #ffe096); box-shadow: 0 0 0 2px var(--color-panel, #0b1120); }
 .gold { --gold: #e2ac36; --gold2: #ffe096; border-color: color-mix(in srgb, var(--gold) 45%, transparent); background-image: radial-gradient(70% 90% at 0% 0%, color-mix(in srgb, var(--gold) 13%, transparent), transparent 70%); }
 .goldtext { color: #ecc067; }
 .plan { display: block; cursor: pointer; border-radius: 1rem; border: 2px solid var(--color-line2); padding: 1rem 1.15rem; transition: border-color .2s, background-color .2s, transform .15s; }

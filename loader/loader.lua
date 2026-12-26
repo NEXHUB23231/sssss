@@ -1,5 +1,5 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v17  (free and Premium: the website fills in TIER)
+	NEXUS SCRIPTS loader  v18  (free and Premium: the website fills in TIER)
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- key window and menus: NEXUSHUB UI (loader/ui); keys are checked by the website's server
 	- every script gets the NEXUSHUB menu, also the ones written for scriptnow UI
@@ -15,7 +15,7 @@ local SLUG = "__SLUG__" -- empty: pick the script by game
 local PREMIUM = "__TIER__" == "premium" -- the Premium loader takes Premium keys only
 
 local CONFIG = {
-	version       = "v17",
+	version       = "v18",
 	tries         = 3,    -- download attempts before giving up
 	newsEvery     = 600,  -- seconds between checks for an announcement or a new version
 	newsStays     = 20,   -- seconds the announcement stays on screen
@@ -313,7 +313,7 @@ local function askKey(found, device, rid, rname, exec)
 	local accepted, closed
 	local window = lib:CreateLoader({
 		Game = found.name, GameVersion = "v" .. found.version, Version = CONFIG.version, KeyFile = CONFIG.keyFile, SaveKey = true,
-		OnTrial = PREMIUM and function()
+		OnTrial = PREMIUM and found.trial and function()
 			local trial = api("trial/start", { device = device, rid = rid, rname = rname })
 			return trial.ok and trial.key or nil, tostring(trial.error)
 		end or nil,

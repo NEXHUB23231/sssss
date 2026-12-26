@@ -5,6 +5,7 @@ import { API, premiumLoader, rpc, run, supabase } from "../lib/supabase";
 import { dateTime, type Plan } from "../lib/types";
 import { useAction, useApp, useLoad } from "../lib/state";
 import { RobloxAvatar, useAvatars } from "../components/Roblox";
+import { ActiveKey } from "./Key";
 import { Badge, Button, Card, CopyButton, Field, LinkButton, Loaded, PageHead, buttonClass, useTitle } from "../components/ui";
 
 type Order = { token: string; status: "open" | "waiting" | "done" | "rejected"; roblox_id: string; roblox_name: string; pass: string; price: number; email: boolean; instant: boolean; owned: boolean; plan: string; expires_at: string | null; key: string | null };
@@ -58,8 +59,9 @@ export function Shop() {
           <p className="mt-4 text-sm text-mute">Already have Premium? A new plan is added to the time you have left, on the same key.</p></div>}</Loaded>
         <ul className="space-y-5 border-line p-6 max-lg:border-t sm:p-9 lg:border-l">{perks.map(([Icon, title, text]) => <li key={title} className="flex gap-4"><Icon size={22} className="goldtext mt-0.5 shrink-0" aria-hidden="true" /><span><span className="block font-semibold">{title}</span><span className="mt-0.5 block text-mute">{text}</span></span></li>)}</ul>
       </div>
-      <Card className="mt-5"><h2 className="text-xl font-semibold">{settings?.trial_on ? "Try it for 24 hours" : "Premium loader"}</h2>
-        <p className="mb-5 mt-2 max-w-2xl text-mute">{settings?.trial_on ? "Join a supported game, run the Premium loader and press Start 24h trial. It is free, once for each player and device." : "Join a supported game, run this loader and paste your Premium key."}</p>
+      {settings?.trial_on && <Trial />}
+      <Card className="mt-5"><h2 className="text-xl font-semibold">Premium loader</h2>
+        <p className="mb-5 mt-2 max-w-2xl text-mute">Join a supported game, run this loader and paste your Premium key.</p>
         <code className="block rounded-2xl border border-line2 bg-black/40 p-4 font-mono text-sm [overflow-wrap:anywhere]">{premiumLoader}</code>
         <CopyButton text={premiumLoader} label="Copy Premium loader" className="mt-4" /></Card>
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
@@ -68,6 +70,31 @@ export function Shop() {
           <p>One key works on one device. Lifetime means for as long as NEXUS SCRIPTS is running. Games change, so a script can stop working until it is updated. Using scripts can break the Roblox Terms of Use, so your account may be at risk. Need help? <Link to="/account/support" className="text-link hover:underline">Write to support</Link>.</p></Card></div>
     </>
   );
+}
+
+type TrialKey = { key: string; expires_at: string; roblox_id: string; roblox_name: string };
+const TRIAL = "nexus-trial";
+/** One free day of Premium. The server allows it once for each Roblox account, device and network, without a VPN. */
+function Trial() {
+  const { act, busy } = useAction();
+  const [name, setName] = useState("");
+  const [mine, setMine] = useState<TrialKey | null>(() => { try { return JSON.parse(localStorage.getItem(TRIAL) ?? "null"); } catch { return null; } });
+  const [, tick] = useState(0);
+  const start = (e: FormEvent) => { e.preventDefault(); void act(async () => {
+    const r = await (await fetch(`${API}/trial/start?${new URLSearchParams({ name: name.trim() })}`)).json() as TrialKey & { ok: boolean; error?: string };
+    if (!r.ok) throw new Error(r.error ?? "Something went wrong. Try again");
+    const k = { key: r.key, expires_at: r.expires_at, roblox_id: r.roblox_id, roblox_name: r.roblox_name };
+    try { localStorage.setItem(TRIAL, JSON.stringify(k)); } catch { /* private mode */ }
+    setMine(k);
+  }, "Your trial key is ready"); };
+  if (mine && Date.parse(mine.expires_at) > Date.now()) return <Card className="mt-5">
+    <h2 className="mb-5 text-xl font-semibold">Your 24 hour trial</h2>
+    <ActiveKey k={{ ...mine, hours: 24 }} onExpire={() => tick((n) => n + 1)} />
+    <p className="mt-4 text-sm text-mute">The key works only on {mine.roblox_name} and locks to the first device you use it on. Run the Premium loader below and paste it.</p></Card>;
+  return <Card className="mt-5"><h2 className="text-xl font-semibold">Try it for 24 hours</h2>
+    <p className="mb-5 mt-2 max-w-2xl text-mute">{mine ? "Your trial has ended. Pick a plan above to keep Premium." : "Free, once for each Roblox account, device and network. Turn off your VPN first."}</p>
+    {!mine && <form onSubmit={start} className="flex max-w-2xl gap-3 max-sm:flex-col"><input aria-label="Roblox username" required minLength={3} maxLength={21} pattern="@?[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or _" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Roblox username" className="field" value={name} onChange={(e) => setName(e.target.value)} />
+      <Button type="submit" busy={busy} className="shrink-0">Get my trial key</Button></form>}</Card>;
 }
 
 function Checkout({ plan, order, setOrder, onLeave }: { plan?: Plan; order?: Order; setOrder: (o: Order) => void; onLeave: () => void }) {
@@ -80,7 +107,7 @@ function Checkout({ plan, order, setOrder, onLeave }: { plan?: Plan; order?: Ord
   const head = "text-2xl font-semibold tracking-tight sm:text-4xl";
   return (
     <section aria-live="polite" className="panel mb-5 p-6 sm:p-10">
-      {order && <div className="mb-7 flex flex-wrap items-center gap-3"><RobloxAvatar src={avatar[order.roblox_id]} name={order.roblox_name} size={52} /><span className="mr-auto"><span className="block text-sm text-mute">Premium, {order.plan}, for</span><span className="block font-semibold">{order.roblox_name}</span></span>
+      {order && <div className="mb-7 flex flex-wrap items-center gap-3"><RobloxAvatar src={avatar[order.roblox_id]} name={order.roblox_name} size={52} premium={order.status === "done"} /><span className="mr-auto"><span className="block text-sm text-mute">Premium, {order.plan}, for</span><span className="block font-semibold">{order.roblox_name}</span></span>
         {order.status === "done" && <Badge tone="active">Paid</Badge>}{order.status === "waiting" && <Badge tone="updating">Waiting for us</Badge>}</div>}
       {!order && <form onSubmit={start}><h2 className={head}>Which Roblox account will pay?</h2>
         {plan && <p className="mt-3 font-medium">Premium, {plan.name}: {plan.price.toLocaleString("en-US")} Robux</p>}

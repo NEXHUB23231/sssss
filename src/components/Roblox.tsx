@@ -1,3 +1,4 @@
+import { KeyRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { API } from "../lib/supabase";
 
@@ -15,8 +16,15 @@ export function useAvatars(ids: string[]) {
   return map;
 }
 
-export const RobloxAvatar = ({ src, name, size = 48 }: { src?: string; name?: string | null; size?: number }) => (
-  <span aria-hidden="true" style={{ width: size, height: size }} className="grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/[0.07] font-semibold text-white/70">
-    {src ? <img src={src} alt="" width={size} height={size} referrerPolicy="no-referrer" className="size-full object-cover" /> : (name?.[0] ?? "?").toUpperCase()}
+/** Premium keys are the only ones that start like this. */
+export const isPremiumKey = (key?: string | null) => !!key?.startsWith("NEXUS-PREMIUM");
+
+/** With a Premium key: a gold ring and a small key. */
+export const RobloxAvatar = ({ src, name, size = 48, premium = false }: { src?: string; name?: string | null; size?: number; premium?: boolean }) => (
+  <span className="relative shrink-0" style={{ width: size, height: size }}>
+    <span aria-hidden="true" className={`grid size-full place-items-center overflow-hidden rounded-full bg-white/[0.07] font-semibold text-white/70 ${premium ? "goldring" : ""}`}>
+      {src ? <img src={src} alt="" width={size} height={size} referrerPolicy="no-referrer" className="size-full object-cover" /> : (name?.[0] ?? "?").toUpperCase()}
+    </span>
+    {premium && <span role="img" aria-label="Premium key" title="Premium key" className="goldkey"><KeyRound size={12} strokeWidth={2.6} aria-hidden="true" /></span>}
   </span>
 );

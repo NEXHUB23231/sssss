@@ -18,7 +18,8 @@
 //   /api/key/status?s=                       progress, and the key once it is ready
 //   /api/key/open?s=&hours=24|48[&provider=] link of the next checkpoint
 //   /api/key/finish?s=&pass=[&token=]        return visit (token = work.ink token or linkvertise hash)
-//   /api/trial/start?device=&rid=&rname=     24 hours of Premium, once for each player
+//   /api/trial/start?device=&rid=&rname=     24 hours of Premium, once for each player (the loader)
+//   /api/trial/start?name=                   the same on the website; the key locks to the first device
 //   /api/shop/start?name=&plan=              new order for Premium
 //   /api/shop/check?s=                       looks for the purchase on Roblox
 // Answers are always HTTP 200, because executors throw on other codes.
@@ -75,7 +76,7 @@ Deno.serve(async (req) => {
       return new Response(lua, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
     }
 
-    const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha,shop_open");
+    const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha,shop_open,trial_on");
     if (route === "health") return json({ ok: true, maintenance: settings.maintenance });
     if (route === "ui") { // second way to the menu files, for executors that cannot open the website
       const file = await fetch(`${settings.site_url}/ui/${["menu", "premium", "premiere", "update"].find((x) => x === q("s")) ?? "keywindow"}.lua`);
@@ -93,7 +94,7 @@ Deno.serve(async (req) => {
     if (route === "find") {
       const [script, latest] = await Promise.all([db("rpc/loader_find", { p_place: q("place"), p_universe: q("universe"), p_slug: q("s") }), news()]);
       if (!script) return json({ ok: false, error: "This game is not supported yet", news: latest });
-      return json({ ok: true, ...script, site: settings.site_url, news: latest });
+      return json({ ok: true, ...script, trial: settings.trial_on, site: settings.site_url, news: latest });
     }
     if (route === "news") return json({ ok: true, news: await news() });
     if (route === "avatars") return json({ ok: true, avatars: await avatars(q("ids", 2200).split(",")) });
@@ -111,6 +112,10 @@ Deno.serve(async (req) => {
     if ((route === "check" || route === "script") && q("key") && !/^[1-9][0-9]{0,19}$/.test(q("rid"))) {
       return fail("Your Roblox account was not recognised. Run the loader again");
     }
+    if ((route === "check" || route === "script") && /^\s*NEXUS-PREMIUM/i.test(q("key"))) { // a trial key: one account, one device
+      const problem = await db("rpc/trial_bind", { p_key: q("key"), p_device: q("device", 200), p_roblox_id: q("rid") });
+      if (problem) return fail(problem);
+    }
     if (route === "check") {
       const r = await db("rpc/loader_check", { p_key: q("key"), p_device: q("device", 200) });
       if (r.ok) await seen();
@@ -127,9 +132,17 @@ Deno.serve(async (req) => {
     }
 
     if (route === "trial/start") {
-      if (!/^[1-9][0-9]{0,19}$/.test(q("rid")) || !/^[A-Za-z0-9_]{1,30}$/.test(q("rname"))) return fail("Your Roblox account was not recognised. Run the loader again");
-      if (settings.block_vpn && await usesVpn(clientIp(req), db)) return fail("Turn off your VPN or proxy to start the trial");
-      return json(await db("rpc/trial_start", { p_device: q("device", 200), p_roblox_id: q("rid"), p_roblox_name: q("rname"), p_ip: clientIp(req) }));
+      if (!settings.trial_on) return fail("There is no trial right now");
+      if (await usesVpn(clientIp(req), db)) return fail("Turn off your VPN or proxy to start the trial"); // always, whatever block_vpn says
+      let player = { id: q("rid"), name: q("rname") };
+      if (q("name")) {
+        const found = await findPlayer(q("name").trim().replace(/^@/, ""));
+        if (!found) return fail("There is no Roblox account with that username");
+        player = found;
+      } else if (!q("device") || !/^[1-9][0-9]{0,19}$/.test(player.id) || !/^[A-Za-z0-9_]{1,30}$/.test(player.name)) {
+        return fail("Your Roblox account was not recognised. Run the loader again");
+      }
+      return json(await db("rpc/trial_start", { p_device: q("name") ? "" : q("device", 200), p_roblox_id: player.id, p_roblox_name: player.name, p_ip: clientIp(req) }));
     }
     if (route === "shop/start") {
       const [plan] = await db(`premium_plans?id=eq.${encodeURIComponent(q("plan").replace(/[^a-z]/g, ""))}&select=id,pass`);

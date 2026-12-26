@@ -1,3 +1,4 @@
+import { isPremiumKey } from "../components/Roblox";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDown, KeyRound, Megaphone } from "lucide-react";
@@ -36,9 +37,9 @@ function MyKey() {
   const grace = settings?.key_grace_hours ?? 24, k = useStoredKey(grace);
   if (!k) return null;
   return (
-    <section aria-label="Your key" className="panel mb-6 flex flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-5">
-      <span className={`grid size-11 shrink-0 place-items-center rounded-full ${k.expired ? "bg-warn text-black" : "bg-brand text-onbrand"}`}><KeyRound size={20} aria-hidden="true" /></span>
-      <span className="min-w-0 flex-1 basis-60"><span className="block font-semibold">{k.expired ? "Your key expired" : `Your key works for ${until(k.until)}`}</span>
+    <section aria-label="Your key" className={`panel mb-6 flex flex-wrap items-center gap-x-5 gap-y-4 p-4 sm:p-5 ${isPremiumKey(k.key) ? "gold" : ""}`}>
+      <span className={`grid size-11 shrink-0 place-items-center rounded-full ${isPremiumKey(k.key) && !k.expired ? "goldfill" : k.expired ? "bg-warn text-black" : "bg-brand text-onbrand"}`}><KeyRound size={20} aria-hidden="true" /></span>
+      <span className="min-w-0 flex-1 basis-60"><span className="block font-semibold">{k.expired ? "Your key expired" : `Your ${isPremiumKey(k.key) ? "Premium " : ""}key works for ${until(k.until)}`}</span>
         <code className="block font-mono text-sm text-mute [overflow-wrap:anywhere]">{k.key}</code>
         {k.expired && <span className="mt-0.5 block text-sm text-warn">Renew it within {until(new Date(Date.parse(k.until) + grace * 36e5).toISOString())} to keep it</span>}</span>
       {k.expired ? <LinkButton to="/key" small className="max-sm:w-full">Renew this key</LinkButton> : <CopyButton text={k.key} label="Copy key" small className="max-sm:w-full" />}
