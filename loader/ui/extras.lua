@@ -113,6 +113,8 @@ return function(UI, info)
 			restore()
 		end })
 
+		if win:_tab("Discord") then return tab end -- this script has its own Discord messages
+
 		------------------------------------ progress in the player's own Discord channel
 		local rep = tab:CreateSection({ Name = "Discord report", Icon = "bell", Side = "Right" })
 		local ask = request or http_request or (syn and syn.request) or (http and http.request)

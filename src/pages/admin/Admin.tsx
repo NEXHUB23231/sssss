@@ -4,7 +4,7 @@ import { Link, NavLink, Navigate, useParams, useSearchParams } from "react-route
 import { ChevronRight, CircleCheck, ExternalLink, Globe2, KeyRound, LifeBuoy, Megaphone, Play, Plus, type LucideIcon } from "lucide-react";
 import { adminPath, adminTabs } from "../../lib/adminTabs";
 import { GamePicture, type GameRequest } from "../Requests";
-import { premiumLoader, rpc, run, supabase } from "../../lib/supabase";
+import { loaderCode, rpc, run, supabase } from "../../lib/supabase";
 import { useAction, useApp, useLoad } from "../../lib/state";
 import { ExecutorIcon, ExecutorName, EXECUTORS } from "../../components/Executor";
 import { WorldMap } from "../../components/WorldMap";
@@ -364,7 +364,7 @@ function Keys() {
 const usePlans = () => useLoad(() => run<Plan[]>(supabase.from("premium_plans").select().order("position")));
 type OrderRow = { id: string; roblox_id: string; roblox_name: string; email: string; plan: string; price: number; pass: string; had_pass: boolean | null; status: "waiting" | "done" | "rejected"; created_at: string; key: string | null };
 /** Opens a ready email in Gmail; the admin presses Send there. */
-const gmail = (o: OrderRow) => `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to: o.email, su: "Your NEXUS SCRIPTS Premium key", body: `Hi ${o.roblox_name},\n\nthank you for your purchase. This is your Premium key (${o.plan}):\n\n${o.key}\n\nJoin a supported game, run the Premium loader and paste the key:\n\n${premiumLoader}\n\n It locks to the first device you use it on, so do not share it.\n\nNEXUS SCRIPTS` })}`;
+const gmail = (o: OrderRow) => `https://mail.google.com/mail/?${new URLSearchParams({ view: "cm", fs: "1", to: o.email, su: "Your NEXUS SCRIPTS Premium key", body: `Hi ${o.roblox_name},\n\nthank you for your purchase. This is your Premium key (${o.plan}):\n\n${o.key}\n\nJoin a supported game, run the loader and paste the key:\n\n${loaderCode()}\n\n It locks to the first device you use it on, so do not share it.\n\nNEXUS SCRIPTS` })}`;
 function ShopTab() {
   const { settings, reloadSettings } = useApp();
   const { act, busy } = useAction();
@@ -385,7 +385,7 @@ function ShopTab() {
   return <div className="space-y-5">
     <Card className="space-y-5">
       <Toggle label="Shop is open" hint="Closed: people see the prices, but cannot buy" on={settings?.shop_open ?? false} onChange={(shop_open) => flip({ shop_open }, shop_open ? "The shop is open" : "The shop is closed")} />
-      <Toggle label="24 hour trial" hint="On the Shop page and in the Premium loader. Once for each Roblox account, device (HWID) and network, never with a VPN" on={settings?.trial_on ?? false} onChange={(trial_on) => flip({ trial_on }, trial_on ? "Trial on" : "Trial off")} /></Card>
+      <Toggle label="24 hour trial" hint="On the Shop page and in the loader. Once for each Roblox account, device (HWID) and network, never with a VPN" on={settings?.trial_on ?? false} onChange={(trial_on) => flip({ trial_on }, trial_on ? "Trial on" : "Trial off")} /></Card>
     <Loaded load={plans}>{(list) => <Card><form onSubmit={save} className="space-y-4">
       <h2 className="text-lg font-semibold">Plans</h2>
       {list.map((p) => { const v = edits[p.id] ?? { price: String(p.price || ""), pass: p.pass }; const put = (x: Partial<typeof v>) => setEdits({ ...edits, [p.id]: { ...v, ...x } }); return (

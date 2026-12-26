@@ -2280,6 +2280,33 @@ function UI:CreateLoader(o)
 	end)
 	local ok, k = pcall(function() return o.SaveKey ~= false and isfile(file) and readfile(file) or nil end)
 	if ok and k and k ~= "" then L:SetKey(k) L:SetStatus("Saved key found. Press Continue.", "good") else L:SetStatus("Enter your key") end
+	if o.OnTrial or o.OnPremium then
+		local busy = false
+		local s = L.Window.tabs[1]:CreateSection({ Name = "Premium, same key box", Icon = "gem", Side = "Left" })
+		if o.OnTrial then
+			s:CreateButton({ Name = "Try Premium for 24h", Desc = "Free, once for each player and device", Icon = "gift", Callback = function()
+				if busy or L.busy then return end
+				busy = true
+				L:SetStatus("Starting your trial...")
+				local ok, key, problem = pcall(o.OnTrial)
+				busy = false
+				if L.dead then return end
+				if ok and key then
+					L:SetKey(key)
+					L:SetStatus("Your trial is ready. Press Continue.", "good")
+					UI:Notify({ Title = "Trial ready", Content = "Your key is filled in. Press Continue.", Duration = 5 })
+				else
+					L:SetStatus(ok and problem or "Could not start the trial. Try again.", "bad")
+				end
+			end })
+		end
+		if o.OnPremium then
+			s:CreateButton({ Name = "Get Premium", Desc = "No checkpoints and Premium scripts", Icon = "gem", Callback = function()
+				local link = o.OnPremium()
+				L:SetStatus(pcall(function() setclipboard(link) end) and "Shop link copied. Open it in your browser." or link, "good")
+			end })
+		end
+	end
 	return L
 end
 

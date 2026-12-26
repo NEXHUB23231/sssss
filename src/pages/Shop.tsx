@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Bell, ExternalLink, EyeOff, Gauge, Gem, Lock, Zap, type LucideIcon } from "lucide-react";
-import { API, premiumLoader, rpc, run, supabase } from "../lib/supabase";
+import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
 import { dateTime, type Plan } from "../lib/types";
 import { useAction, useApp, useLoad } from "../lib/state";
 import { RobloxAvatar, useAvatars } from "../components/Roblox";
@@ -63,10 +63,10 @@ export function Shop() {
         <ul className="space-y-5 border-line p-6 max-lg:border-t sm:p-9 lg:border-l">{perks.filter(([, title]) => title !== "Premium scripts" || scripts.data?.some((x) => x.premium)).map(([Icon, title, text]) => <li key={title} className="flex gap-4"><Icon size={22} className="goldtext mt-0.5 shrink-0" aria-hidden="true" /><span><span className="block font-semibold">{title}</span><span className="mt-0.5 block text-mute">{text}</span></span></li>)}</ul>
       </div>
       {settings?.trial_on && <Trial />}
-      <Card className="mt-5"><h2 className="text-xl font-semibold">Premium loader</h2>
-        <p className="mb-5 mt-2 max-w-2xl text-mute">Join a supported game, run this loader and paste your Premium key.</p>
-        <code className="block rounded-2xl border border-line2 bg-black/40 p-4 font-mono text-sm [overflow-wrap:anywhere]">{premiumLoader}</code>
-        <CopyButton text={premiumLoader} label="Copy Premium loader" className="mt-4" /></Card>
+      <Card className="mt-5"><h2 className="text-xl font-semibold">Loader</h2>
+        <p className="mb-5 mt-2 max-w-2xl text-mute">One loader for free and Premium keys. Join a supported game, run it and paste your key. With a Premium key it opens the Premium scripts and menu.</p>
+        <code className="block rounded-2xl border border-line2 bg-black/40 p-4 font-mono text-sm [overflow-wrap:anywhere]">{loaderCode()}</code>
+        <CopyButton text={loaderCode()} label="Copy loader" className="mt-4" /></Card>
       <div className="mt-5 grid gap-5 lg:grid-cols-2">
         <Card className="flex flex-col"><h2 className="text-lg font-semibold">Free key</h2><p className="mb-5 mt-2 text-mute">Every free script for 24 or 48 hours. You do a few checkpoints each time.</p><LinkButton to="/key" kind="ghost" className="mt-auto self-start">Get a free key</LinkButton></Card>
         <Card className="text-mute"><h2 className="mb-2 text-lg font-semibold text-ink">Before you buy</h2>
@@ -93,7 +93,7 @@ function Trial() {
   if (mine && Date.parse(mine.expires_at) > Date.now()) return <Card className="mt-5">
     <h2 className="mb-5 text-xl font-semibold">Your 24 hour trial</h2>
     <ActiveKey k={{ ...mine, hours: 24 }} onExpire={() => tick((n) => n + 1)} />
-    <p className="mt-4 text-sm text-mute">The key works only on {mine.roblox_name} and locks to the first device you use it on. Run the Premium loader below and paste it.</p></Card>;
+    <p className="mt-4 text-sm text-mute">The key works only on {mine.roblox_name} and locks to the first device you use it on. Run the loader below and paste it.</p></Card>;
   return <Card className="mt-5"><h2 className="text-xl font-semibold">Try it for 24 hours</h2>
     <p className="mb-5 mt-2 max-w-2xl text-mute">{mine ? "Your trial has ended. Pick a plan above to keep Premium." : "Free, once for each Roblox account, device and network. Turn off your VPN first."}</p>
     {!mine && <form onSubmit={start} className="flex max-w-2xl gap-3 max-sm:flex-col"><input aria-label="Roblox username" required minLength={3} maxLength={21} pattern="@?[A-Za-z0-9_]{3,20}" title="3 to 20 letters, numbers or _" autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Roblox username" className="field" value={name} onChange={(e) => setName(e.target.value)} />
@@ -126,7 +126,7 @@ function Checkout({ plan, order, setOrder, onLeave }: { plan?: Plan; order?: Ord
         {!order.email && <form onSubmit={send} className="grid max-w-xl items-end gap-3 sm:grid-cols-[1fr_auto]"><Field label="Email">{(id) => <input id={id} type="email" required maxLength={254} autoComplete="email" placeholder="you@gmail.com" className="field" value={email} onChange={(e) => setEmail(e.target.value)} />}</Field><Button type="submit" busy={busy}>Save</Button></form>}</>}
       {order?.status === "done" && order.key && <><h2 className={head}>Thank you, here is your key</h2>
         <code className="mt-6 block rounded-2xl border border-line2 bg-black/40 p-4 font-mono text-lg font-semibold [overflow-wrap:anywhere] sm:text-xl">{order.key}</code>
-        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3"><CopyButton text={order.key} label="Copy key" kind="main" /><CopyButton text={premiumLoader} label="Copy Premium loader" /></div><p className="mt-4 text-sm text-mute">{order.expires_at ? `Works until ${dateTime(order.expires_at)}. ` : "Does not run out. "}Save the key somewhere safe. It locks to the first device you use it on.</p></>}
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3"><CopyButton text={order.key} label="Copy key" kind="main" /><CopyButton text={loaderCode()} label="Copy loader" /></div><p className="mt-4 text-sm text-mute">{order.expires_at ? `Works until ${dateTime(order.expires_at)}. ` : "Does not run out. "}Save the key somewhere safe. It locks to the first device you use it on.</p></>}
       {order?.status === "rejected" && <><h2 className={head}>We could not find this purchase</h2>
         <p className="mb-6 mt-3 max-w-2xl text-mute">If you did pay, <Link to="/account/support" className="text-link hover:underline">write to support</Link> with your Roblox username and the time of the purchase.</p><Button kind="ghost" onClick={onLeave}>Start over</Button></>}
     </section>

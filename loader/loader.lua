@@ -1,5 +1,5 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v19  (free and Premium: the website fills in TIER)
+	NEXUS SCRIPTS loader  v20  (free and Premium: the website fills in TIER)
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- key window and menus: NEXUSHUB UI (loader/ui); keys are checked by the website's server
 	- every script gets the NEXUSHUB menu, also the ones written for scriptnow UI
@@ -15,7 +15,7 @@ local SLUG = "__SLUG__" -- empty: pick the script by game
 local PREMIUM = "__TIER__" == "premium" -- the Premium loader takes Premium keys only
 
 local CONFIG = {
-	version       = "v19",
+	version       = "v20",
 	tries         = 3,    -- download attempts before giving up
 	newsEvery     = 600,  -- seconds between checks for an announcement or a new version
 	newsStays     = 20,   -- seconds the announcement stays on screen
@@ -291,6 +291,14 @@ local function askKey(found, device, rid, rname, exec)
 			result.ok and (result.seconds_left and os.time() + result.seconds_left or "Lifetime") or nil
 	end
 
+	-- a saved Premium key goes first; without a working one the free key is used as always
+	if not vip then
+		local premium = savedKey("nexus_premium_key", true)
+		if premium ~= "" and check(premium) then
+			return premium, answer
+		end
+	end
+
 	local old = savedKey(file, vip)
 	local note
 	if old ~= "" then
@@ -321,9 +329,12 @@ local function askKey(found, device, rid, rname, exec)
 	local accepted, closed
 	local window = lib:CreateLoader({
 		Game = found.name, GameVersion = "v" .. found.version, Version = CONFIG.version, KeyFile = file, SaveKey = true,
-		OnTrial = vip and found.trial and function()
+		OnTrial = found.trial and function()
 			local trial = api("trial/start", { device = device, rid = rid, rname = rname })
 			return trial.ok and trial.key or nil, tostring(trial.error)
+		end or nil,
+		OnPremium = not vip and function()
+			return tostring(found.site or "") .. "/shop"
 		end or nil,
 		Status = note, Discord = "https://" .. CONFIG.discord, Website = found.site,
 		OnGetKey = function()
@@ -455,8 +466,10 @@ local function listOf(text, titles)
 	return list
 end
 
+-- with a Premium key the game's Premium script is looked for, else the free one
+local vipPlayer = PREMIUM
 local function find()
-	return api("find", { place = idToText(game.PlaceId), universe = idToText(game.GameId), s = SLUG, tier = PREMIUM and "premium" or nil })
+	return api("find", { place = idToText(game.PlaceId), universe = idToText(game.GameId), s = SLUG, tier = vipPlayer and "premium" or nil })
 end
 
 local launch
@@ -532,6 +545,21 @@ launch = function(found, view, updated)
 		end
 	end
 	env.SCRIPT_KEY = key
+	-- one loader for everyone: a Premium key opens the Premium script of this game, when there is one
+	if answer and answer.premium and not vipPlayer then
+		vipPlayer = true
+		local better = find()
+		if better.ok and better.premium and better.slug ~= found.slug then
+			found = better
+			loadedFlag = "NexusLoaded_" .. game.JobId .. "_" .. found.slug
+			if CONFIG.oncePerServer and env[loadedFlag] and not updated then
+				if window then
+					window:Close()
+				end
+				return false, found.name .. " is already loaded on this server"
+			end
+		end
+	end
 
 	local function progress(part, text)
 		if window then
