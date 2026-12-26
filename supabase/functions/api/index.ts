@@ -1,6 +1,6 @@
 // NEXUS SCRIPTS loader API (Supabase Edge Function, all GET):
 //   /api/health                              platform status for the website
-//   /api/ui?s=menu|keywindow|premiere|update NEXUSHUB UI for the loader
+//   /api/ui?s=menu|premium|keywindow|premiere|update  NEXUSHUB UI for the loader
 //   /api/loader[?s=slug]                     the Lua loader itself
 //   /api/premium[?s=slug]                    the same loader for Premium keys
 //   /api/find?place=&universe=[&s=slug]      which script fits this game
@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
     const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha,shop_open");
     if (route === "health") return json({ ok: true, maintenance: settings.maintenance });
     if (route === "ui") { // second way to the menu files, for executors that cannot open the website
-      const file = await fetch(`${settings.site_url}/ui/${["menu", "premiere", "update"].find((x) => x === q("s")) ?? "keywindow"}.lua`);
+      const file = await fetch(`${settings.site_url}/ui/${["menu", "premium", "premiere", "update"].find((x) => x === q("s")) ?? "keywindow"}.lua`);
       return new Response(file.body, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
     }
     if (settings.maintenance) return fail("NEXUS SCRIPTS is under maintenance. Try again later");

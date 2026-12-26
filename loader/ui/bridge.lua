@@ -1,6 +1,4 @@
 
-UI.ThemeNames = THEME_NAMES -- Premium adds its own themes
-
 -- ---------------------------------------------------------------------------
 -- NEXUS SCRIPTS bridge: hands NEXUSHUB UI to scripts written for scriptnow UI.
 -- Both have the same functions, so only the differences are handled here.
@@ -36,9 +34,11 @@ function UI.ForScripts(opt)
 	local function takeOldConfig(win, folder)
 		pcall(function()
 			local old = "ScriptNowUI/" .. folder .. "/default.json"
+			local free = "NexusHub/" .. folder:gsub("[^%w%-_ ]", "_") .. "/default.json"
+			if UI.IsPremium and isfile(free) then old = free end
 			if isfile(win:_file("default")) or not isfile(old) then return end
 			local data = Http:JSONDecode(readfile(old))
-			data.NX_AntiAFK, data.NX_AutoRejoin = data["Anti AFK"], data["Auto Rejoin"]
+			if old ~= free then data.NX_AntiAFK, data.NX_AutoRejoin = data["Anti AFK"], data["Auto Rejoin"] end
 			if not isfolder("NexusHub") then makefolder("NexusHub") end
 			if not isfolder(win.folder) then makefolder(win.folder) end
 			writefile(win:_file("default"), Http:JSONEncode(data))
@@ -64,6 +64,7 @@ function UI.ForScripts(opt)
 		local c = {}
 		for k, v in pairs(o or {}) do c[k] = v end
 		c.Theme = type(c.Theme) == "string" and c.Theme or "Nexus"
+		if UI.IsPremium then c.Theme = nil end
 		c.Size = nil
 		c.Discord = c.Discord or opt.Discord
 		c.Website = c.Website or opt.Website

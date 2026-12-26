@@ -19,7 +19,7 @@ const answer = async (route: string, params: Record<string, string>) => {
 
 const perks: [LucideIcon, string, string][] = [
   [Zap, "No checkpoints", "One key for every script. No ads, no waiting."],
-  [Gem, "Premium menu", "Black Gold, Diamond, Blood Ruby and Black Opal looks that free keys do not have."],
+  [Gem, "Premium menu", "A different, bigger menu made only for Premium: seven colours, six backgrounds, quick search, pinned options and saved profiles."],
   [Gauge, "FPS boost and full bright", "Turn off effects and dark places. A wider view too."],
   [EyeOff, "Hide my name", "For videos and streams, in the menu and above your head."],
   [Bell, "Discord report", "Your stats sent to your own channel while you are away."],

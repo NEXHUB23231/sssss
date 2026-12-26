@@ -2280,27 +2280,6 @@ function UI:CreateLoader(o)
 	end)
 	local ok, k = pcall(function() return o.SaveKey ~= false and isfile(file) and readfile(file) or nil end)
 	if ok and k and k ~= "" then L:SetKey(k) L:SetStatus("Saved key found. Press Continue.", "good") else L:SetStatus("Enter your key") end
-	if o.OnTrial then
-		local busy = false
-		L.Window.tabs[1]:CreateSection({ Name = "Try it first", Icon = "gift", Side = "Left" }):CreateButton({
-			Name = "Start 24h trial", Desc = "Free, once for each player and device", Icon = "gift",
-			Callback = function()
-				if busy or L.busy then return end
-				busy = true
-				L:SetStatus("Starting your trial...")
-				local ok, key, problem = pcall(o.OnTrial)
-				busy = false
-				if L.dead then return end
-				if ok and key then
-					L:SetKey(key)
-					L:SetStatus("Your trial is ready. Press Continue.", "good")
-					UI:Notify({ Title = "Trial ready", Content = "Your key is filled in. Press Continue.", Duration = 5 })
-				else
-					L:SetStatus(ok and problem or "Could not start the trial. Try again.", "bad")
-				end
-			end,
-		})
-	end
 	return L
 end
 
@@ -2310,12 +2289,6 @@ end)()
 
 ------------------------------ connected to the NEXUS SCRIPTS loader ------------------------------
 -- The loader needs two things more: L.dead once the window is closed, and Status (why a saved key failed).
--- Premium: gold look, and a button that starts the trial.
-UI.Themes["Black Gold"] = {
-	Background = Color3.fromRGB(10, 9, 7), Sidebar = Color3.fromRGB(16, 14, 10), Element = Color3.fromRGB(24, 21, 15), ElementHover = Color3.fromRGB(36, 31, 21),
-	Well = Color3.fromRGB(48, 41, 27), Line = Color3.fromRGB(58, 49, 31), Text = Color3.fromRGB(250, 248, 242), SubText = Color3.fromRGB(178, 166, 138),
-	Accent = Color3.fromRGB(226, 172, 54), Switch = Color3.fromRGB(226, 172, 54), Accent2 = Color3.fromRGB(255, 224, 150), Glass = 0.03,
-}
 local create = UI.CreateLoader
 function UI:CreateLoader(o)
 	local L
@@ -2324,10 +2297,6 @@ function UI:CreateLoader(o)
 		closed = true
 		if L then L.dead = true end
 		if onClose then onClose() end
-	end
-	if o.Premium then
-		o.Theme = UI.Themes["Black Gold"]
-		o.Title, o.Desc = "NEXUSHUB Premium", "Paste your Premium key, or try it for 24 hours."
 	end
 	L = create(self, o)
 	L.dead = closed

@@ -1,5 +1,5 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v16  (free and Premium: the website fills in TIER)
+	NEXUS SCRIPTS loader  v17  (free and Premium: the website fills in TIER)
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- key window and menus: NEXUSHUB UI (loader/ui); keys are checked by the website's server
 	- every script gets the NEXUSHUB menu, also the ones written for scriptnow UI
@@ -15,7 +15,7 @@ local SLUG = "__SLUG__" -- empty: pick the script by game
 local PREMIUM = "__TIER__" == "premium" -- the Premium loader takes Premium keys only
 
 local CONFIG = {
-	version       = "v16",
+	version       = "v17",
 	tries         = 3,    -- download attempts before giving up
 	newsEvery     = 600,  -- seconds between checks for an announcement or a new version
 	newsStays     = 20,   -- seconds the announcement stays on screen
@@ -234,6 +234,21 @@ local function library(name, site)
 	return nil, problem
 end
 
+-- the menu library: the Premium one with a Premium key, else the normal one
+local premiumLook = PREMIUM
+local menus = {}
+local function openMenu(site)
+	local name = premiumLook and "premium" or "menu"
+	local reason
+	if not menus[name] then
+		menus[name], reason = library(name, site)
+	end
+	if not menus[name] and name == "premium" then
+		return library("menu", site) -- better the normal menu than none
+	end
+	return menus[name], reason
+end
+
 local function savedKey()
 	local key
 	pcall(function()
@@ -264,7 +279,8 @@ local function askKey(found, device, rid, rname, exec)
 		if result.ok then
 			answer = result
 		end
-		return result.ok == true, result.ok and "Key accepted." or tostring(result.error or "Invalid key")
+		return result.ok == true, result.ok and "Key accepted." or tostring(result.error or "Invalid key"),
+			result.ok and (result.seconds_left and os.time() + result.seconds_left or "Lifetime") or nil
 	end
 
 	local old = savedKey()
@@ -282,15 +298,22 @@ local function askKey(found, device, rid, rname, exec)
 		end
 	end
 
-	local lib, reason = library("keywindow", found.site)
+	local lib, reason
+	if PREMIUM then
+		lib, reason = library("premium", found.site)
+		menus.premium = lib
+	end
+	if not lib then
+		lib, reason = library("keywindow", found.site)
+	end
 	if not lib then
 		notify("Key window failed to load: " .. tostring(reason))
 		return nil
 	end
 	local accepted, closed
 	local window = lib:CreateLoader({
-		Game = found.name, Version = CONFIG.version, KeyFile = CONFIG.keyFile, SaveKey = true,
-		Premium = PREMIUM, OnTrial = PREMIUM and function()
+		Game = found.name, GameVersion = "v" .. found.version, Version = CONFIG.version, KeyFile = CONFIG.keyFile, SaveKey = true,
+		OnTrial = PREMIUM and function()
 			local trial = api("trial/start", { device = device, rid = rid, rname = rname })
 			return trial.ok and trial.key or nil, tostring(trial.error)
 		end or nil,
@@ -337,15 +360,6 @@ local MENU_CALL = "loadstring%s*%(%s*game%s*:%s*HttpGet%s*%(%s*[\"']https://scri
 
 local function withOurMenu(code)
 	return (string.gsub(code, MENU_CALL, "((getgenv and getgenv() or _G).NexusHubUI)"))
-end
-
-local menuLibrary
-local function openMenu(site)
-	local reason
-	if not menuLibrary then
-		menuLibrary, reason = library("menu", site)
-	end
-	return menuLibrary, reason
 end
 
 local function start(source, site, expires, onClose, premium)
@@ -412,7 +426,9 @@ local function smallWindow(name, global, site)
 		return nil, reason
 	end
 	local lib, problem = library(name, site)
-	if lib then
+	if lib and menu.IsPremium then
+		return name == "update" and menu:DressUpdate(lib) or menu:DressPremiere(lib)
+	elseif lib then
 		lib.UI = menu
 	end
 	return lib, problem
@@ -534,6 +550,7 @@ launch = function(found, view, updated)
 		return fail(tostring(script.error))
 	end
 
+	premiumLook = PREMIUM or script.premium ~= nil
 	progress(0.5, "Downloading...")
 	local source, reason = script.code, nil
 	if not source then

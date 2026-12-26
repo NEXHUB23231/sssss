@@ -1,214 +1,2279 @@
--- NEXUSHUB PREMIUM: what a Premium key adds to the menu. The server sends this file only with a working Premium key.
--- return function(UI, info)   info: Plan, Expires (unix time or "Lifetime"), Shop (link)
-return function(UI, info)
-	if UI.Premium then
-		UI.Premium = info -- extended while playing
+-- NEXUSHUB PREMIUM v5  (plain Lua 5.1 syntax, PC + mobile)
+-- Its own layout: wide side panel, game picture, gold member card. No other file is needed.
+-- Same commands as the normal menu:
+--   local UI = loadstring(game:HttpGet("LINK TO THIS FILE"))()
+--   local Window = UI:CreateWindow({ Title = "Game", Subtitle = "V.01", ConfigFolder = "Game", AutoSave = true, KeyExpires = "Lifetime" })
+--   local Tab = Window:CreateTab({ Name = "Main", Icon = "swords" })
+--   local Section = Tab:CreateSection("Farming")
+--   Section:CreateToggle({ Name = "Auto Farm", Flag = "AutoFarm", Callback = function(on, active) while active() do task.wait(1) end end })
+--   Tab:CreateFeature({ Name, Desc, Flag, Callback }) big start button across the tab, works like a toggle
+--   UI:CreateKey({ ... }) premium key window, UI:ShowUpdate({ ... }) premium update window, UI:ShowPremiere({ ... }) countdown to a new script
+--   Window:LoadConfig()   -- last line: adds Settings and Info, restores saved options
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local TextService = game:GetService("TextService")
+local CoreGui = game:GetService("CoreGui")
+local LP = Players.LocalPlayer
+local ENV = (getgenv and getgenv()) or _G
+
+local UI = { Version = "Premium 5.0", Flags = {}, Themes = {} }
+local rgb = Color3.fromRGB
+local WHITE, INK = Color3.new(1, 1, 1), rgb(26, 18, 4)
+local C = {
+	Background = rgb(9, 9, 11), Side = rgb(13, 13, 16), Card = rgb(18, 18, 21), Hover = rgb(24, 24, 28), Active = rgb(29, 29, 34),
+	Well = rgb(43, 43, 49), Line = rgb(34, 34, 39), Text = rgb(246, 246, 247), Soft = rgb(185, 185, 192), SubText = rgb(141, 141, 150),
+}
+local ACCENTS = { Gold = rgb(242, 193, 78), Platinum = rgb(214, 220, 230), Rose = rgb(244, 160, 160), Emerald = rgb(84, 214, 150), Ice = rgb(128, 208, 255), Violet = rgb(176, 148, 255), Ruby = rgb(240, 98, 116) }
+local ACCENT_NAMES = { "Gold", "Platinum", "Rose", "Emerald", "Ice", "Violet", "Ruby" }
+local BAD = rgb(240, 90, 100)
+-- backgrounds are the black set above with a colour mixed in: { colour, how much }
+local BACKS = { Onyx = { rgb(9, 9, 11), 0 }, Midnight = { rgb(30, 62, 140), 0.17 }, Plum = { rgb(96, 40, 150), 0.16 }, Forest = { rgb(16, 104, 72), 0.16 }, Wine = { rgb(140, 24, 60), 0.15 }, Graphite = { rgb(120, 130, 150), 0.13 } }
+local BACK_NAMES = { "Onyx", "Midnight", "Plum", "Forest", "Wine", "Graphite" }
+local TINTED, BLACK = { "Background", "Side", "Card", "Hover", "Active", "Well", "Line" }, {}
+for _, k in ipairs(TINTED) do BLACK[k] = C[k] end
+local function tint(back, k)
+	local b = BACKS[back]
+	local c = BLACK[k]:Lerp(b[1], b[2])
+	return rgb(math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5))
+end
+-- { name, background, accent }
+local PRESETS = {
+	{ "Black Gold", "Onyx", "Gold" }, { "Royal", "Plum", "Gold" }, { "Midnight", "Midnight", "Ice" }, { "Amethyst", "Plum", "Violet" },
+	{ "Forest", "Forest", "Emerald" }, { "Wine", "Wine", "Rose" }, { "Ruby", "Onyx", "Ruby" }, { "Steel", "Graphite", "Platinum" },
+}
+for _, x in ipairs(PRESETS) do UI.Themes[x[1]] = { Background = x[2], Accent = x[3] } end
+
+local REG, MED, BOLD, HEAVY = Enum.Font.BuilderSans, Enum.Font.BuilderSansMedium, Enum.Font.BuilderSansBold, Enum.Font.BuilderSansExtraBold
+local LEFT, RIGHT, CUT, AUTOY = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right, Enum.TextTruncate.AtEnd, Enum.AutomaticSize.Y
+local BACK = Enum.EasingStyle.Back
+local MID = Vector2.new(0.5, 0.5)
+
+local ICONS = {
+	["activity"] = 10709752035, ["arrow-up"] = 10709768939, ["axe"] = 10709769508, ["bell"] = 10709775704, ["bomb"] = 10709781460, ["bot"] = 10709782230,
+	["box"] = 10709782497, ["bug"] = 10709782845, ["camera"] = 10709789686, ["car"] = 10709789810, ["chevrons-up"] = 10709797622, ["code"] = 10709810463,
+	["coins"] = 10709811110, ["crosshair"] = 10709818534, ["eye"] = 10723346959, ["flag"] = 10723375890, ["flame"] = 10723376114, ["gamepad-2"] = 10723395215,
+	["gauge"] = 10723395708, ["gem"] = 10723396000, ["gift"] = 10723396402, ["globe"] = 10723404337, ["hand"] = 10723405649, ["heart"] = 10723406885,
+	["home"] = 10723407389, ["info"] = 10723415903, ["key"] = 10723416652, ["layers"] = 10723424505, ["layout-grid"] = 10723424838, ["list"] = 10723433811,
+	["lock"] = 10723434711, ["map"] = 10734886202, ["map-pin"] = 10734886004, ["moon"] = 10734897102, ["mouse-pointer-2"] = 10734898194, ["move"] = 10734900011,
+	["music"] = 10734905958, ["navigation"] = 10734906744, ["package"] = 10734909540, ["palette"] = 10734910430, ["person-standing"] = 10734920149,
+	["plane"] = 10734922971, ["rocket"] = 10734934585, ["scan"] = 10734942565, ["search"] = 10734943674, ["settings"] = 10734950309, ["shield"] = 10734951847,
+	["shopping-cart"] = 10734952479, ["skull"] = 10734962068, ["sprout"] = 10734965572, ["star"] = 10734966248, ["sun"] = 10734974297, ["sword"] = 10734975486,
+	["swords"] = 10734975692, ["target"] = 10734977012, ["terminal"] = 10734982144, ["trophy"] = 10747363809, ["user"] = 10747373176, ["users"] = 10747373426,
+	["wind"] = 10747382750, ["wrench"] = 10747383470,
+}
+local WORDS = {
+	{ "delay", "activity" }, { "battle", "swords" }, { "fight", "swords" }, { "race", "flag" }, { "abilit", "flame" }, { "speed", "gauge" }, { "revive", "heart" }, { "zone", "map-pin" },
+	{ "place", "layout-grid" }, { "lucky", "gem" }, { "roll", "star" }, { "rarity", "gem" }, { "cash", "coins" }, { "sell", "coins" }, { "buy", "shopping-cart" },
+	{ "tree", "sprout" }, { "rebirth", "rocket" }, { "expand", "move" }, { "fuse", "layers" }, { "upgrade", "chevrons-up" }, { "spin", "trophy" }, { "event", "gift" },
+	{ "snow", "gift" }, { "package", "package" }, { "drop", "package" }, { "collect", "package" }, { "claim", "gift" }, { "afk", "moon" }, { "rejoin", "globe" },
+	{ "delay", "activity" }, { "size", "scan" }, { "key", "key" }, { "anim", "activity" }, { "colo", "palette" }, { "config", "list" }, { "equip", "shield" },
+	{ "train", "activity" }, { "esp", "eye" }, { "aim", "crosshair" }, { "fly", "plane" }, { "walk", "person-standing" }, { "teleport", "navigation" }, { "egg", "box" },
+	{ "auto", "bot" },
+}
+local function iconId(v)
+	if type(v) == "number" then return "rbxassetid://" .. v end
+	if type(v) ~= "string" then return nil end
+	if v:find("rbx", 1, true) == 1 then return v end
+	local id = ICONS[(v:gsub("^lucide%-", ""))]
+	return id and ("rbxassetid://" .. id) or nil
+end
+local function iconFor(o)
+	if iconId(o.Icon) then return iconId(o.Icon) end
+	local n = string.lower(tostring(o.Name or ""))
+	for _, w in ipairs(WORDS) do if string.find(n, w[1], 1, true) then return iconId(w[2]) end end
+	return iconId("settings")
+end
+
+---------------------------------------------------------------- helpers
+local setIdentity = setthreadidentity or set_thread_identity or setidentity or (syn and syn.set_thread_identity)
+local function raise() if setIdentity then pcall(setIdentity, 8) end end
+local function raised(f) return function(...) raise() return f(...) end end
+-- game code can lower the thread's permissions, so public methods raise them again
+local function handle(fields)
+	local methods = {}
+	return setmetatable(fields, { __index = methods, __newindex = function(t, k, v)
+		if type(v) == "function" and k:sub(1, 1) ~= "_" then methods[k] = raised(v) else rawset(t, k, v) end
+	end })
+end
+local fxOn = true
+local function new(class, props, parent)
+	local i = Instance.new(class)
+	if i:IsA("GuiObject") then i.BorderSizePixel = 0 end
+	for k, v in pairs(props) do i[k] = v end
+	i.Parent = parent
+	return i
+end
+local function clear(class, props, parent) props.BackgroundTransparency = 1 return new(class, props, parent) end
+local function corner(p, r) return new("UICorner", { CornerRadius = UDim.new(0, r) }, p) end
+local function round(p) return new("UICorner", { CornerRadius = UDim.new(1, 0) }, p) end
+local function vlist(p, gap) return new("UIListLayout", { Padding = UDim.new(0, gap or 0), SortOrder = Enum.SortOrder.LayoutOrder }, p) end
+local function pad(p, l, r, t, b) return new("UIPadding", { PaddingLeft = UDim.new(0, l), PaddingRight = UDim.new(0, r), PaddingTop = UDim.new(0, t or 0), PaddingBottom = UDim.new(0, b or 0) }, p) end
+local function text(parent, str, font, size, color, pos, area, align) return clear("TextLabel", { Text = tostring(str), Font = font, TextSize = size, TextColor3 = color, Position = pos, Size = area, TextXAlignment = align or LEFT, TextTruncate = CUT }, parent) end
+local function icon(parent, id, size, color, pos) return clear("ImageLabel", { AnchorPoint = MID, Image = id, ImageColor3 = color, Position = pos, Size = UDim2.fromOffset(size, size) }, parent) end
+local function tw(i, t, props, style)
+	TweenService:Create(i, TweenInfo.new(fxOn and t or 0, style or Enum.EasingStyle.Quart, Enum.EasingDirection.Out), props):Play()
+end
+local function fire(fn, ...)
+	if type(fn) ~= "function" then return end
+	local n, args = select("#", ...), { ... }
+	task.spawn(function()
+		local ok, err = pcall(function() fn(unpack(args, 1, n)) end)
+		if not ok then warn("[NEXUSHUB] " .. tostring(err)) end
+	end)
+end
+local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
+local function commas(n, dec)
+	local s = string.format("%." .. (dec or 0) .. "f", n)
+	local sign, int, frac = s:match("^(%-?)(%d+)(.*)$")
+	if not int then return s end
+	int = int:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", "")
+	return sign .. int .. frac
+end
+local function toHex(c) return string.format("%02X%02X%02X", math.floor(c.R * 255 + 0.5), math.floor(c.G * 255 + 0.5), math.floor(c.B * 255 + 0.5)) end
+local function fromHex(s)
+	s = tostring(s):gsub("[^%x]", "")
+	if #s ~= 6 then return nil end
+	return rgb(tonumber(s:sub(1, 2), 16), tonumber(s:sub(3, 4), 16), tonumber(s:sub(5, 6), 16))
+end
+local function screen(name, order)
+	local g = new("ScreenGui", { Enabled = true, Name = name, ResetOnSpawn = false, IgnoreGuiInset = true, DisplayOrder = order, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, nil)
+	pcall(function() g.Parent = (gethui and gethui()) or CoreGui end)
+	if not g.Parent then g.Parent = LP:WaitForChild("PlayerGui") end
+	return g
+end
+local currentScale = function() return 1 end
+-- two wide beams of light that drift slowly behind the content; returns a function that recolours them
+local function aurora(parent, radius, z, pos, size, strength, from)
+	local box = clear("CanvasGroup", { ZIndex = z, Position = pos, Size = size }, parent)
+	corner(box, radius)
+	-- the group itself fades in, so there is no edge where it starts
+	new("UIGradient", { Rotation = from, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.45, 0), NumberSequenceKeypoint.new(1, 0) }) }, box)
+	local beams = {}
+	for i, b in ipairs({ { 0.05, 0.5, 0.46, 22, 11 }, { 0.85, 0.2, 0.34, 22, 15 } }) do
+		local f = new("Frame", { AnchorPoint = MID, BackgroundColor3 = WHITE, Position = UDim2.fromScale(b[1], 0.5), Rotation = b[4], Size = UDim2.fromScale(b[3], 2.2) }, box)
+		new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 1 - strength / i), NumberSequenceKeypoint.new(1, 1) }) }, f)
+		beams[i] = f
+		if fxOn then TweenService:Create(f, TweenInfo.new(b[5], Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Position = UDim2.fromScale(b[2], 0.5) }):Play() end
+	end
+	return function(c) for i, f in ipairs(beams) do f.BackgroundColor3 = i == 1 and c or c:Lerp(WHITE, 0.35) end end, box
+end
+-- one burst of small gold pieces, used when a key is accepted and when a premiere goes live
+local function burst(parent, pos, color)
+	if not fxOn then return end
+	for i = 1, 26 do
+		local a, far = math.random() * 6.28, 90 + math.random() * 190
+		local bit = new("Frame", { ZIndex = 9, AnchorPoint = MID, BackgroundColor3 = i % 3 == 0 and WHITE or color:Lerp(WHITE, math.random() * 0.4), Position = pos, Rotation = math.random(0, 180), Size = UDim2.fromOffset(4 + math.random(0, 3), 7 + math.random(0, 5)) }, parent)
+		corner(bit, 2)
+		tw(bit, 0.9 + math.random() * 0.5, { Position = pos + UDim2.fromOffset(math.cos(a) * far, math.sin(a) * far * 0.7 + 70), Rotation = math.random(200, 560), BackgroundTransparency = 1 })
+		task.delay(1.5, function() bit:Destroy() end)
+	end
+end
+-- wrapped text that takes the height it needs
+local function grow(t, extra, side)
+	local function fit()
+		local w = t.AbsoluteSize.X / currentScale()
+		if w < 60 then return end
+		t.Size = UDim2.new(1, 0, 0, math.ceil(TextService:GetTextSize(t.Text, t.TextSize, t.Font, Vector2.new(w - side, 10000)).Y) + extra)
+	end
+	t:GetPropertyChangedSignal("Text"):Connect(fit)
+	t:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+	fit()
+end
+
+---------------------------------------------------------------- gold logo
+local LOGO = "iVBORw0KGgoAAAANSUhEUgAAAEgAAABICAMAAABiM0N1AAAAkFBMVEUAAAD59ev59erNqmjWtXTNqWfUs3L59ev59erWtnjNq2r59Or59OnMqWfIo17MqmjXt3javIPVtHXm0qvTs3XOrW7s3sLbvYDgyqHu4cbdxpnfyaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA42mJzAAAAMHRSTlMA/Ab5Bwf5z61eXl+PzgGenhTODi4uBC4MBRkPAAAAAAAAAAAAAAAAAAAAAAAAAABsvzn9AAACzUlEQVR42u3WyZLjIAwAUBmjjsGxseOsM///nyMEJKypcfetKzqkXFleJBALwCc+8TtCuvg58nr8PhIe1pWf5fcVqZbl9GXjtCi5X3L/r7zxDLVP4mRWtbg0bDzBPRIncyNlUevzV/LsKbmHoWQokzWaeXpXnnxKe5jlls28nS/1/5D93U3ZySmbBlES0/cFJEJEjmXUrd56CJKYCvQSX48rM6SI8m8QlXV62c4ofHvb1tXPWSUQFusYekiyEIfOx+gksW3bkzkOPsaQMA0RJ6TbUHfk8h5blM3h9VmAgCubNoQm1A2Cvx4NVgEhnDmhM7yDgtSGcMWpMkIF1B0yKYckaC5MYgbJDMqlDELn9JgnZHNKIZ68FhQG6FI6ooQSKYGCo2v5VKDQUDlEztRyImgYColeIuj+zokhEUlHXlwxNCJc3jgxBOKYNVQEDVe4tMbZT//jmZGATHpBRz/vU8tJMxIwpg0VoBGcY7DlEPSIoETqbHWH2NEAc6uuNKNMGnnYKLWr8WW1HLvxRJArNZFoQxJwn1xZc2ODt7uOyKBSAtSTKwtbzlnBloxRpdepoe9+lOfmYaxqGRUSEZMWb04uUGeoQva9Id/rxAii5Sz2+KpB9s20NWkuhzpEhZ347KtCkDb5wbLHBgSLu5bUIbxD0lBdC7L3ALfrUrMVkP3g7zWTqhAV9bW4tighy6D+g2mTNyBKSKGHHl0EITPGYNGaVQjpqiSfGQ0HDppfti9m8oszO4VrY0Q3JYQt54kR2vCimouGqk8/XSdeJ5xd9Fd596vKXKJFRdLoQ9Sg9WSvSY5CDlZor7BVxYtKvL/YYbgnYUiLFWbmuX55Ek2oN9Jb2vDxMOkVZtx1mXcXCvqpDffYGw3NHacduk9j0jxK814HpYkVg3RjnHdn4yrgwaXajLYLNB/ifRqGOZvxR0wwfpJMyOjHxic+8SvjHxOOHlZ+x0ftAAAAAElFTkSuQmCC"
+local logoId
+pcall(function()
+	local path = "NexusHub/emblem_gold_v1.png"
+	if not isfile(path) then
+		local chars, map = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", {}
+		for i = 1, 64 do map[chars:sub(i, i)] = i - 1 end
+		local out, acc, bits = {}, 0, 0
+		for i = 1, #LOGO do
+			local v = map[LOGO:sub(i, i)]
+			if v then
+				acc, bits = acc * 64 + v, bits + 6
+				if bits >= 8 then
+					bits = bits - 8
+					local b = math.floor(acc / 2 ^ bits)
+					acc = acc - b * 2 ^ bits
+					out[#out + 1] = string.char(b)
+				end
+			end
+		end
+		if not isfolder("NexusHub") then makefolder("NexusHub") end
+		writefile(path, table.concat(out))
+	end
+	logoId = getcustomasset(path)
+end)
+local function emblem(parent, size, pos)
+	if logoId then return clear("ImageLabel", { AnchorPoint = MID, Image = logoId, Position = pos, Size = UDim2.fromOffset(size, size) }, parent) end
+	return clear("TextLabel", { AnchorPoint = MID, Text = "N", Font = HEAVY, TextSize = size, TextColor3 = ACCENTS.Gold, Position = pos, Size = UDim2.fromOffset(size, size) }, parent)
+end
+
+---------------------------------------------------------------- notifications
+local noteGui, noteList
+function UI:Notify(o)
+	raise()
+	o = o or {}
+	if not noteGui or not noteGui.Parent then
+		noteGui = screen("NexusPremiumNotify", 10001)
+		noteList = clear("Frame", { AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -18, 1, -18), Size = UDim2.new(0, 290, 1, -36) }, noteGui)
+		vlist(noteList, 8).VerticalAlignment = Enum.VerticalAlignment.Bottom
+	end
+	local life = tonumber(o.Duration) or 4
+	local h = 46 + math.ceil(TextService:GetTextSize(tostring(o.Content or ""), 15, REG, Vector2.new(222, 1000)).Y)
+	local slot = clear("Frame", { Size = UDim2.new(1, 0, 0, h) }, noteList)
+	local f = new("CanvasGroup", { BackgroundColor3 = C.Card, Position = UDim2.fromOffset(330, 0), Size = UDim2.fromScale(1, 1) }, slot)
+	corner(f, 14)
+	new("UIStroke", { Color = C.Well }, f)
+	emblem(f, 28, UDim2.fromOffset(28, 27))
+	text(f, o.Title or "NEXUSHUB", BOLD, 16, C.Text, UDim2.fromOffset(54, 10), UDim2.new(1, -66, 0, 19))
+	local t = text(f, o.Content or "", REG, 15, C.Soft, UDim2.fromOffset(54, 29), UDim2.new(1, -66, 1, -40))
+	t.TextWrapped, t.TextTruncate, t.TextYAlignment = true, Enum.TextTruncate.None, Enum.TextYAlignment.Top
+	local hub = ENV.NexusHubWindow
+	local line = new("Frame", { AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = type(hub) == "table" and hub.Accent or ACCENTS.Gold, Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 3) }, f)
+	tw(f, 0.4, { Position = UDim2.new() }, BACK)
+	TweenService:Create(line, TweenInfo.new(life, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 3) }):Play()
+	task.delay(life, function()
+		raise()
+		tw(f, 0.25, { Position = UDim2.fromOffset(330, 0) })
+		task.wait(0.26)
+		slot:Destroy()
+	end)
+end
+
+---------------------------------------------------------------- rows
+local Elements = {}
+Elements.__index = Elements
+
+local function makeCard(tab, title, side)
+	local win = tab.Window
+	local g = { Window = win, Tab = tab, rows = {}, title = string.lower(title or "") }
+	if side ~= "Left" and side ~= "Right" then side = tab.count.Left <= tab.count.Right and "Left" or "Right" end
+	tab.count[side] = tab.count[side] + 1
+	g.side, tab.order = side, tab.order + 1
+	g.Frame = clear("Frame", { Size = UDim2.new(1, 0, 0, 0), AutomaticSize = AUTOY, LayoutOrder = tab.order }, nil)
+	vlist(g.Frame, 8)
+	if title and title ~= "" then 
+		g.Head = clear("TextButton", { AutoButtonColor = false, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 20), Text = "  " .. title, Font = BOLD, TextSize = 15, TextColor3 = C.SubText, TextXAlignment = LEFT, TextTruncate = CUT }, g.Frame)
+		local fold = clear("TextLabel", { AnchorPoint = MID, Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(16, 16), Text = "›", Rotation = 90, Font = MED, TextSize = 19, TextColor3 = C.SubText, TextTransparency = 0.45 }, g.Head)
+		g.Head.MouseEnter:Connect(function() tw(g.Head, 0.15, { TextColor3 = C.Text }) tw(fold, 0.15, { TextTransparency = 0 }) end)
+		g.Head.MouseLeave:Connect(function() tw(g.Head, 0.25, { TextColor3 = C.SubText }) tw(fold, 0.25, { TextTransparency = 0.45 }) end)
+		g.Head.Activated:Connect(function()
+			g.closed = not g.closed
+			tw(fold, 0.28, { Rotation = g.closed and 0 or 90 }, BACK)
+			g.refresh()
+		end)
+	end
+	g.Body = new("Frame", { LayoutOrder = 2, BackgroundColor3 = C.Card, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = AUTOY }, g.Frame)
+	corner(g.Body, 14)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(214, 214, 220)) }, g.Body)
+	new("UIStroke", { Color = C.Line }, g.Body)
+	vlist(g.Body)
+	function g.refresh()
+		local any = false
+		for _, h in ipairs(g.rows) do
+			local v = h._shown and h._match
+			h._outer.Visible = v
+			h._line.Visible = v and any
+			if v then any = true end
+		end
+		g.Frame.Visible = any or #g.rows == 0
+		g.Body.Visible = not g.closed or (win.query or "") ~= ""
+		return any
+	end
+	table.insert(tab.cards, g)
+	tab:_layout()
+	return g
+end
+
+function Elements:_group()
+	if not self._card then self._card = makeCard(self, nil) end
+	return self._card
+end
+
+local function makeRow(host, o, right, click, bare)
+	local g = host:_group()
+	local win = g.Window
+	local h = handle({ _shown = true, _match = true, _win = win, _group = g })
+	local desc = o.Desc or o.Description
+	g.n = (g.n or 0) + 1
+	h._outer = clear("Frame", { LayoutOrder = g.n, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = AUTOY }, g.Body)
+	vlist(h._outer)
+	h._head = clear("TextButton", { Text = "", AutoButtonColor = false, LayoutOrder = 1, Size = UDim2.new(1, 0, 0, bare and 1 or (desc and 62 or (win.Touch and 48 or 54))) }, h._outer)
+	h._line = new("Frame", { BackgroundColor3 = C.Line, Position = UDim2.fromOffset(15, 0), Size = UDim2.new(1, -30, 0, 1) }, h._head)
+	if not bare then
+		if click then
+			local hov = clear("Frame", { ZIndex = 0, BackgroundColor3 = C.Hover, Position = UDim2.fromOffset(5, 5), Size = UDim2.new(1, -10, 1, -10) }, h._head)
+			corner(hov, 10)
+			hov.ClipsDescendants = true
+			h._head.InputBegan:Connect(function(i)
+				if not isPress(i) or not fxOn then return end
+				local s, at = currentScale(), hov.AbsolutePosition
+				local drop = new("Frame", { AnchorPoint = MID, BackgroundColor3 = win.Accent, BackgroundTransparency = 0.7, Position = UDim2.fromOffset((i.Position.X - at.X) / s, (i.Position.Y - at.Y) / s), Size = UDim2.fromOffset(10, 10) }, hov)
+				round(drop)
+				tw(drop, 0.6, { Size = UDim2.fromOffset(420, 420), BackgroundTransparency = 1 })
+				task.delay(0.6, function() drop:Destroy() end)
+			end)
+			h._head.MouseEnter:Connect(function() tw(hov, 0.12, { BackgroundTransparency = 0 }) end)
+			h._head.MouseLeave:Connect(function() tw(hov, 0.25, { BackgroundTransparency = 1 }) end)
+			h._head.MouseButton1Down:Connect(function() tw(hov, 0.08, { BackgroundColor3 = C.Well }) end)
+			h._head.MouseButton1Up:Connect(function() tw(hov, 0.25, { BackgroundColor3 = C.Hover }) end)
+		end
+		h._tile = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = C.Active, Position = UDim2.new(0, 12, 0.5, 0), Size = UDim2.fromOffset(32, 32) }, h._head)
+		corner(h._tile, 10)
+		h._icon = icon(h._tile, iconFor(o), 17, C.Soft, UDim2.fromScale(0.5, 0.5))
+		h._label = text(h._head, o.Name or "", MED, 16, C.Text, desc and UDim2.fromOffset(56, 10) or UDim2.fromOffset(56, 0), UDim2.new(1, -70 - (right or 0), desc and 0 or 1, desc and 20 or 0))
+		if desc then text(h._head, desc, REG, 14, C.SubText, UDim2.fromOffset(56, 31), UDim2.new(1, -70 - (right or 0), 0, 18)) end
+	end
+	h._name = tostring(o.Name or "")
+	h._search = string.lower(tostring(o.Name or o.Title or o.Text or "") .. " " .. tostring(desc or ""))
+	function h:SetText(t) if self._label then self._label.Text = tostring(t) end self._search = string.lower(tostring(t)) end
+	function h:SetVisible(v) self._shown = v and true or false g.refresh() end
+	function h:Destroy()
+		if self._off then self._off() end
+		for i, r in ipairs(g.rows) do if r == self then table.remove(g.rows, i) break end end
+		if self._flag then UI.Flags[self._flag] = nil win.flags[self._flag] = nil end
+		self._outer:Destroy()
+		g.refresh()
+	end
+	table.insert(g.rows, h)
+	g.refresh()
+	return h
+end
+local function flag(h, o)
+	if o.Flag then h._flag = o.Flag UI.Flags[o.Flag] = h h._win.flags[o.Flag] = h end
+	return h
+end
+local function field(h, class, width, props)
+	props.AnchorPoint, props.Position, props.Size = Vector2.new(1, 0.5), UDim2.new(1, -14, 0.5, 0), UDim2.fromOffset(width, 30)
+	props.BackgroundColor3, props.TextColor3, props.Font, props.TextSize = C.Hover, C.Text, MED, 15
+	local b = new(class, props, h._head)
+	corner(b, 9)
+	return b
+end
+
+function Elements:CreateButton(o)
+	local h = makeRow(self, o, 26, true)
+	local tint = o.Danger and BAD or nil
+	h._danger = o.Danger
+	local ch = text(h._head, "›", MED, 23, C.SubText, UDim2.new(1, -30, 0, -1), UDim2.new(0, 16, 1, 0))
+	if tint then h._icon.ImageColor3, h._label.TextColor3 = tint, tint end
+	h._head.MouseEnter:Connect(function() tw(ch, 0.2, { Position = UDim2.new(1, -26, 0, -1), TextColor3 = tint or C.Text }) end)
+	h._head.MouseLeave:Connect(function() tw(ch, 0.25, { Position = UDim2.new(1, -30, 0, -1), TextColor3 = C.SubText }) end)
+	function h:Fire() fire(o.Callback) end
+	h._head.Activated:Connect(function() h:Fire() end)
+	return h
+end
+
+function Elements:CreateToggle(o)
+	local h = makeRow(self, o, 50, true)
+	local win, value, run = h._win, false, 0
+	local track = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(40, 23), BackgroundColor3 = C.Well }, h._head)
+	round(track)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(222, 222, 226)) }, track)
+	local knob = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 3, 0.5, 0), Size = UDim2.fromOffset(17, 17), BackgroundColor3 = C.Soft }, track)
+	round(knob)
+	local function paint(t)
+		tw(track, t, { BackgroundColor3 = value and win.Accent or C.Well })
+		tw(knob, t > 0 and 0.32 or 0, { Position = UDim2.new(0, value and 20 or 3, 0.5, 0) }, BACK)
+		tw(knob, t, { BackgroundColor3 = value and INK or C.Soft })
+		tw(h._tile, t, { BackgroundColor3 = value and win.Accent or C.Active })
+		tw(h._icon, t, { ImageColor3 = value and INK or C.Soft })
+	end
+	win:_accent(function() paint(0) end)
+	function h:Get() return value end
+	function h:Set(v, silent)
+		v = v and true or false
+		if v == value then return end
+		value, run = v, run + 1
+		local mine = run
+		paint(0.2)
+		if h._twin then h._twin:Set(v, true) end
+		if h._watch then h._watch(v) end
+		win:_changed()
+		win:_subtitle()
+		if fxOn and value and win.shown then
+			local wave = new("Frame", { ZIndex = 0, AnchorPoint = Vector2.new(1, 0), BackgroundColor3 = win.Accent, BackgroundTransparency = 0.72, Position = UDim2.new(1, -5, 0, 5), Size = UDim2.new(0, 60, 1, -10) }, h._head)
+			corner(wave, 10)
+			tw(wave, 0.6, { Size = UDim2.new(1, -10, 1, -10), BackgroundTransparency = 1 })
+			task.delay(0.62, function() wave:Destroy() end)
+		end
+		if not silent then fire(o.Callback, value, function() return value and run == mine and not win.dead end) end
+	end
+	h._off = function() h:Set(false) end
+	table.insert(win.toggles, h)
+	h._opts = o
+	local pinnedAt = -9
+	h._head.Activated:Connect(function() if os.clock() - pinnedAt > 0.8 then h:Set(not value) end end)
+	-- right click (or a long press on a phone) pins the option to Home
+	h._head.MouseButton2Click:Connect(function() win:Pin(h) end)
+	h._head.TouchLongPress:Connect(function(_, state) if state == Enum.UserInputState.Begin then pinnedAt = os.clock() win:Pin(h) end end)
+	if o.Default == true then h:Set(true) end
+	win:_subtitle()
+	return flag(h, o)
+end
+
+function Elements:CreateSlider(o)
+	local h = makeRow(self, o, 176)
+	local win, min, max, step = h._win, o.Min or 0, o.Max or 100, o.Step or 1
+	local value = min - 1
+	local vb = clear("TextBox", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(58, 28), Text = "", Font = MED, TextSize = 15, TextColor3 = C.Soft, TextXAlignment = RIGHT }, h._head)
+	local hit = clear("TextButton", { Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -78, 0.5, 0), Size = UDim2.fromOffset(106, 34) }, h._head)
+	local track = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(1, 0, 0, 4), BackgroundColor3 = C.Well }, hit)
+	round(track)
+	local fill = new("Frame", { Size = UDim2.fromScale(0, 1) }, track)
+	round(fill)
+	win:_accent(function() fill.BackgroundColor3 = win.Accent end)
+	local knob = new("Frame", { AnchorPoint = MID, Size = UDim2.fromOffset(14, 14), BackgroundColor3 = WHITE }, track)
+	round(knob)
+	local decimals = #(tostring(step):match("%.(%d+)") or "")
+	function h:Get() return value end
+	function h:Set(v, silent)
+		v = tonumber(v)
+		if v then v = tonumber(string.format("%." .. decimals .. "f", math.max(min, math.min(max, min + math.floor((v - min) / step + 0.5) * step)))) end
+		local changed = v ~= nil and v ~= value
+		if changed then value = v end
+		local a = max > min and (value - min) / (max - min) or 0
+		tw(fill, 0.1, { Size = UDim2.fromScale(a, 1) })
+		tw(knob, 0.1, { Position = UDim2.fromScale(a, 0.5) })
+		vb.Text = commas(value, decimals) .. tostring(o.Suffix or "")
+		if changed then
+			win:_changed()
+			if not silent then fire(o.Callback, value) end
+		end
+	end
+	h:Set(o.Default or min, true)
+	vb.FocusLost:Connect(function() local plain = vb.Text:gsub(",", "") h:Set(plain:match("%-?[%d%.]+")) end)
+	hit.InputBegan:Connect(function(i) if isPress(i) then tw(knob, 0.2, { Size = UDim2.fromOffset(18, 18) }, BACK) end end)
+	hit.InputEnded:Connect(function(i) if isPress(i) then tw(knob, 0.2, { Size = UDim2.fromOffset(14, 14) }) end end)
+	win:_drag(hit, function(p) h:Set(min + math.max(0, math.min(1, (p.X - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1))) * (max - min)) end)
+	return flag(h, o)
+end
+
+function Elements:CreateDropdown(o)
+	local h = makeRow(self, o, 150, true)
+	local win, multi = h._win, o.Multi == true
+	local options, value, rows, isOpen, height = o.Options or {}, multi and {} or nil, {}, false, 0
+	local shown = text(h._head, "", MED, 15, C.Soft, UDim2.new(1, -164, 0, 0), UDim2.new(0, 128, 1, 0), RIGHT)
+	local ch = clear("TextLabel", { AnchorPoint = MID, Position = UDim2.new(1, -20, 0.5, 0), Size = UDim2.fromOffset(16, 16), Text = "›", Rotation = 90, Font = MED, TextSize = 20, TextColor3 = C.SubText }, h._head)
+	local panel = clear("Frame", { LayoutOrder = 2, Visible = false, ClipsDescendants = true, Size = UDim2.new(1, 0, 0, 0) }, h._outer)
+	local list = new("ScrollingFrame", { BackgroundColor3 = C.Background, Position = UDim2.fromOffset(12, 0), Size = UDim2.new(1, -24, 1, -12), ScrollBarThickness = 3, ScrollBarImageColor3 = C.SubText, CanvasSize = UDim2.new() }, panel)
+	corner(list, 10)
+	vlist(list)
+	local filter = clear("TextBox", { LayoutOrder = 0, Visible = false, Size = UDim2.new(1, 0, 0, 34), Text = "", PlaceholderText = "Filter", PlaceholderColor3 = C.SubText, TextColor3 = C.Text, ClearTextOnFocus = false, Font = MED, TextSize = 15, TextXAlignment = LEFT }, list)
+	pad(filter, 13, 8)
+	local function copy()
+		if not multi then return value end
+		local t = {}
+		for _, x in ipairs(options) do if value[x] then t[#t + 1] = x end end
+		return t
+	end
+	local function paint()
+		if multi then
+			local s = copy()
+			shown.Text = #s == 0 and "None" or tostring(s[1]) .. (#s > 1 and "  +" .. (#s - 1) or "")
+		else
+			shown.Text = value == nil and "None" or tostring(value)
+		end
+		for _, r in ipairs(rows) do
+			local on
+			if multi then on = value[r.opt] == true else on = value == r.opt end
+			r.b.TextColor3 = on and win.Accent or C.Soft
+		end
+	end
+	local function layout()
+		local n, q = 0, string.lower(filter.Text)
+		for _, r in ipairs(rows) do
+			r.b.Visible = q == "" or string.find(string.lower(tostring(r.opt)), q, 1, true) ~= nil
+			if r.b.Visible then n = n + 1 end
+		end
+		local full = n * 32 + (filter.Visible and 34 or 0)
+		list.CanvasSize = UDim2.fromOffset(0, full)
+		height = math.min(full, 194) + 12
+		if isOpen then tw(panel, 0.2, { Size = UDim2.new(1, 0, 0, height) }) end
+	end
+	local function open(v)
+		isOpen = v
+		if v then panel.Visible = true end
+		tw(panel, 0.26, { Size = UDim2.new(1, 0, 0, v and height or 0) })
+		tw(ch, 0.26, { Rotation = v and -90 or 90 })
+		if not v then task.delay(0.27, function() if not isOpen then panel.Visible = false end end) end
+	end
+	local function build()
+		for _, r in ipairs(rows) do r.b:Destroy() end
+		rows = {}
+		filter.Visible = #options > 8
+		for i, opt in ipairs(options) do
+			local b = clear("TextButton", { AutoButtonColor = false, LayoutOrder = i, Size = UDim2.new(1, 0, 0, 32), Text = tostring(opt), Font = MED, TextSize = 15, TextXAlignment = LEFT, TextTruncate = CUT }, list)
+			pad(b, 13, 8)
+			rows[i] = { b = b, opt = opt }
+			b.Activated:Connect(function()
+				if multi then value[opt] = (not value[opt]) or nil paint() win:_changed() fire(o.Callback, copy()) else h:Set(opt) open(false) end
+			end)
+		end
+		layout()
+		paint()
+	end
+	h._head.Activated:Connect(function() open(not isOpen) end)
+	filter:GetPropertyChangedSignal("Text"):Connect(layout)
+	function h:Get() return copy() end
+	function h:Set(v, silent)
+		if multi then value = {} for _, x in ipairs(type(v) == "table" and v or { v }) do value[x] = true end else value = v end
+		paint()
+		win:_changed()
+		if not silent then fire(o.Callback, copy()) end
+	end
+	function h:Refresh(opts, keep)
+		options = opts or {}
+		local have = {}
+		for _, x in ipairs(options) do have[x] = true end
+		if multi then
+			local kept = {}
+			for k in pairs(value) do if keep and have[k] then kept[k] = true end end
+			value = kept
+		elseif value ~= nil and not (keep and have[value]) then
+			value = nil
+		end
+		build()
+	end
+	build()
+	if o.Default ~= nil then h:Set(o.Default, true) end
+	win:_accent(paint)
+	return flag(h, o)
+end
+
+function Elements:CreateInput(o)
+	local h = makeRow(self, o, 160)
+	local b = field(h, "TextBox", 156, { Text = tostring(o.Default or ""), PlaceholderText = tostring(o.Placeholder or "Type here"), PlaceholderColor3 = C.SubText, ClearTextOnFocus = false, ClipsDescendants = true, TextXAlignment = LEFT })
+	pad(b, 11, 8)
+	function h:Get() if o.Numeric then return tonumber(b.Text) end return b.Text end
+	function h:Set(v, silent)
+		b.Text = v == nil and "" or tostring(v)
+		h._win:_changed()
+		if not silent then fire(o.Callback, h:Get()) end
+	end
+	b.FocusLost:Connect(function(enter)
+		if o.Numeric and b.Text ~= "" and not tonumber(b.Text) then b.Text = tostring(o.Default or "") end
+		if o.OnEnterOnly and not enter then return end
+		h._win:_changed()
+		fire(o.Callback, h:Get())
+		if o.ClearOnSubmit then b.Text = "" end
+	end)
+	return flag(h, o)
+end
+
+function Elements:CreateKeybind(o)
+	local h = makeRow(self, o, 114)
+	local win, key, listening = h._win, nil, false
+	local b = field(h, "TextButton", 110, { AutoButtonColor = false, Text = "None" })
+	local function toKey(k)
+		if typeof(k) == "EnumItem" then return k end
+		if type(k) ~= "string" then return nil end
+		local ok, r = pcall(function() return Enum.KeyCode[k] end)
+		if ok then return r end
+		ok, r = pcall(function() return Enum.UserInputType[k] end)
+		return ok and r or nil
+	end
+	function h:Get() return key end
+	function h:Set(k, silent)
+		key = toKey(k)
+		b.Text = key and key.Name or "None"
+		win:_changed()
+		if not silent then fire(o.Changed, key) end
+	end
+	h:Set(o.Default, true)
+	b.Activated:Connect(function() listening = true win.binding = true b.Text = "Press a key" end)
+	win:_on(UIS.InputBegan, function(i)
+		if listening then
+			local pick = i.UserInputType == Enum.UserInputType.Keyboard and i.KeyCode or ((i.UserInputType == Enum.UserInputType.MouseButton2 or i.UserInputType == Enum.UserInputType.MouseButton3) and i.UserInputType) or nil
+			if not pick then return end
+			listening = false
+			task.delay(0.1, function() win.binding = false end)
+			if pick == Enum.KeyCode.Escape then h:Set(key, true) elseif pick == Enum.KeyCode.Backspace then h:Set(nil) else h:Set(pick) end
+		elseif key and not win.binding and not UIS:GetFocusedTextBox() and (i.KeyCode == key or i.UserInputType == key) then
+			fire(o.Callback)
+		end
+	end)
+	return flag(h, o)
+end
+
+function Elements:CreateLabel(o)
+	if type(o) ~= "table" then o = { Text = o } end
+	local h = makeRow(self, { Text = o.Text }, 0, false, true)
+	local t = clear("TextLabel", { LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 40), Text = tostring(o.Text or ""), Font = MED, TextSize = 15, TextColor3 = o.Color or C.Soft, TextWrapped = true, TextXAlignment = LEFT }, h._outer)
+	pad(t, 16, 16, 11, 11)
+	grow(t, 23, 32)
+	function h:SetColor(c) t.TextColor3 = c or C.Soft end
+	function h:SetText(s, c) t.Text = tostring(s) if c then t.TextColor3 = c end end
+	return h
+end
+
+function Elements:CreateParagraph(o)
+	local h = makeRow(self, { Title = o.Title }, 0, false, true)
+	local function block(order, font, size, color, top, bottom)
+		local t = clear("TextLabel", { LayoutOrder = order, Size = UDim2.new(1, 0, 0, 24), Text = "", Font = font, TextSize = size, TextColor3 = color, TextWrapped = true, TextXAlignment = LEFT }, h._outer)
+		pad(t, 16, 16, top, bottom)
+		grow(t, top + bottom + 1, 32)
+		return t
+	end
+	local a, b = block(2, BOLD, 16, C.Text, 11, 2), block(3, REG, 15, C.Soft, 0, 12)
+	a.Text, b.Text = tostring(o.Title or ""), tostring(o.Content or "")
+	function h:SetText(t) a.Text = tostring(t) end
+	function h:SetContent(t) b.Text = tostring(t) end
+	function h:Set(p) if p.Title then a.Text = tostring(p.Title) end if p.Content then b.Text = tostring(p.Content) end end
+	return h
+end
+
+function Elements:CreateDivider()
+	local h = makeRow(self, {}, 0, false, true)
+	h._head.Size = UDim2.new(1, 0, 0, 10)
+	return h
+end
+
+function Elements:CreateImage(o)
+	local h, cur = makeRow(self, {}, 0, false, true), nil
+	h._head.Size = UDim2.new(1, 0, 0, 150)
+	local im = clear("ImageLabel", { Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 1, -24), ScaleType = Enum.ScaleType.Fit }, h._head)
+	function h:Set(v) cur = v im.Image = iconId(v) or tostring(v or "") end
+	function h:Get() return cur end
+	h:Set(o.Image)
+	return h
+end
+
+function Elements:CreateInfo(o)
+	local h = makeRow(self, o, 170)
+	local t = text(h._head, o.Value or "", MED, 15, C.Soft, UDim2.new(1, -184, 0, 0), UDim2.new(0, 168, 1, 0), RIGHT)
+	function h:Get() return t.Text end
+	function h:Set(v) t.Text = tostring(v) end
+	return h
+end
+
+function Elements:CreateStat(o)
+	local h, value = makeRow(self, o, 150), 0
+	local t = text(h._head, "", BOLD, 17, C.Text, UDim2.new(1, -164, 0, 0), UDim2.new(0, 148, 1, 0), RIGHT)
+	function h:Get() return value end
+	function h:Set(n) value = tonumber(n) or 0 t.Text = tostring(o.Prefix or "") .. commas(value, o.Decimals or 0) .. tostring(o.Suffix or "") end
+	function h:Add(n) h:Set(value + (tonumber(n) or 0)) end
+	h:Set(o.Value or o.Default or 0)
+	return h
+end
+
+function Elements:CreateProgress(o)
+	local h, value, max = makeRow(self, o, 176), 0, o.Max or 100
+	local pct = text(h._head, "", MED, 15, C.Soft, UDim2.new(1, -66, 0, 0), UDim2.new(0, 52, 1, 0), RIGHT)
+	local track = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -78, 0.5, 0), Size = UDim2.fromOffset(106, 4), BackgroundColor3 = C.Well }, h._head)
+	round(track)
+	local fill = new("Frame", { Size = UDim2.fromScale(0, 1) }, track)
+	round(fill)
+	h._win:_accent(function() fill.BackgroundColor3 = h._win.Accent end)
+	function h:Get() return value end
+	function h:Set(n)
+		value = math.max(0, math.min(max, tonumber(n) or 0))
+		local a = max > 0 and value / max or 0
+		tw(fill, 0.2, { Size = UDim2.fromScale(a, 1) })
+		pct.Text = math.floor(a * 100 + 0.5) .. "%"
+	end
+	function h:SetMax(m) max = m h:Set(value) end
+	h:Set(o.Value or o.Default or 0)
+	return h
+end
+
+function Elements:CreateColorPicker(o)
+	local h = makeRow(self, o, 140)
+	local value = typeof(o.Default) == "Color3" and o.Default or fromHex(o.Default or "") or ACCENTS.Gold
+	local b = field(h, "TextBox", 92, { Text = "", ClearTextOnFocus = false })
+	local sw = new("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -114, 0.5, 0), Size = UDim2.fromOffset(24, 24) }, h._head)
+	corner(sw, 7)
+	function h:Get() return value end
+	function h:Set(c, silent)
+		if type(c) == "string" then c = fromHex(c) end
+		if c then value = c end
+		sw.BackgroundColor3, b.Text = value, "#" .. toHex(value)
+		h._win:_changed()
+		if c and not silent then fire(o.Callback, value) end
+	end
+	h:Set(value, true)
+	b.FocusLost:Connect(function() h:Set(b.Text) end)
+	return flag(h, o)
+end
+
+---------------------------------------------------------------- tabs
+local Tab = setmetatable({}, { __index = Elements })
+Tab.__index = Tab
+local Section = setmetatable({}, { __index = Elements })
+Section.__index = Section
+function Section:SetTitle(t) if self._card.Head then self._card.Head.Text = "  " .. tostring(t) end end
+
+function Tab:CreateSection(o)
+	if type(o) ~= "table" then o = { Name = o } end
+	self._card = nil
+	return setmetatable({ Window = self.Window, _card = makeCard(self, tostring(o.Name or ""), o.Side) }, Section)
+end
+function Tab:_layout()
+	local one = self.Window.narrow or self.count.Right == 0
+	self.L.Size = one and UDim2.new(1, 0, 0, 0) or UDim2.new(0.5, -8, 0, 0)
+	self.R.Visible = not one
+	for _, g in ipairs(self.cards) do g.Frame.Parent = (one or g.side == "Left") and self.L or self.R end
+end
+-- free space above the two columns, for tiles across the whole page
+function Tab:_top(h)
+	self.topH = h
+	self.L.Position, self.R.Position = UDim2.fromOffset(0, h), UDim2.new(1, 0, 0, h)
+end
+function Tab:CreateFeature(o)
+	local win, touch = self.Window, self.Window.Touch
+	-- a normal toggle does the work (flags, saving, counters); the banner is its face
+	local s = self:CreateSection({ Name = "", Side = "Left" })
+	self.count.Left = self.count.Left - 1
+	local h = s:CreateToggle({ Name = o.Name, Icon = o.Icon, Flag = o.Flag, Callback = o.Callback })
+	h:SetVisible(false)
+	self.features = self.features or {}
+	table.insert(self.features, h)
+	local y, H = self.topH or 0, touch and 78 or 104
+	self:_top(y + H + 18)
+	local f = new("CanvasGroup", { BackgroundColor3 = WHITE, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, H) }, self.cols)
+	corner(f, 16)
+	local st, bg = new("UIStroke", { Color = WHITE }, f), new("UIGradient", { Rotation = 12 }, f)
+	local tile = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, touch and 14 or 20, 0.5, 0), Size = UDim2.fromOffset(touch and 46 or 60, touch and 46 or 60) }, f)
+	corner(tile, touch and 14 or 18)
+	local ic = icon(tile, iconFor(o), touch and 23 or 30, WHITE, UDim2.fromScale(0.5, 0.5))
+	local x = touch and 74 or 98
+	text(f, o.Name or "", HEAVY, touch and 19 or 24, C.Text, UDim2.new(0, x, 0.5, touch and -22 or -28), UDim2.new(1, -x - 168, 0, 28))
+	local sub = text(f, o.Desc or "", MED, touch and 14 or 15, C.Soft, UDim2.new(0, x, 0.5, touch and 5 or 4), UDim2.new(1, -x - 168, 0, 20))
+	local b = new("TextButton", { AutoButtonColor = false, Text = "", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, touch and -14 or -22, 0.5, 0), Size = UDim2.fromOffset(touch and 104 or 134, touch and 40 or 48) }, f)
+	corner(b, 14)
+	new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(214, 214, 218)) }, b)
+	local cap = clear("TextLabel", { Size = UDim2.fromScale(1, 1), Text = "Start", Font = HEAVY, TextSize = 18 }, b)
+	local pop = new("UIScale", { Scale = 1 }, b)
+	-- light that runs along the bottom while the feature works
+	local run = new("Frame", { Visible = false, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(-0.35, 1), Size = UDim2.new(0.35, 0, 0, 3) }, f)
+	new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }, run)
+	local slide = TweenService:Create(run, TweenInfo.new(2.2, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Position = UDim2.fromScale(1, 1) })
+	local since = 0
+	local function paint(t)
+		local on, a = h:Get(), win.Accent
+		bg.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, C.Card:Lerp(a, on and 0.34 or 0.14)), ColorSequenceKeypoint.new(0.6, C.Card), ColorSequenceKeypoint.new(1, C.Card:Lerp(a, on and 0.14 or 0.04)) })
+		tw(st, t, { Color = on and C.Card:Lerp(a, 0.75) or C.Well })
+		tw(tile, t, { BackgroundColor3 = on and a or C.Active })
+		tw(ic, t, { ImageColor3 = on and INK or a })
+		tw(b, t, { BackgroundColor3 = on and C.Well or a })
+		cap.Text, cap.TextColor3 = on and "Stop" or "Start", on and WHITE or INK
+		run.BackgroundColor3 = a
+	end
+	local function clock()
+		if not h:Get() then sub.Text = tostring(o.Desc or "") return end
+		local n = math.floor(os.clock() - since)
+		sub.Text = string.format("Running   %d:%02d:%02d", math.floor(n / 3600), math.floor(n / 60) % 60, n % 60)
+	end
+	h._watch = function(on)
+		since = os.clock()
+		run.Visible = on and fxOn
+		run.Position = UDim2.fromScale(-0.35, 1)
+		if on and fxOn then slide:Play() else slide:Cancel() end
+		paint(0.3)
+		clock()
+		if on and fxOn and win.shown then
+			pop.Scale = 0.88
+			tw(pop, 0.45, { Scale = 1 }, BACK)
+			tile.Rotation = -30
+			tw(tile, 0.5, { Rotation = 0 }, BACK)
+		end
+	end
+	win:_accent(function() paint(0) end)
+	table.insert(win.ticks, clock)
+	b.MouseEnter:Connect(function() tw(pop, 0.2, { Scale = 1.05 }, BACK) end)
+	b.MouseLeave:Connect(function() tw(pop, 0.2, { Scale = 1 }) end)
+	b.Activated:Connect(function() h:Set(not h:Get()) end)
+	h._face = f
+	if o.Default == true then h:Set(true) end
+	return h
+end
+function Tab:Select() self.Window:SelectTab(self) end
+-- CreateTiles({ { Name, Value } }) gives one card with a value per row
+function Tab:CreateTiles(items)
+	local s, out = self:CreateSection(""), {}
+	for i, it in ipairs(items) do out[i] = s:CreateInfo(it) end
+	return out
+end
+
+---------------------------------------------------------------- window
+local Window = {}
+Window.__index = Window
+function Window:_on(signal, fn) table.insert(self.conns, signal:Connect(fn)) end
+function Window:_accent(fn) table.insert(self.paint, fn) fn() end
+function Window:_flowStep()
+	self.Accent = Color3.fromHSV((os.clock() / 14) % 1, 0.5, 0.98)
+	for _, f in ipairs(self.paint) do pcall(f) end
+end
+function Window:SetAccent(c)
+	self.baseAccent = c
+	if self.flow and self.flow:Get() then return self.flow:Set(false) end -- switching it off applies baseAccent
+	if type(c) == "string" then
+		self.accentName = ACCENTS[c] and c or "Gold"
+		c = ACCENTS[self.accentName]
+	else
+		self.accentName = "Custom"
+	end
+	self.Accent = c
+	for _, f in ipairs(self.paint) do pcall(f) end
+	self:_changed()
+end
+local function near(a, b) return math.abs(a.R - b.R) < 0.0025 and math.abs(a.G - b.G) < 0.0025 and math.abs(a.B - b.B) < 0.0025 end
+function Window:SetBackground(name)
+	if not BACKS[name] or (name == self.backName and C.Background == tint(name, "Background")) then return end
+	self.backName = name
+	local swaps = {}
+	for _, k in ipairs(TINTED) do
+		local to = tint(name, k)
+		swaps[#swaps + 1] = { C[k], to }
+		C[k] = to
+	end
+	local function swap(i, prop)
+		local was = i[prop]
+		for _, s in ipairs(swaps) do if near(was, s[1]) then i[prop] = s[2] return end end
+	end
+	local function pass()
+		if self.dead then return end
+		for _, i in ipairs(self.gui:GetDescendants()) do
+			if i.Name ~= "Swatch" then
+				if i:IsA("GuiObject") then swap(i, "BackgroundColor3") end
+				if i:IsA("UIStroke") then swap(i, "Color") end
+			end
+		end
+		for _, f in ipairs(self.paint) do pcall(f) end
+	end
+	pass()
+	-- a second pass for rows that were in the middle of an animation
+	task.delay(0.35, function() if self.backName == name then raise() pass() end end)
+	self:_changed()
+end
+-- "Royal", or { Background = "Plum", Accent = "Gold" }, or { Accent = Color3 }
+function Window:SetTheme(t)
+	if type(t) == "string" then t = UI.Themes[t] or { Accent = t } end
+	if not t then return end
+	if t.Background then self:SetBackground(t.Background) end
+	if t.Accent then self:SetAccent(t.Accent) end
+end
+function Window:_drag(inst, move, began)
+	local held
+	inst.InputBegan:Connect(function(i)
+		if not isPress(i) then return end
+		held = i
+		if self.current then self.current.page.ScrollingEnabled = false end
+		if began then began(i.Position) else move(i.Position) end
+	end)
+	self:_on(UIS.InputChanged, function(i)
+		if held and (i == held or (i.UserInputType == Enum.UserInputType.MouseMovement and held.UserInputType == Enum.UserInputType.MouseButton1)) then move(i.Position) end
+	end)
+	self:_on(UIS.InputEnded, function(i)
+		if held and (i == held or i.UserInputType == Enum.UserInputType.MouseButton1) then
+			held = nil
+			if self.current then self.current.page.ScrollingEnabled = true end
+		end
+	end)
+end
+
+function Window:CreateTab(o)
+	if type(o) ~= "table" then o = { Name = o } end
+	local win = self
+	local tab = setmetatable({ Window = win, Name = tostring(o.Name or "Tab"), Title = tostring(o.Title or o.Name or "Tab"), Desc = o.Desc, cards = {}, count = { Left = 0, Right = 0 }, order = 0 }, Tab)
+	local small = win.Touch
+	local b = clear("TextButton", { Text = "", AutoButtonColor = false, BackgroundColor3 = C.Hover, LayoutOrder = #win.tabs + 1, Size = UDim2.new(1, 0, 0, small and 42 or 40) }, win.nav)
+	corner(b, 10)
+	tab.button = b
+	tab.icon = icon(b, iconId(o.Icon) or iconId("box"), small and 20 or 18, C.SubText, small and UDim2.fromScale(0.5, 0.5) or UDim2.new(0, 22, 0.5, 0))
+	tab.label = text(b, tab.Name, MED, 16, C.SubText, UDim2.fromOffset(43, 0), UDim2.new(1, -50, 1, 0))
+	tab.label.Visible = not small
+	tab.badge = new("TextLabel", { Visible = false, ZIndex = 2, AnchorPoint = MID, BackgroundColor3 = C.Well, Position = small and UDim2.new(1, -8, 0, 9) or UDim2.new(1, -21, 0.5, 0), Size = small and UDim2.fromOffset(15, 15) or UDim2.fromOffset(24, 20), Text = "0", Font = BOLD, TextSize = small and 11 or 14 }, b)
+	corner(tab.badge, 7)
+	tab.badgePop = new("UIScale", { Scale = 1 }, tab.badge)
+	win:_accent(function() tab.badge.TextColor3 = win.Accent end)
+	b.MouseEnter:Connect(function() if win.current ~= tab then tw(b, 0.12, { BackgroundTransparency = 0.45 }) end end)
+	b.MouseLeave:Connect(function() tw(b, 0.2, { BackgroundTransparency = 1 }) end)
+	b.Activated:Connect(function() win:SelectTab(tab) end)
+	tab.page = clear("ScrollingFrame", { Visible = false, Size = UDim2.fromScale(1, 1), CanvasSize = UDim2.new(), ScrollBarThickness = 3, ScrollBarImageColor3 = C.Well, ScrollingDirection = Enum.ScrollingDirection.Y }, win.pages)
+	tab.cols = clear("Frame", { Position = UDim2.fromOffset(win.pad, 2), Size = UDim2.new(1, -win.pad * 2, 0, 0) }, tab.page)
+	local function column(x)
+		local c = clear("Frame", { AnchorPoint = Vector2.new(x, 0), Position = UDim2.fromScale(x, 0), Size = UDim2.new(0.5, -8, 0, 0), AutomaticSize = AUTOY }, tab.cols)
+		return c, vlist(c, 18)
+	end
+	local ll, rl
+	tab.L, ll = column(0)
+	tab.R, rl = column(1)
+	local function canvas()
+		tab.page.CanvasSize = UDim2.fromOffset(0, math.max(ll.AbsoluteContentSize.Y, tab.R.Visible and rl.AbsoluteContentSize.Y or 0) / currentScale() + 26 + (tab.topH or 0))
+	end
+	ll:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(canvas)
+	rl:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(canvas)
+	tab.canvas = canvas
+	tab:_layout()
+	table.insert(win.tabs, tab)
+	win:_nav()
+	win.nav.CanvasSize = UDim2.fromOffset(0, #win.tabs * ((small and 42 or 40) + 3))
+	if not win.current then win:SelectTab(tab) end
+	return tab
+end
+function Window:_tab(name) for _, t in ipairs(self.tabs) do if t.Name == name then return t end end end
+
+function Window:_subtitle()
+	local total = 0
+	for _, t in ipairs(self.tabs) do
+		local n = 0
+		for _, h in ipairs(self.toggles) do if h._group.Tab == t and h:Get() then n = n + 1 end end
+		total = total + n
+		if t.badge.Text ~= tostring(n) then
+			t.badge.Text, t.badge.Visible = tostring(n), n > 0
+			if fxOn and n > 0 then t.badgePop.Scale = 1.35 tw(t.badgePop, 0.35, { Scale = 1 }, BACK) end
+		end
+	end
+	self.running = total
+	self.bubbleCount.Text, self.bubbleCount.Visible = tostring(total), total > 0
+	local t = self.current
+	if not t then return end
+	local on, all = 0, 0
+	for _, h in ipairs(self.toggles) do
+		if h._group.Tab == t or t.Name == "Home" then
+			all = all + 1
+			if h:Get() then on = on + 1 end
+		end
+	end
+	local parts = { self.title }
+	if self.sub then parts[2] = self.sub end
+	if all > 0 then parts[#parts + 1] = on .. " of " .. all .. " running" elseif t.Desc then parts = { tostring(t.Desc) } end
+	self.heroSub.Text = table.concat(parts, "   ·   ")
+end
+
+function Window:_nav()
+	local y = 0
+	for _, t in ipairs(self.tabs) do
+		if t.button.Visible then
+			t.button.Position = UDim2.fromOffset(0, y)
+			if t == self.current then tw(self.glide, 0.38, { Position = UDim2.fromOffset(0, y) }, BACK) end
+			y = y + t.button.Size.Y.Offset + 3
+		end
+	end
+end
+function Window:SelectTab(tab)
+	if self.current == tab then return end
+	local first = self.current == nil
+	self.current = tab
+	for _, t in ipairs(self.tabs) do
+		local on = t == tab
+		t.page.Visible = on
+		tw(t.button, 0.2, { BackgroundTransparency = 1 })
+		t.label.TextColor3 = on and WHITE or C.SubText
+		t.icon.ImageColor3 = on and self.Accent or C.SubText
+	end
+	tab.page.Visible = true
+	self:_nav()
+	if fxOn then tab.icon.Rotation = -25 tw(tab.icon, 0.45, { Rotation = 0 }, BACK) end
+	tab.label.TextColor3, tab.icon.ImageColor3 = WHITE, self.Accent
+	self.heroTitle.Text = tab.Title
+	self:_subtitle()
+	if fxOn and not first then
+		tab.cols.Position = UDim2.fromOffset(self.pad, 18)
+		tw(tab.cols, 0.35, { Position = UDim2.fromOffset(self.pad, 2) })
+		for n, g in ipairs(tab.cards) do
+			g.pop = g.pop or new("UIScale", {}, g.Frame)
+			g.pop.Scale = 0.94
+			TweenService:Create(g.pop, TweenInfo.new(0.42, BACK, Enum.EasingDirection.Out, 0, false, math.min(n, 6) * 0.05), { Scale = 1 }):Play()
+		end
+		local home = UDim2.fromOffset(self.pad + 2, self.titleY)
+		self.heroTitle.Position = home + UDim2.fromOffset(26, 0)
+		tw(self.heroTitle, 0.45, { Position = home })
+		self.heroTitle.TextTransparency, self.heroSub.TextTransparency = 1, 1
+		tw(self.heroTitle, 0.35, { TextTransparency = 0 })
+		tw(self.heroSub, 0.5, { TextTransparency = 0 })
+	end
+end
+
+function Window:_search(q)
+	q = string.lower(q)
+	self.query = q
+	local first
+	for _, t in ipairs(self.tabs) do
+		local hit = false
+		for _, g in ipairs(t.cards) do
+			local whole = q == "" or string.find(g.title, q, 1, true) ~= nil
+			for _, h in ipairs(g.rows) do h._match = whole or string.find(h._search, q, 1, true) ~= nil end
+			if g.refresh() then hit = true end
+		end
+		for _, h in ipairs(t.features or {}) do if q ~= "" and string.find(h._search, q, 1, true) then hit = true end end
+		t.hit = hit
+		t.button.Visible = q == "" or hit
+		if hit and not first then first = t end
+	end
+	self:_nav()
+	if q ~= "" and first and not self.current.hit then self:SelectTab(first) end
+end
+
+function Window:Pin(h, quiet)
+	local s = self.quick
+	if not s or h._isTwin then
+		if h._isTwin then return self:Pin(h._isTwin, quiet) end
 		return
 	end
-	UI.Premium = info
-	local LP = game:GetService("Players").LocalPlayer
-	local Http = game:GetService("HttpService")
-	local Lighting = game:GetService("Lighting")
-	local function rgb(r, g, b) return Color3.fromRGB(r, g, b) end
+	if h._twin then
+		local row = h._twin
+		h._twin, row._off = nil, nil
+		row:Destroy()
+		for i, x in ipairs(self.pins) do if x == h then table.remove(self.pins, i) break end end
+	else
+		local row = s:CreateToggle({ Name = h._name, Icon = h._opts.Icon, Default = h:Get(), Callback = function(v) h:Set(v) end })
+		for i, x in ipairs(self.toggles) do if x == row then table.remove(self.toggles, i) break end end
+		h._twin, row._isTwin = row, h
+		table.insert(self.pins, h)
+	end
+	self.quickHint:SetVisible(#self.pins == 0)
+	self:_subtitle()
+	if quiet then return end
+	self:_changed()
+	UI:Notify({ Title = h._twin and "Pinned to Home" or "Removed from Home", Content = h._name, Duration = 2 })
+end
 
-	------------------------------------------------ themes only Premium has
-	local function theme(name, back, side, element, hover, well, line, sub, accent, second)
-		UI.Themes[name] = {
-			Background = back, Sidebar = side, Element = element, ElementHover = hover, Well = well, Line = line,
-			Text = rgb(250, 248, 242), SubText = sub, Accent = accent, Switch = accent, Accent2 = second, Glass = 0.03,
+-- shows where an option is: opens its tab and lights the row for a moment
+function Window:_show(h)
+	local tab = h._group.Tab
+	h._group.closed = false
+	h._group.refresh()
+	self:SelectTab(tab)
+	local face = h._face or h._head
+	local s = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = self.Accent, Thickness = 2 }, face)
+	if not h._face then
+		task.delay(0.05, function() if not self.dead then tab.page.CanvasPosition = Vector2.new(0, math.max(0, (face.AbsolutePosition.Y - tab.cols.AbsolutePosition.Y) / currentScale() - 60)) end end)
+	end
+	TweenService:Create(s, TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
+	task.delay(1.5, function() s:Destroy() end)
+end
+function Window:Palette()
+	raise()
+	if self.pal then return self.pal.close() end
+	local win, touch = self, self.Touch
+	if not self.shown then self:Toggle(true) end
+	local P = { rows = {}, found = {}, at = 1 }
+	self.pal = P
+	local dim = new("TextButton", { ZIndex = 12, AutoButtonColor = false, Text = "", BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, self.root)
+	corner(dim, 18)
+	tw(dim, 0.2, { BackgroundTransparency = 0.42 })
+	local ROW, MAX = touch and 38 or 46, touch and 5 or 7
+	local box = new("Frame", { Active = true, ClipsDescendants = true, AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C.Card, Position = UDim2.new(0.5, 0, 0, touch and 16 or 66), Size = UDim2.new(0, touch and 440 or 540, 0, 58) }, dim)
+	corner(box, 16)
+	new("UIStroke", { Color = self.Accent, Thickness = 1.5 }, box)
+	local sc = new("UIScale", { Scale = 0.94 }, box)
+	tw(sc, 0.25, { Scale = 1 }, BACK)
+	icon(box, iconId("search"), 19, self.Accent, UDim2.fromOffset(29, 29))
+	local input = clear("TextBox", { Position = UDim2.fromOffset(54, 0), Size = UDim2.new(1, -70, 0, 58), Text = "", PlaceholderText = "Find an option and press Enter", PlaceholderColor3 = C.SubText, TextColor3 = C.Text, ClearTextOnFocus = false, Font = MED, TextSize = 18, TextXAlignment = LEFT }, box)
+	new("Frame", { BackgroundColor3 = C.Line, Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, 0, 0, 1) }, box)
+	local sel = new("Frame", { BackgroundColor3 = C.Active, Position = UDim2.fromOffset(8, 67), Size = UDim2.new(1, -16, 0, ROW) }, box)
+	corner(sel, 11)
+	local all = {}
+	for _, t in ipairs(self.tabs) do
+		all[#all + 1] = { name = t.Name, where = "Tab", tab = t, img = t.icon.Image }
+		for _, g in ipairs(t.cards) do
+			for _, h in ipairs(g.rows) do
+				if h._name ~= "" and h._icon and not h._isTwin and (h._shown or h._face) then all[#all + 1] = { name = h._name, where = t.Name, h = h, img = h._icon.Image } end
+			end
+		end
+	end
+	local function paint()
+		for i, r in ipairs(P.rows) do
+			local x = P.found[i]
+			r.f.Visible = x ~= nil
+			if x then
+				local on = x.h and x.h._opts and x.h:Get()
+				r.ic.Image, r.ic.ImageColor3 = x.img, i == P.at and win.Accent or C.Soft
+				r.name.Text, r.where.Text = x.name, x.where
+				r.state.Text = x.h and x.h._opts and (on and "On" or "Off") or ""
+				r.state.TextColor3 = on and win.Accent or C.SubText
+			end
+		end
+		sel.Visible = #P.found > 0
+		tw(sel, 0.14, { Position = UDim2.fromOffset(8, 67 + (P.at - 1) * ROW) })
+	end
+	local function find()
+		local q, first, later = string.lower(input.Text), {}, {}
+		for _, x in ipairs(all) do
+			local at = string.find(string.lower(x.name), q, 1, true)
+			if at == 1 then first[#first + 1] = x elseif at then later[#later + 1] = x end
+		end
+		for _, x in ipairs(later) do first[#first + 1] = x end
+		P.found, P.at = {}, 1
+		for i = 1, math.min(MAX, #first) do P.found[i] = first[i] end
+		tw(box, 0.22, { Size = UDim2.new(0, touch and 440 or 540, 0, 58 + (#P.found > 0 and #P.found * ROW + 18 or 0)) })
+		paint()
+	end
+	function P.go(i)
+		local x = P.found[i or P.at]
+		if not x then return end
+		if x.tab then P.close() win:SelectTab(x.tab) return end
+		if x.h._opts then x.h:Set(not x.h:Get()) paint() return end -- stays open, so several can be switched
+		P.close()
+		win:_show(x.h)
+		if x.h.Fire and not x.h._danger then x.h:Fire() end
+	end
+	function P.move(d) if #P.found > 0 then P.at = (P.at - 1 + d) % #P.found + 1 paint() end end
+	function P.close()
+		if win.pal ~= P then return end
+		win.pal = nil
+		tw(dim, 0.15, { BackgroundTransparency = 1 })
+		tw(sc, 0.15, { Scale = 0.94 })
+		task.delay(0.13, function() dim:Destroy() end)
+	end
+	P.type = function(s) input.Text = s end
+	for i = 1, MAX do
+		local f = clear("TextButton", { ZIndex = 2, AutoButtonColor = false, Text = "", Position = UDim2.fromOffset(8, 67 + (i - 1) * ROW), Size = UDim2.new(1, -16, 0, ROW) }, box)
+		P.rows[i] = {
+			f = f, ic = icon(f, "", 18, C.Soft, UDim2.new(0, 22, 0.5, 0)), name = text(f, "", MED, 16, C.Text, UDim2.fromOffset(46, 0), UDim2.new(1, -220, 1, 0)),
+			where = text(f, "", MED, 14, C.SubText, UDim2.new(1, -168, 0, 0), UDim2.new(0, 104, 1, 0), RIGHT), state = text(f, "", BOLD, 15, C.SubText, UDim2.new(1, -54, 0, 0), UDim2.new(0, 40, 1, 0), RIGHT),
+		}
+		f.MouseEnter:Connect(function() if P.found[i] then P.at = i paint() end end)
+		f.Activated:Connect(function() P.go(i) end)
+	end
+	input:GetPropertyChangedSignal("Text"):Connect(find)
+	input.FocusLost:Connect(function(enter)
+		if not enter or win.pal ~= P then return end
+		P.go()
+		if win.pal == P then task.defer(function() if win.pal == P then input:CaptureFocus() end end) end
+	end)
+	dim.Activated:Connect(function() P.close() end)
+	find()
+	task.delay(0.05, function() if win.pal == P then input:CaptureFocus() end end)
+	return P
+end
+
+function Window:SetTitle(t) self.title = tostring(t) self:_subtitle() end
+function Window:SetStatus(s) self.status = tostring(s) end
+-- unix time counts down, any other text is shown as it is
+function Window:SetKeyExpiry(v) self.keyEnds = v self:_keyTick() end
+function Window:_keyTick()
+	local v = self.keyEnds
+	if type(v) == "number" then
+		local left = math.max(0, math.floor(v - os.time()))
+		if left > 0 and left < 3600 and not self.warned then
+			self.warned = true
+			UI:Notify({ Title = "Your key ends soon", Content = "Less than an hour left.", Duration = 8 })
+		elseif left == 0 and not self.ended then
+			self.ended = true
+			fire(self.opts.OnKeyExpired, self)
+		end
+		local d, h, m = math.floor(left / 86400), math.floor(left / 3600) % 24, math.floor(left / 60) % 60
+		self.keyText.Text = left == 0 and "Expired" or (d > 0 and d .. "d " .. h .. "h" or h .. "h " .. m .. "m")
+	else
+		self.keyText.Text = tostring(v or "Active")
+	end
+end
+function Window:Toggle(v)
+	if self.dead then return end
+	if v == nil then v = not self.shown end
+	self.shown = v
+	if v and fxOn then self.spin:Play() else self.spin:Pause() end
+	if v then
+		self.root.Visible, self.bubble.Visible = true, false
+		self.scale.Scale = self.userScale * 0.94
+		tw(self.scale, 0.28, { Scale = self.userScale }, BACK)
+	else
+		tw(self.scale, 0.14, { Scale = self.userScale * 0.94 })
+		task.delay(fxOn and 0.13 or 0, function()
+			if self.shown or self.dead then return end
+			self.root.Visible, self.bubble.Visible = false, true
+		end)
+	end
+end
+function Window:SetScale(n) self.userScale = n self.scale.Scale = n end
+function Window:SetHud(on)
+	raise()
+	if self.hud then self.hud.frame:Destroy() self.hud = nil end
+	if not on or self.dead then return end
+	local win, h = self, { cells = {} }
+	local f = new("TextButton", { AutoButtonColor = false, Text = "", BackgroundColor3 = C.Background, BackgroundTransparency = 0.08, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -50), Size = UDim2.fromOffset(372, 38) }, self.gui)
+	corner(f, 13)
+	h.frame, h.edge = f, new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = self.Accent, Thickness = 1.5 }, f)
+	emblem(f, 26, UDim2.new(0, 25, 0.5, 0))
+	for i, name in ipairs({ "FPS", "Ping", "Running", "Time" }) do
+		local x = 48 + (i - 1) * 80
+		new("Frame", { BackgroundColor3 = C.Well, Position = UDim2.fromOffset(x, 10), Size = UDim2.fromOffset(1, 18) }, f)
+		text(f, name, MED, 11, C.SubText, UDim2.fromOffset(x + 11, 4), UDim2.fromOffset(66, 13))
+		h.cells[i] = text(f, "-", BOLD, 15, C.Text, UDim2.fromOffset(x + 11, 16), UDim2.fromOffset(68, 18))
+	end
+	tw(f, 0.45, { Position = UDim2.new(0.5, 0, 0, 12) }, BACK)
+	local from, at
+	self:_drag(f, function(p) f.Position = UDim2.new(at.X.Scale, at.X.Offset + p.X - from.X, at.Y.Scale, at.Y.Offset + p.Y - from.Y) end, function(p) from, at = p, f.Position end)
+	self.hud = h
+end
+function Window:Destroy()
+	if self.dead then return end
+	self.closing = true
+	for _, h in ipairs(self.toggles) do h:Set(false) end
+	self.dead = true
+	for _, c in ipairs(self.conns) do c:Disconnect() end
+	for f in pairs(self.flags) do UI.Flags[f] = nil end
+	self.gui:Destroy()
+	if ENV.NexusHubWindow == self then ENV.NexusHubWindow = nil end
+	fire(self.onClose)
+end
+
+---------------------------------------------------------------- saved options
+function Window:_file(name) local clean = tostring(name or "default"):gsub("[^%w%-_ ]", "_") return self.folder .. "/" .. clean .. ".json" end
+function Window:SaveConfig(name)
+	return pcall(function()
+		local data = {}
+		for f, h in pairs(self.flags) do
+			local v = h:Get()
+			if typeof(v) == "Color3" then v = { color = toHex(v) } elseif typeof(v) == "EnumItem" then v = { key = v.Name } end
+			data[f] = v
+		end
+		if not isfolder("NexusHub") then makefolder("NexusHub") end
+		if not isfolder(self.folder) then makefolder(self.folder) end
+		writefile(self:_file(name), HttpService:JSONEncode(data))
+	end)
+end
+function Window:LoadConfig(name)
+	if self.defaults then self:_finish() end
+	local ok, err = pcall(function()
+		if not isfile(self:_file(name)) then error("Nothing saved yet", 0) end
+		for f, v in pairs(HttpService:JSONDecode(readfile(self:_file(name)))) do
+			local h = self.flags[f]
+			if type(v) == "table" then v = v.color or v.key or v end
+			if h then pcall(function() h:Set(v) end) end
+		end
+	end)
+	self.loaded = true
+	return ok, err
+end
+function Window:DeleteConfig(name) return pcall(function() delfile(self:_file(name)) end) end
+function Window:_changed()
+	if not self.autoSave or not self.loaded or self.closing or self.saving then return end
+	self.saving = true
+	task.delay(0.6, function()
+		self.saving = false
+		if not self.dead and not self.closing then self:SaveConfig() end
+	end)
+end
+
+---------------------------------------------------------------- built-in tabs
+function Window:CreateHomeTab()
+	if self:_tab("Home") then return self:_tab("Home") end
+	local win, began, touch = self, self.began, self.Touch
+	local t = self:CreateTab({ Name = "Home", Icon = "home", Title = "Hi, " .. LP.DisplayName })
+	-- four number tiles across the whole page
+	local TH = touch and 58 or 84
+	t:_top(TH + 18)
+	local tile = {}
+	for i, x in ipairs({ { "Session", "activity" }, { "FPS", "gauge" }, { "Ping", "wind" }, { "Running", "bot" } }) do
+		local f = new("Frame", { BackgroundColor3 = C.Card, Position = UDim2.new((i - 1) / 4, (i - 1) * 4, 0, 0), Size = UDim2.new(0.25, -12, 0, TH) }, t.cols)
+		corner(f, 14)
+		new("UIStroke", { Color = C.Line }, f)
+		local ic = icon(f, iconId(x[2]), touch and 14 or 18, WHITE, UDim2.new(1, touch and -16 or -24, 0, touch and 16 or 24))
+		win:_accent(function() ic.ImageColor3 = win.Accent end)
+		text(f, x[1], MED, touch and 13 or 15, C.SubText, UDim2.fromOffset(touch and 11 or 16, touch and 7 or 14), UDim2.new(1, -46, 0, 18))
+		tile[i] = text(f, i == 1 and "0:00:00" or (i == 4 and "0" or "-"), HEAVY, touch and 20 or 27, C.Text, UDim2.fromOffset(touch and 11 or 16, touch and 28 or 40), UDim2.new(1, touch and -14 or -24, 0, touch and 24 or 32))
+	end
+	local a = t:CreateSection({ Name = "Performance", Side = "Left" })
+	local gr = makeRow(a, {}, 0, false, true)
+	gr._head.Size, gr._search = UDim2.new(1, 0, 0, 118), "fps graph performance"
+	text(gr._head, "FPS, last 40 seconds", MED, 14, C.SubText, UDim2.fromOffset(16, 11), UDim2.new(1, -32, 0, 18))
+	local low = text(gr._head, "", MED, 14, C.Soft, UDim2.new(1, -136, 0, 11), UDim2.fromOffset(120, 18), RIGHT)
+	local plot, bars, hist = clear("Frame", { Position = UDim2.fromOffset(16, 38), Size = UDim2.new(1, -32, 1, -52) }, gr._head), {}, {}
+	for i = 1, 40 do
+		bars[i], hist[i] = new("Frame", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale((i - 1) / 40, 1), Size = UDim2.new(1 / 40, -2, 0, 2), BackgroundColor3 = WHITE }, plot), 0
+		corner(bars[i], 2)
+		win:_accent(function() bars[i].BackgroundColor3 = C.Well:Lerp(win.Accent, 0.25 + i / 40 * 0.75) end)
+	end
+	local exe = "Unknown"
+	pcall(function() exe = tostring((identifyexecutor or getexecutorname)()) end)
+	a:CreateInfo({ Name = "Executor", Icon = "terminal", Value = exe })
+	local people = a:CreateInfo({ Name = "Players here", Icon = "users", Value = "-" })
+	win.quick = t:CreateSection({ Name = "Quick access", Side = "Right" })
+	win.quickHint = win.quick:CreateLabel(touch and "Hold any option to pin it here." or "Right click any option to pin it here.")
+	win.flags.NX_Pins = {
+		Get = function()
+			local out = {}
+			for _, h in ipairs(win.pins) do if h._flag then out[#out + 1] = h._flag end end
+			return out
+		end,
+		Set = function(_, saved)
+			for _, f in ipairs(type(saved) == "table" and saved or {}) do
+				local h = win.flags[f]
+				if h and h._opts and not h._twin then win:Pin(h, true) end
+			end
+		end,
+	}
+	local b = t:CreateSection({ Name = "Running now", Side = "Right" })
+	local list = b:CreateLabel("Nothing is running.")
+	b:CreateButton({ Name = "Turn everything off", Icon = "shield", Danger = true, Callback = function() for _, h in ipairs(win.toggles) do h:Set(false) end end })
+	table.insert(self.ticks, function(f, p)
+		table.remove(hist, 1)
+		hist[40] = tonumber(f) or 0
+		if win.current ~= t or not win.shown then return end
+		local top, worst = 30, nil
+		for _, v in ipairs(hist) do
+			top = math.max(top, v)
+			if v > 0 then worst = math.min(worst or v, v) end
+		end
+		for i, v in ipairs(hist) do tw(bars[i], 0.4, { Size = UDim2.new(1 / 40, -2, math.max(v / top, 0.04), 0) }) end
+		low.Text = "Lowest " .. tostring(worst or "-")
+		local s = math.floor(os.clock() - began)
+		tile[1].Text = string.format("%d:%02d:%02d", math.floor(s / 3600), math.floor(s / 60) % 60, s % 60)
+		tile[2].Text, tile[3].Text, tile[4].Text = tostring(f), tostring(p), tostring(win.running or 0)
+		people:Set(#Players:GetPlayers() .. " of " .. tostring(Players.MaxPlayers))
+		local names = {}
+		for _, h in ipairs(win.toggles) do if h:Get() then names[#names + 1] = h._name end end
+		list:SetText(#names == 0 and "Nothing is running." or table.concat(names, "\n"))
+	end)
+	return t
+end
+
+function Window:Rejoin()
+	local q, code = queue_on_teleport or queueonteleport, self.opts.Loadstring
+	if q and code and not self.queued then
+		self.queued = true
+		pcall(q, "if not game:IsLoaded() then game.Loaded:Wait() end if game.GameId == " .. game.GameId .. " then task.wait(4) " .. code .. " end")
+	end
+	pcall(function() game:GetService("TeleportService"):Teleport(game.PlaceId, LP) end)
+end
+
+function Window:CreateSettingsTab()
+	if self:_tab("Settings") then return self:_tab("Settings") end
+	local win = self
+	local t = self:CreateTab({ Name = "Settings", Icon = "settings" })
+	local a = t:CreateSection({ Name = "Safety", Side = "Left" })
+	a:CreateToggle({ Name = "Anti AFK", Desc = "Stops the 20 minute idle kick", Default = true, Flag = "NX_AntiAFK", Callback = function(on, active)
+		if not on then return end
+		local VU = game:GetService("VirtualUser")
+		local c = LP.Idled:Connect(function() VU:CaptureController() VU:ClickButton2(Vector2.new()) end)
+		while active() do task.wait(1) end
+		c:Disconnect()
+	end })
+	a:CreateToggle({ Name = "Auto Rejoin", Desc = "Joins again after a kick", Default = true, Flag = "NX_AutoRejoin", Callback = function(_, active)
+		while active() do
+			local g = CoreGui:FindFirstChild("RobloxPromptGui")
+			local p = g and g:FindFirstChild("promptOverlay")
+			if p and p:FindFirstChild("ErrorPrompt") then
+				task.wait(3)
+				if active() then win:Rejoin() end
+				task.wait(12)
+			end
+			task.wait(1)
+		end
+	end })
+	a:CreateToggle({ Name = "AFK screen saver", Desc = "Stops drawing the game world", Icon = "eye", Flag = "NX_NoRender", Callback = function(on) RunService:Set3dRenderingEnabled(not on) end })
+	a:CreateButton({ Name = "Rejoin now", Icon = "globe", Callback = function() win:Rejoin() end })
+	local b = t:CreateSection({ Name = "Menu", Side = "Right" })
+	b:CreateSlider({ Name = "Menu size", Min = 70, Max = 130, Step = 5, Default = 100, Suffix = "%", Flag = "NX_Scale", Callback = function(v) win:SetScale(v / 100) end })
+	if not win.Touch then b:CreateKeybind({ Name = "Menu key", Default = win.key, Flag = "NX_Key", Changed = function(k) win.key = k or Enum.KeyCode.RightShift end }) end
+	b:CreateToggle({ Name = "Animations", Default = true, Flag = "NX_Fx", Callback = function(v) fxOn = v if v and win.shown then win.spin:Play() else win.spin:Pause() end end })
+	table.remove(win.toggles) -- a menu option, not a running feature
+	b:CreateToggle({ Name = "Status bar", Desc = "FPS, ping and time on top", Icon = "gauge", Flag = "NX_Hud", Callback = function(v) win:SetHud(v) end })
+	table.remove(win.toggles)
+	local f = t:CreateSection({ Name = "Profiles", Side = "Left" })
+	local slot = f:CreateDropdown({ Name = "Profile", Icon = "layers", Options = { "Profile 1", "Profile 2", "Profile 3" }, Default = "Profile 1", Callback = function() end })
+	f:CreateButton({ Name = "Save to this profile", Icon = "list", Callback = function()
+		local ok, e = win:SaveConfig(slot:Get())
+		UI:Notify({ Title = ok and "Profile saved" or "Could not save", Content = ok and slot:Get() .. " keeps every option as it is now." or tostring(e) })
+	end })
+	f:CreateButton({ Name = "Load this profile", Icon = "rocket", Callback = function()
+		local ok = win:LoadConfig(slot:Get())
+		UI:Notify({ Title = ok and "Profile loaded" or "Empty profile", Content = ok and slot:Get() .. " is on." or "Save something to " .. slot:Get() .. " first." })
+	end })
+	b:CreateButton({ Name = "Unload hub", Icon = "bomb", Danger = true, Callback = function() win:Destroy() end })
+	return t
+end
+
+function Window:CreateInfoTab(o)
+	if self:_tab("Info") then return self:_tab("Info") end
+	o = o or {}
+	local t = self:CreateTab({ Name = "Info", Icon = "info", Desc = "Community, rules and script details" })
+	local a = t:CreateSection({ Name = "Community", Side = "Left" })
+	for _, x in ipairs({ { "Discord", o.Discord or "dc.gg/nexsushub", "users" }, { "Website", o.Website or "nexsushub-scripts.vercel.app", "globe" } }) do
+		a:CreateButton({ Name = x[1], Desc = x[2], Icon = x[3], Callback = function()
+			local ok = pcall(function() setclipboard("https://" .. x[2]) end)
+			UI:Notify({ Title = ok and "Link copied" or x[1], Content = x[2] })
+		end })
+	end
+	if o.Changelog and #o.Changelog > 0 then
+		local c = t:CreateSection({ Name = "What is new", Side = "Left" })
+		for _, x in ipairs(o.Changelog) do
+			if type(x) == "table" then c:CreateParagraph({ Title = tostring(x[1]), Content = tostring(x[2]) }) else c:CreateLabel(tostring(x)) end
+		end
+	end
+	local r = t:CreateSection({ Name = "Rules", Side = "Right" })
+	for n, x in ipairs(o.Rules or { "Use at your own risk: scripts can get an account banned.", "Do not share your key.", "Do not resell or re-upload the script." }) do r:CreateLabel(n .. ".  " .. tostring(x)) end
+	return t
+end
+function Window:CreateThemesTab()
+	if self:_tab("Themes") then return self:_tab("Themes") end
+	local win, touch = self, self.Touch
+	local t = self:CreateTab({ Name = "Themes", Icon = "palette", Desc = "Pick a look, or mix your own" })
+	local h = touch and 82 or 112
+	t:_top(h * 2 + 12 + 20)
+	for n, x in ipairs(PRESETS) do
+		local col, row = (n - 1) % 4, math.floor((n - 1) / 4)
+		local back, acc = x[2], ACCENTS[x[3]]
+		local function part(color, x0, y0, w, hh, r, parent)
+			local f = new("Frame", { Name = "Swatch", BackgroundColor3 = color, Position = UDim2.new(0, x0, 0, y0), Size = UDim2.new(0, w, 0, hh) }, parent)
+			if r then corner(f, r) end
+			return f
+		end
+		local b = new("TextButton", { Name = "Swatch", AutoButtonColor = false, Text = "", BackgroundColor3 = tint(back, "Background"), Position = UDim2.new(col / 4, col * 4, 0, row * (h + 12)), Size = UDim2.new(0.25, -12, 0, h) }, t.cols)
+		corner(b, 14)
+		-- a small drawing of the menu in these colours
+		local mh = h - 34
+		local s = part(tint(back, "Active"), 9, 9, 28, mh, 6, b)
+		part(acc, 6, 7, 16, 4, 2, s)
+		for i = 1, 3 do part(tint(back, "Well"), 6, 8 + i * 9, i == 2 and 12 or 16, 3, 1, s) end
+		local m = part(tint(back, "Card"), 43, 9, 0, mh, 6, b)
+		m.Size = UDim2.new(1, -52, 0, mh)
+		for i = 0, touch and 1 or 2 do
+			part(tint(back, "Well"), 9, 10 + i * 19, 38, 5, 2, m)
+			local sw_ = part(i == 1 and tint(back, "Well") or acc, 0, 7 + i * 19, 20, 11, 5, m)
+			sw_.Position = UDim2.new(1, -28, 0, 7 + i * 19)
+			part(i == 1 and C.Soft or INK, i == 1 and 2 or 11, 2, 7, 7, 3, sw_)
+		end
+		local cap = text(b, x[1], BOLD, touch and 13 or 15, C.Text, UDim2.new(0, 11, 1, -23), UDim2.new(1, -20, 0, 18))
+		local st = new("UIStroke", { Name = "Swatch", ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = C.Line, Thickness = 1 }, b)
+		win:_accent(function()
+			local on = win.backName == back and win.accentName == x[3] and not (win.flow and win.flow:Get())
+			st.Color, st.Thickness = on and acc or tint(back, "Well"), on and 2 or 1
+			cap.TextColor3 = on and acc or C.Soft
+		end)
+		local pop = new("UIScale", { Scale = 1 }, b)
+		b.MouseEnter:Connect(function() tw(pop, 0.2, { Scale = 1.03 }, BACK) end)
+		b.MouseLeave:Connect(function() tw(pop, 0.2, { Scale = 1 }) end)
+		b.Activated:Connect(function() win:SetTheme(x[1]) win:_themeRows() end)
+	end
+	local a = t:CreateSection({ Name = "Accent", Side = "Left" })
+	local acc = a:CreateDropdown({ Name = "Accent", Icon = "palette", Options = ACCENT_NAMES, Default = ACCENTS[win.accentName] and win.accentName or nil, Callback = function(v) win:SetAccent(v) win:_themeRows() end })
+	self.flow = a:CreateToggle({ Name = "Flow colours", Desc = "The accent changes slowly", Icon = "wind", Flag = "NX_Flow", Callback = function(on, active)
+		if not on then win:SetAccent(win.baseAccent) return end
+		while active() do
+			raise()
+			if win.shown then win:_flowStep() end
+			task.wait(0.15)
+		end
+	end })
+	table.remove(win.toggles)
+	local own = a:CreateColorPicker({ Name = "Own colour", Icon = "sun", Default = win.Accent, Callback = function(c) win:SetAccent(c) win:_themeRows() end })
+	local b = t:CreateSection({ Name = "Background", Side = "Right" })
+	local bg = b:CreateDropdown({ Name = "Background", Icon = "moon", Options = BACK_NAMES, Default = win.backName, Callback = function(v) win:SetBackground(v) win:_themeRows() end })
+	b:CreateButton({ Name = "Surprise me", Icon = "star", Callback = function()
+		win:SetTheme({ Background = BACK_NAMES[math.random(#BACK_NAMES)], Accent = ACCENT_NAMES[math.random(#ACCENT_NAMES)] })
+		win:_themeRows()
+	end })
+	function win:_themeRows()
+		acc:Set(ACCENTS[self.accentName] and self.accentName or nil, true)
+		own:Set(self.Accent, true)
+		bg:Set(self.backName, true)
+	end
+	self.flags.NX_Theme = {
+		Get = function() return win.backName .. "|" .. (ACCENTS[win.accentName] and win.accentName or toHex(win.Accent)) end,
+		Set = function(_, v)
+			local back, name = tostring(v):match("^(%w+)|(%w+)$")
+			if not back then return end
+			win:SetTheme({ Background = back, Accent = ACCENTS[name] and name or fromHex(name) })
+			win:_themeRows()
+		end,
+	}
+	return t
+end
+function Window:_finish() self:CreateSettingsTab() self:CreateThemesTab() self:CreateInfoTab(self.opts) end
+
+---------------------------------------------------------------- building the window
+function UI:CreateWindow(o)
+	raise()
+	o = o or {}
+	if ENV.NexusHubWindow then pcall(function() ENV.NexusHubWindow:Destroy() end) end
+	local folder = tostring(o.ConfigFolder or o.Title or "Hub"):gsub("[^%w%-_ ]", "_")
+	local win = setmetatable({
+		conns = {}, paint = {}, tabs = {}, toggles = {}, flags = {}, ticks = {}, pins = {}, opts = o, userScale = 1, shown = true, began = os.clock(), backName = "Onyx",
+		title = tostring(o.Title or "Hub"), sub = o.Subtitle and tostring(o.Subtitle) or nil, key = o.ToggleKey or Enum.KeyCode.RightShift,
+		onClose = o.OnClose, autoSave = o.AutoSave == true, defaults = o.DefaultTabs ~= false, folder = "NexusHub/" .. folder .. " Premium",
+		Touch = UIS.TouchEnabled and not UIS.KeyboardEnabled,
+	}, Window)
+	win.accentName = ACCENTS[o.Accent or ""] and o.Accent or "Gold"
+	win.Accent = ACCENTS[win.accentName]
+	ENV.NexusHubWindow = win
+	local cam = workspace.CurrentCamera
+	local vp = ENV.NexusHubPreview or (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+	if ENV.NexusHubPreview then win.Touch = true end
+	local touch = win.Touch
+	local W, H = math.max(420, math.min(touch and 800 or 940, vp.X - (touch and 100 or 40))), math.max(270, math.min(touch and 440 or 590, vp.Y - (touch and 20 or 70)))
+	local SIDE, HERO = touch and 62 or 212, touch and 98 or 162
+	win.pad = touch and 14 or 24
+	win.narrow = W - SIDE < 620
+	win.gui = screen("NexusHubPremium", 10000)
+
+	local root = new("Frame", { Name = "Window", Active = true, AnchorPoint = MID, Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), BackgroundColor3 = WHITE }, win.gui)
+	win.root = root
+	corner(root, 18)
+	local glow = new("UIGradient", { Rotation = 90 }, root)
+	win:_accent(function() glow.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, C.Background), ColorSequenceKeypoint.new(0.42, C.Background), ColorSequenceKeypoint.new(1, C.Background:Lerp(win.Accent, 0.065)) }) end)
+	local edge = new("UIStroke", { Color = WHITE, Thickness = 1.5 }, root)
+	local light = new("UIGradient", {}, edge)
+	win:_accent(function() light.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, win.Accent), ColorSequenceKeypoint.new(0.42, C.Well), ColorSequenceKeypoint.new(1, C.Well) }) end)
+	win.spin = TweenService:Create(light, TweenInfo.new(7, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Rotation = 360 })
+	win.scale = new("UIScale", { Scale = 1 }, root)
+	currentScale = function() return win.scale.Scale end
+	local light_ = aurora(root, 18, 0, UDim2.fromOffset(SIDE, HERO), UDim2.new(1, -SIDE, 1, -HERO), 0.1, 90)
+	win:_accent(function() light_(win.Accent) end)
+	-- quiet shadow
+	for i = 1, 5 do
+		local s = clear("Frame", { ZIndex = -1, Size = UDim2.fromScale(1, 1) }, root)
+		corner(s, 18)
+		new("UIStroke", { Color = Color3.new(0, 0, 0), Thickness = i * 5, Transparency = 0.86 + i * 0.015 }, s)
+	end
+
+	-- hero: the game's own picture, fading into the window
+	local hero = clear("Frame", { Active = true, Position = UDim2.fromOffset(SIDE, 0), Size = UDim2.new(1, -SIDE, 0, HERO) }, root)
+	local art = clear("ImageLabel", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, math.min(580, (W - SIDE) * 0.8), 1, 0), ScaleType = Enum.ScaleType.Crop, Image = o.Picture or ("rbxthumb://type=GameIcon&id=" .. game.GameId .. "&w=512&h=512") }, hero)
+	corner(art, 18)
+	win.art = art
+	new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.92), NumberSequenceKeypoint.new(0.7, 0.35), NumberSequenceKeypoint.new(1, 0.15) }) }, art)
+	local fade = new("Frame", { BackgroundColor3 = C.Background, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0.7, 1) }, hero)
+	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0) }, fade)
+	win.titleY = touch and 38 or 62
+	win.heroTitle = text(hero, win.title, HEAVY, touch and 24 or 34, C.Text, UDim2.fromOffset(win.pad + 2, touch and 38 or 62), UDim2.new(0.75, 0, 0, touch and 28 or 40))
+	win.heroSub = text(hero, "", MED, touch and 14 or 16, C.Soft, UDim2.fromOffset(win.pad + 2, touch and 66 or 103), UDim2.new(0.75, 0, 0, 20))
+	local from, at
+	win:_drag(hero, function(p) tw(root, 0.1, { Position = UDim2.new(at.X.Scale, at.X.Offset + p.X - from.X, at.Y.Scale, at.Y.Offset + p.Y - from.Y) }) end, function(p) from, at = p, root.Position end)
+
+	local top = touch and 8 or 18
+	local sbox = new("Frame", { BackgroundColor3 = C.Active, BackgroundTransparency = 0.2, Position = UDim2.fromOffset(win.pad, top), Size = UDim2.fromOffset(touch and 150 or 214, touch and 26 or 34) }, hero)
+	corner(sbox, 10)
+	icon(sbox, iconId("search"), 14, C.SubText, UDim2.new(0, 19, 0.5, 0))
+	local search = clear("TextBox", { Position = UDim2.fromOffset(36, 0), Size = UDim2.new(1, -44, 1, 0), Text = "", PlaceholderText = "Search", PlaceholderColor3 = C.SubText, TextColor3 = C.Text, ClearTextOnFocus = false, ClipsDescendants = true, Font = MED, TextSize = 15, TextXAlignment = LEFT }, sbox)
+	search:GetPropertyChangedSignal("Text"):Connect(function() win:_search(search.Text) end)
+	if not touch then
+		local k = new("TextButton", { AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0.5), BackgroundColor3 = C.Well, Position = UDim2.new(1, -7, 0.5, 0), Size = UDim2.fromOffset(46, 21), Text = "Ctrl K", Font = BOLD, TextSize = 12, TextColor3 = C.Soft }, sbox)
+		corner(k, 6)
+		k.Activated:Connect(function() win:Palette() end)
+	else
+		local k = clear("TextButton", { ZIndex = 3, AutoButtonColor = false, Text = "", Size = UDim2.fromScale(1, 1) }, sbox)
+		k.Activated:Connect(function() win:Palette() end)
+	end
+	local function topButton(x, glyph, over, fn)
+		local b = new("TextButton", { AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, x, 0, top), Size = UDim2.fromOffset(34, touch and 28 or 34), BackgroundColor3 = C.Background, BackgroundTransparency = 0.35, Text = glyph, Font = MED, TextSize = 20, TextColor3 = WHITE }, hero)
+		corner(b, 10)
+		b.MouseEnter:Connect(function() tw(b, 0.12, { BackgroundTransparency = 0, BackgroundColor3 = over }) end)
+		b.MouseLeave:Connect(function() tw(b, 0.2, { BackgroundTransparency = 0.35, BackgroundColor3 = C.Background }) end)
+		b.Activated:Connect(fn)
+	end
+	topButton(-16, "×", BAD, function() win:Destroy() end)
+	topButton(-58, "–", C.Well, function() win:Toggle(false) end)
+
+	-- side panel
+	local side = new("Frame", { BackgroundColor3 = C.Side, Size = UDim2.new(0, SIDE, 1, 0) }, root)
+	corner(side, 18)
+	new("Frame", { BackgroundColor3 = C.Side, Position = UDim2.new(1, -18, 0, 0), Size = UDim2.new(0, 18, 1, 0) }, side)
+	new("Frame", { BackgroundColor3 = C.Line, Position = UDim2.new(1, -1, 0, 0), Size = UDim2.new(0, 1, 1, 0) }, side)
+	emblem(side, touch and 32 or 34, touch and UDim2.new(0.5, 0, 0, 27) or UDim2.fromOffset(36, 38))
+	if not touch then text(side, "NEXUSHUB", HEAVY, 19, C.Text, UDim2.fromOffset(62, 24), UDim2.new(1, -70, 0, 28)) end
+	local CARD = touch and 0 or 104
+	win.nav = clear("ScrollingFrame", { Position = UDim2.fromOffset(touch and 9 or 12, touch and 54 or 78), Size = UDim2.new(1, touch and -18 or -24, 1, touch and -62 or -(78 + CARD + 22)), CanvasSize = UDim2.new(), ScrollBarThickness = 0 }, side)
+	win.glide = new("Frame", { ZIndex = 0, BackgroundColor3 = C.Active, Size = UDim2.new(1, 0, 0, touch and 42 or 40) }, win.nav)
+	corner(win.glide, 10)
+	local mark = new("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.fromOffset(3, 18) }, win.glide)
+	round(mark)
+	win:_accent(function() mark.BackgroundColor3 = win.Accent end)
+
+	-- member card; phones keep only the key time, in a small label
+	local member = new("Frame", { Visible = not touch, BackgroundColor3 = WHITE, ClipsDescendants = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -12), Size = UDim2.new(1, -24, 0, 104) }, side)
+	corner(member, 14)
+	local metal = new("UIGradient", { Rotation = 28 }, member)
+	win:_accent(function()
+		local x = win.Accent
+		metal.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, x:Lerp(WHITE, 0.45)), ColorSequenceKeypoint.new(0.4, x), ColorSequenceKeypoint.new(0.66, x:Lerp(Color3.new(0, 0, 0), 0.22)), ColorSequenceKeypoint.new(1, x:Lerp(WHITE, 0.2)) })
+	end)
+	local face = new("ImageLabel", { BackgroundColor3 = INK, BackgroundTransparency = 0.75, Position = UDim2.fromOffset(13, 13), Size = UDim2.fromOffset(38, 38), Image = "rbxthumb://type=AvatarHeadShot&id=" .. LP.UserId .. "&w=150&h=150" }, member)
+	round(face)
+	text(member, LP.DisplayName, BOLD, 16, INK, UDim2.fromOffset(61, 14), UDim2.new(1, -70, 0, 19))
+	text(member, "Premium member", MED, 14, INK, UDim2.fromOffset(61, 32), UDim2.new(1, -70, 0, 18))
+	text(member, "Key", BOLD, 14, INK, UDim2.new(0, 14, 1, -34), UDim2.fromOffset(60, 20))
+	win.keyText = text(member, "", BOLD, 14, INK, UDim2.new(1, -124, 1, -34), UDim2.fromOffset(110, 20), RIGHT)
+	win:SetKeyExpiry(o.KeyExpires or ENV.NexusHubKeyExpires)
+	-- a slow glint every few seconds
+	local shineBox = clear("CanvasGroup", { Size = UDim2.fromScale(1, 1) }, member)
+	corner(shineBox, 14)
+	local glint = new("Frame", { BackgroundColor3 = WHITE, Position = UDim2.fromScale(-0.5, 0), Size = UDim2.new(0, 60, 1, 0) }, shineBox)
+	new("UIGradient", { Rotation = 14, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.68), NumberSequenceKeypoint.new(1, 1) }) }, glint)
+
+	if not touch then
+		local last = 0
+		win:_on(UIS.InputChanged, function(i)
+			if i.UserInputType ~= Enum.UserInputType.MouseMovement or not fxOn or not win.shown or os.clock() - last < 0.05 then return end
+			last = os.clock()
+			local x, y = i.Position.X / vp.X - 0.5, i.Position.Y / vp.Y - 0.5
+			tw(art, 0.9, { Size = UDim2.new(0, math.min(580, (W - SIDE) * 0.8) + 24 + x * 40, 1, 0) })
+			tw(metal, 0.7, { Offset = Vector2.new(x * 0.6, 0), Rotation = 28 + y * 30 })
+		end)
+	end
+	win.pages = clear("Frame", { ClipsDescendants = true, Position = UDim2.fromOffset(SIDE, HERO), Size = UDim2.new(1, -SIDE - 4, 1, -HERO - 6) }, root)
+
+	-- round button that brings the menu back
+	local bubble = new("TextButton", { Visible = false, AutoButtonColor = false, Text = "", BackgroundColor3 = C.Side, Position = UDim2.new(0, 20, 0.3, 0), Size = UDim2.fromOffset(50, 50) }, win.gui)
+	round(bubble)
+	local ring = new("UIStroke", { Thickness = 1.5, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, bubble)
+	win:_accent(function() ring.Color = win.Accent end)
+	emblem(bubble, 34, UDim2.fromScale(0.5, 0.5))
+	win.bubble = bubble
+	win.bubbleCount = new("TextLabel", { Visible = false, ZIndex = 3, AnchorPoint = MID, Position = UDim2.new(1, -6, 0, 7), Size = UDim2.fromOffset(20, 20), Text = "0", Font = BOLD, TextSize = 13, TextColor3 = INK }, bubble)
+	round(win.bubbleCount)
+	win:_accent(function() win.bubbleCount.BackgroundColor3 = win.Accent end)
+	local bf, ba, moved = nil, nil, false
+	win:_drag(bubble, function(p)
+		local dx, dy = p.X - bf.X, p.Y - bf.Y
+		if math.abs(dx) + math.abs(dy) > 8 then moved = true end
+		if moved then bubble.Position = UDim2.new(ba.X.Scale, ba.X.Offset + dx, ba.Y.Scale, ba.Y.Offset + dy) end
+	end, function(p) bf, ba, moved = p, bubble.Position, false end)
+	bubble.Activated:Connect(function() if not moved then win:Toggle(true) end end)
+
+	-- drag the bottom right corner to change the size
+	function win:SetSize(w, h)
+		local s = self.scale.Scale
+		w, h = math.floor(math.max(620, math.min(w, vp.X / s - 20))), math.floor(math.max(400, math.min(h, vp.Y / s - 20)))
+		root.Size = UDim2.fromOffset(w, h)
+		local narrow = w - SIDE < 620
+		if narrow ~= self.narrow then
+			self.narrow = narrow
+			for _, t in ipairs(self.tabs) do t:_layout() t.canvas() end
+		end
+		return w, h
+	end
+	if not touch then
+		local grip = clear("TextButton", { ZIndex = 8, AutoButtonColor = false, Text = "", AnchorPoint = Vector2.new(1, 1), Position = UDim2.fromScale(1, 1), Size = UDim2.fromOffset(26, 26) }, root)
+		local lines = {}
+		for i, len in ipairs({ 15, 8 }) do
+			lines[i] = new("Frame", { AnchorPoint = MID, BackgroundColor3 = C.SubText, BackgroundTransparency = 0.35, Position = UDim2.new(1, -7 - (2 - i) * 3, 1, -7 - (2 - i) * 3), Rotation = -45, Size = UDim2.fromOffset(len, 2) }, grip)
+			round(lines[i])
+		end
+		grip.MouseEnter:Connect(function() for _, l in ipairs(lines) do tw(l, 0.15, { BackgroundColor3 = win.Accent, BackgroundTransparency = 0 }) end end)
+		grip.MouseLeave:Connect(function() for _, l in ipairs(lines) do tw(l, 0.25, { BackgroundColor3 = C.SubText, BackgroundTransparency = 0.35 }) end end)
+		local p0, s0, r0
+		win:_drag(grip, function(p)
+			local s = win.scale.Scale
+			local w, h = win:SetSize(s0.X.Offset + (p.X - p0.X) / s, s0.Y.Offset + (p.Y - p0.Y) / s)
+			-- the window is anchored in the middle: move it so the top left corner stays in place
+			root.Position = UDim2.new(r0.X.Scale, r0.X.Offset + (w - s0.X.Offset) * s / 2, r0.Y.Scale, r0.Y.Offset + (h - s0.Y.Offset) * s / 2)
+			win:_changed()
+		end, function(p) p0, s0, r0 = p, root.Size, root.Position end)
+		win.flags.NX_Size = {
+			Get = function() return root.Size.X.Offset .. "x" .. root.Size.Y.Offset end,
+			Set = function(_, v)
+				local w, h = tostring(v):match("^(%d+)x(%d+)$")
+				if w then win:SetSize(tonumber(w), tonumber(h)) end
+			end,
 		}
 	end
-	theme("Black Gold", rgb(10, 9, 7), rgb(16, 14, 10), rgb(24, 21, 15), rgb(36, 31, 21), rgb(48, 41, 27), rgb(58, 49, 31), rgb(178, 166, 138), rgb(226, 172, 54), rgb(255, 224, 150))
-	theme("Diamond", rgb(7, 11, 15), rgb(11, 17, 23), rgb(16, 25, 33), rgb(24, 37, 48), rgb(33, 50, 64), rgb(39, 59, 75), rgb(148, 176, 194), rgb(120, 214, 255), rgb(226, 246, 255))
-	theme("Blood Ruby", rgb(12, 6, 8), rgb(19, 9, 12), rgb(29, 14, 18), rgb(44, 20, 26), rgb(58, 27, 34), rgb(69, 32, 40), rgb(196, 150, 158), rgb(230, 32, 66), rgb(255, 142, 110))
-	theme("Black Opal", rgb(8, 7, 13), rgb(13, 11, 21), rgb(20, 18, 32), rgb(31, 27, 49), rgb(42, 37, 65), rgb(50, 44, 77), rgb(166, 158, 196), rgb(150, 104, 255), rgb(70, 232, 208))
-	if UI.ThemeNames then
-		for i, name in ipairs({ "Black Gold", "Diamond", "Blood Ruby", "Black Opal" }) do table.insert(UI.ThemeNames, i, name) end
+	win:_accent(function() if win.hud then win.hud.edge.Color = win.Accent end end)
+	win:_accent(function() if win.current then win.current.icon.ImageColor3 = win.Accent end end)
+	win:_on(UIS.InputBegan, function(i)
+		if win.pal then
+			if i.KeyCode == Enum.KeyCode.Escape then win.pal.close() elseif i.KeyCode == Enum.KeyCode.Down then win.pal.move(1) elseif i.KeyCode == Enum.KeyCode.Up then win.pal.move(-1) end
+		end
+		if i.KeyCode == Enum.KeyCode.K and not win.binding and UIS:IsKeyDown(Enum.KeyCode.LeftControl) then win:Palette() end
+	end)
+	win:_on(UIS.InputBegan, function(i) if i.KeyCode == win.key and not win.binding and not UIS:GetFocusedTextBox() then win:Toggle() end end)
+	local frames, since, beat = 0, os.clock(), 0
+	win:_on(RunService.RenderStepped, function()
+		frames = frames + 1
+		local dt = os.clock() - since
+		if dt < 1 then return end
+		local fps, ping = math.floor(frames / dt + 0.5), "-"
+		pcall(function() ping = math.floor(LP:GetNetworkPing() * 1000 + 0.5) .. " ms" end)
+		frames, since, beat = 0, os.clock(), beat + 1
+		win:_keyTick()
+		for _, f in ipairs(win.ticks) do pcall(f, fps, ping) end
+		if win.hud then
+			local s, c = math.floor(os.clock() - win.began), win.hud.cells
+			c[1].Text, c[2].Text, c[3].Text = tostring(fps), ping, tostring(win.running or 0)
+			c[4].Text = string.format("%d:%02d:%02d", math.floor(s / 3600), math.floor(s / 60) % 60, s % 60)
+		end
+		if fxOn and win.shown and beat % 6 == 0 then
+			glint.Position = UDim2.fromScale(-0.5, 0)
+			TweenService:Create(glint, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Position = UDim2.fromScale(1.3, 0) }):Play()
+		end
+	end)
+	if win.defaults then win:CreateHomeTab() end
+	if o.Intro ~= false and fxOn then
+		local cover = new("CanvasGroup", { ZIndex = 20, BackgroundColor3 = C.Background, Size = UDim2.fromScale(1, 1) }, root)
+		corner(cover, 18)
+		local em = emblem(cover, 92, UDim2.new(0.5, 0, 0.5, -26))
+		em.Rotation = -120
+		local es = new("UIScale", { Scale = 0.3 }, em)
+		tw(es, 0.55, { Scale = 1 }, BACK)
+		tw(em, 0.55, { Rotation = 0 }, BACK)
+		local nm = clear("TextLabel", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 44), Size = UDim2.fromOffset(320, 30), Text = "PREMIUM", Font = HEAVY, TextSize = 24, TextColor3 = win.Accent, TextTransparency = 1 }, cover)
+		TweenService:Create(nm, TweenInfo.new(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, 0.25), { TextTransparency = 0, Position = UDim2.new(0.5, 0, 0.5, 34) }):Play()
+		local ln = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = win.Accent, Position = UDim2.new(0.5, 0, 0.5, 72), Size = UDim2.fromOffset(0, 2) }, cover)
+		tw(ln, 0.7, { Size = UDim2.fromOffset(150, 2) })
+		task.delay(0.85, function()
+			raise()
+			tw(cover, 0.3, { GroupTransparency = 1 })
+			tw(es, 0.3, { Scale = 1.5 })
+			task.wait(0.32)
+			cover:Destroy()
+		end)
+	end
+	win.backName = nil
+	win:SetBackground("Onyx")
+	if o.Theme then win:SetTheme(o.Theme) end
+	win:Toggle(true)
+	return win
+end
+
+---------------------------------------------------------------- gold card, used by the key window
+local function metalCard(parent, win, size, pos)
+	local card = new("Frame", { AnchorPoint = MID, BackgroundColor3 = WHITE, ClipsDescendants = true, Position = pos, Size = size }, parent)
+	corner(card, 18)
+	new("UIStroke", { Color = WHITE, Transparency = 0.6 }, card)
+	local g = new("UIGradient", { Rotation = 32 }, card)
+	local x = win.Accent
+	g.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, x:Lerp(WHITE, 0.5)), ColorSequenceKeypoint.new(0.38, x), ColorSequenceKeypoint.new(0.64, x:Lerp(Color3.new(0, 0, 0), 0.24)), ColorSequenceKeypoint.new(1, x:Lerp(WHITE, 0.25)) })
+	local box = clear("CanvasGroup", { ZIndex = 4, Size = UDim2.fromScale(1, 1) }, card)
+	corner(box, 18)
+	local glint = new("Frame", { BackgroundColor3 = WHITE, Position = UDim2.fromScale(-0.5, 0), Size = UDim2.fromScale(0.34, 1) }, box)
+	new("UIGradient", { Rotation = 14, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0.55), NumberSequenceKeypoint.new(1, 1) }) }, glint)
+	local function shine(t)
+		if not fxOn then return end
+		glint.Position = UDim2.fromScale(-0.5, 0)
+		TweenService:Create(glint, TweenInfo.new(t or 0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Position = UDim2.fromScale(1.2, 0) }):Play()
+	end
+	return card, g, shine
+end
+
+-- the frame shared by the key and update windows: game picture on the left, content on the right
+local function shell(slot, o)
+	raise()
+	if ENV[slot] then pcall(function() ENV[slot]:Close(true) end) end
+	local cam = workspace.CurrentCamera
+	local vp = ENV.NexusHubPreview or (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+	local hub = ENV.NexusHubWindow
+	local accent = type(hub) == "table" and hub.Accent or ACCENTS[o.Accent or ""] or ACCENTS.Gold
+	local w = { conns = {}, Accent = accent, W = math.min(780, vp.X - 32), H = math.min(430, vp.Y - 20) }
+	w.small = w.H < 390
+	w.left = math.floor(w.W * 0.48)
+	ENV[slot] = w
+	w.gui = screen("NexusPremium" .. slot, 10003)
+	local dim = new("Frame", { BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, w.gui)
+	tw(dim, 0.4, { BackgroundTransparency = 0.5 })
+	local root = new("Frame", { Active = true, ClipsDescendants = true, AnchorPoint = MID, Position = UDim2.new(0.5, 0, 0.5, 26), Size = UDim2.fromOffset(w.W, w.H), BackgroundColor3 = C.Background }, w.gui)
+	corner(root, 20)
+	w.root = root
+	local scale = new("UIScale", { Scale = 0.92 }, root)
+	local before = currentScale
+	currentScale = function() return scale.Scale end
+	tw(scale, 0.4, { Scale = 1 }, BACK)
+	tw(root, 0.4, { Position = UDim2.fromScale(0.5, 0.5) })
+	local edge = new("UIStroke", { Color = WHITE, Thickness = 1.5 }, root)
+	local light = new("UIGradient", {}, edge)
+	light.Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, accent), ColorSequenceKeypoint.new(0.5, C.Line), ColorSequenceKeypoint.new(1, C.Line) })
+	local spin = TweenService:Create(light, TweenInfo.new(6, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1), { Rotation = 360 })
+	if fxOn then spin:Play() end
+
+	local frame = clear("CanvasGroup", { Size = UDim2.new(0, w.left + 90, 1, 0) }, root)
+	corner(frame, 20)
+	local art = clear("ImageLabel", { Position = UDim2.fromOffset(-14, -14), Size = UDim2.new(1, 28, 1, 28), ScaleType = Enum.ScaleType.Crop, ImageTransparency = 1, Image = o.Picture or ("rbxthumb://type=GameIcon&id=" .. game.GameId .. "&w=512&h=512") }, frame)
+	tw(art, 0.7, { ImageTransparency = 0 })
+	local zoom = new("UIScale", { Scale = 1 }, art)
+	if fxOn then TweenService:Create(zoom, TweenInfo.new(14, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Scale = 1.14 }):Play() end
+	local shade = new("Frame", { BackgroundColor3 = C.Background, BackgroundTransparency = 0.38, Size = UDim2.new(0, w.left + 90, 1, 0) }, root)
+	corner(shade, 20)
+	local side = new("Frame", { BackgroundColor3 = C.Background, Position = UDim2.new(0, w.left - 150, 0, 0), Size = UDim2.new(1, 150 - w.left, 1, 0) }, root)
+	new("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(math.min(0.6, 170 / (w.W - w.left + 150)), 0), NumberSequenceKeypoint.new(1, 0) }) }, side)
+	corner(side, 20)
+	aurora(root, 20, 2, UDim2.new(0, w.left + 40, 0, 0), UDim2.new(1, -w.left - 40, 1, 0), 0.09, 0)(accent)
+	w.body = clear("Frame", { ZIndex = 3, Position = UDim2.fromOffset(w.left + 24, 0), Size = UDim2.new(1, -w.left - 48, 1, 0) }, root)
+
+	-- picture moves a little against the mouse
+	table.insert(w.conns, UIS.InputChanged:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseMovement and fxOn then
+			local x, y = i.Position.X / vp.X - 0.5, i.Position.Y / vp.Y - 0.5
+			tw(art, 0.8, { Position = UDim2.fromOffset(-14 - x * 24, -14 - y * 24) })
+			if w.move then w.move(x, y) end
+		end
+	end))
+	local held, from, at
+	root.InputBegan:Connect(function(i) if isPress(i) then held, from, at = i, i.Position, root.Position end end)
+	table.insert(w.conns, UIS.InputChanged:Connect(function(i)
+		if held and (i == held or i.UserInputType == Enum.UserInputType.MouseMovement) then
+			tw(root, 0.1, { Position = UDim2.new(at.X.Scale, at.X.Offset + i.Position.X - from.X, at.Y.Scale, at.Y.Offset + i.Position.Y - from.Y) })
+		end
+	end))
+	table.insert(w.conns, UIS.InputEnded:Connect(function(i) if isPress(i) then held = nil end end))
+
+	function w:Close(now)
+		if self.dead then return end
+		raise()
+		self.dead = true
+		for _, c in ipairs(self.conns) do c:Disconnect() end
+		spin:Cancel()
+		currentScale = before
+		if ENV[slot] == self then ENV[slot] = nil end
+		if now then return self.gui:Destroy() end
+		tw(dim, 0.2, { BackgroundTransparency = 1 })
+		tw(scale, 0.2, { Scale = 0.9 })
+		task.delay(0.2, function() self.gui:Destroy() end)
+		fire(o.OnClose)
+	end
+	if not o.Required then
+		local x = clear("TextButton", { ZIndex = 5, AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 12), Size = UDim2.fromOffset(34, 34), Text = "×", Font = MED, TextSize = 22, TextColor3 = C.SubText }, root)
+		x.MouseEnter:Connect(function() tw(x, 0.15, { TextColor3 = WHITE }) end)
+		x.MouseLeave:Connect(function() tw(x, 0.2, { TextColor3 = C.SubText }) end)
+		x.Activated:Connect(function() if not w.busy then if w.later then w.later() else w:Close() end end end)
 	end
 
-	------------------------------------------------ helpers
-	local function timeLeft()
-		local e = UI.Premium.Expires
-		if type(e) ~= "number" then return "Does not run out" end
-		local s = math.max(0, e - os.time())
-		if s >= 86400 then return math.floor(s / 86400) .. "d " .. math.floor(s % 86400 / 3600) .. "h" end
-		return math.floor(s / 3600) .. "h " .. math.floor(s % 3600 / 60) .. "m"
+	-- big button; solid ones carry the accent colour and fill up while something loads
+	function w:Button(label, solid, pos, size, fn)
+		local b = new("TextButton", { Name = label, AutoButtonColor = false, Text = "", BackgroundColor3 = solid and accent or C.Active, Position = pos, Size = size }, self.body)
+		corner(b, 13)
+		if solid then new("UIGradient", { Rotation = 90, Color = ColorSequence.new(WHITE, rgb(214, 214, 218)) }, b) end
+		local box = clear("CanvasGroup", { Size = UDim2.fromScale(1, 1) }, b)
+		corner(box, 13)
+		local fill = new("Frame", { BackgroundColor3 = accent, Size = UDim2.fromScale(0, 1) }, box)
+		local shineBar = new("Frame", { BackgroundColor3 = WHITE, Position = UDim2.fromScale(-0.4, 0), Size = UDim2.fromScale(0.3, 1) }, box)
+		new("UIGradient", { Rotation = 14, Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, solid and 0.5 or 0.88), NumberSequenceKeypoint.new(1, 1) }) }, shineBar)
+		local cap = clear("TextLabel", { ZIndex = 2, Size = UDim2.fromScale(1, 1), Text = label, Font = BOLD, TextSize = 16, TextColor3 = solid and INK or C.Text }, b)
+		local st = new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = accent, Thickness = 0, Transparency = 0.6 }, b)
+		local B = { button = b }
+		function B:Say(str) cap.Text = tostring(str) end
+		function B:Fill(a)
+			if not solid then return end
+			tw(b, 0.2, { BackgroundColor3 = a and accent:Lerp(C.Background, 0.62) or accent })
+			tw(fill, a and 0.3 or 0, { Size = UDim2.fromScale(a or 0, 1) })
+			cap.TextColor3 = (not a or a > 0.55) and INK or WHITE
+		end
+		b.MouseEnter:Connect(function()
+			if w.busy then return end
+			tw(b, 0.15, { BackgroundColor3 = solid and accent:Lerp(WHITE, 0.18) or C.Well })
+			tw(st, 0.2, { Thickness = solid and 4 or 1.5 })
+			if fxOn then shineBar.Position = UDim2.fromScale(-0.4, 0) tw(shineBar, 0.7, { Position = UDim2.fromScale(1.2, 0) }) end
+		end)
+		b.MouseLeave:Connect(function()
+			tw(st, 0.25, { Thickness = 0 })
+			if not w.busy then tw(b, 0.25, { BackgroundColor3 = solid and accent or C.Active }) end
+		end)
+		b.MouseButton1Down:Connect(function() tw(cap, 0.08, { TextSize = 14 }) end)
+		b.MouseButton1Up:Connect(function() tw(cap, 0.25, { TextSize = 16 }, BACK) end)
+		b.Activated:Connect(function() if not w.busy then fn(B) end end)
+		if solid then self.main = B end
+		return B
 	end
-	local function copy(text, title)
-		local ok = pcall(function() setclipboard(text) end)
-		UI:Notify({ Title = ok and title or "Open this link", Content = text, Duration = 4 })
+	function w:SetProgress(a, str)
+		if self.dead then return end
+		raise()
+		a = math.max(0, math.min(1, tonumber(a) or 0))
+		if self.main then
+			self.main:Fill(a > 0 and a or nil)
+			if a > 0 then self.main:Say(math.floor(a * 100 + 0.5) .. "%") end
+		end
+		if str and self.say then self.say(str) end
 	end
-	-- remembers what a feature changed and puts it back
-	local function memory()
-		local old = {}
-		return function(inst, prop, value)
-			pcall(function()
-				local v = inst[prop]
-				inst[prop] = value
-				old[#old + 1] = { inst, prop, v }
-			end)
-		end, function()
-			for i = #old, 1, -1 do pcall(function() old[i][1][old[i][2]] = old[i][3] end) end
-			old = {}
+	-- list on the right: a coloured tag, then the text; rows slide in one after another
+	function w:List(items, top, bottom)
+		local list = clear("ScrollingFrame", { Position = UDim2.fromOffset(0, top), Size = UDim2.new(1, 0, 1, -top - bottom), CanvasSize = UDim2.new(), ScrollBarThickness = 3, ScrollBarImageColor3 = C.Well }, self.body)
+		local y, full = 2, self.W - self.left - 48 - 14
+		for n, c in ipairs(items) do
+			local tag, str = nil, tostring(c)
+			if type(c) == "table" then tag, str = tostring(c[1]), tostring(c[2]) end
+			local x = tag and 82 or 20
+			local h = math.max(math.ceil(TextService:GetTextSize(str, 15, REG, Vector2.new(full - x, 10000)).Y) + 2, 22)
+			local row = clear("Frame", { Position = UDim2.fromOffset(22, y), Size = UDim2.new(1, -8, 0, h) }, list)
+			if tag then
+				local k = string.lower(tag)
+				local color = (k == "fixed" and rgb(96, 214, 150)) or (k == "changed" and rgb(128, 190, 255)) or (k == "removed" and BAD) or accent
+				local pill = new("TextLabel", { BackgroundColor3 = C.Card:Lerp(color, 0.16), Size = UDim2.fromOffset(70, 22), Text = tag, Font = BOLD, TextSize = 13, TextColor3 = color, TextTruncate = CUT }, row)
+				corner(pill, 7)
+			else
+				round(new("Frame", { BackgroundColor3 = accent, Position = UDim2.fromOffset(1, 7), Size = UDim2.fromOffset(7, 7) }, row))
+			end
+			local t = text(row, str, REG, 15, C.Soft, UDim2.fromOffset(x, 1), UDim2.fromOffset(full - x, h))
+			t.TextWrapped, t.TextTruncate, t.TextYAlignment = true, Enum.TextTruncate.None, Enum.TextYAlignment.Top
+			TweenService:Create(row, TweenInfo.new(fxOn and 0.45 or 0, Enum.EasingStyle.Quart, Enum.EasingDirection.Out, 0, false, fxOn and 0.25 + n * 0.08 or 0), { Position = UDim2.fromOffset(0, y) }):Play()
+			y = y + h + 11
+		end
+		list.CanvasSize = UDim2.fromOffset(0, y)
+		return list
+	end
+	return w
+end
+
+-- small button left on the right edge of the screen while a window waits
+local function edgeButton(name, label, color, fn)
+	raise()
+	local g = screen(name, 10002)
+	local b = new("TextButton", { Name = label, AutoButtonColor = false, Text = "", BackgroundColor3 = C.Card, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 220, 0.42, 0), Size = UDim2.fromOffset(178, 46) }, g)
+	corner(b, 14)
+	new("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Color = color, Thickness = 1.5 }, b)
+	emblem(b, 28, UDim2.new(0, 27, 0.5, 0))
+	local cap = text(b, label, BOLD, 15, C.Text, UDim2.fromOffset(52, 0), UDim2.new(1, -60, 1, 0))
+	tw(b, 0.45, { Position = UDim2.new(1, -16, 0.42, 0) }, BACK)
+	b.MouseEnter:Connect(function() tw(b, 0.15, { BackgroundColor3 = C.Active }) end)
+	b.MouseLeave:Connect(function() tw(b, 0.2, { BackgroundColor3 = C.Card }) end)
+	b.Activated:Connect(function() g:Destroy() fn() end)
+	return g, cap
+end
+
+---------------------------------------------------------------- premium key: it is written on the card as you type
+function UI:CreateKey(o)
+	o = o or {}
+	local w = shell("NexusPremiumKeyWindow", o)
+	local s = w.small
+	local cw = math.min(330, w.left - 40)
+	local ch = math.floor(cw * 0.6)
+	local home = UDim2.new(0, math.floor(w.left / 2) + 4, 0.5, 0)
+	local card, metal, shine = metalCard(w.root, w, UDim2.fromOffset(cw, ch), home)
+	card.ZIndex = 3
+	local front = clear("Frame", { Size = UDim2.fromScale(1, 1) }, card)
+	local back = clear("Frame", { Visible = false, Size = UDim2.fromScale(1, 1) }, card)
+	local function dark(e) if e:IsA("ImageLabel") then e.ImageColor3 = rgb(82, 62, 24) else e.TextColor3 = INK end end -- dark print on gold
+	dark(emblem(back, 58, UDim2.new(0.5, 0, 0.5, -34)))
+	local hello = text(back, "Welcome, " .. LP.DisplayName, HEAVY, 21, INK, UDim2.new(0, 14, 0.5, 8), UDim2.new(1, -28, 0, 26), Enum.TextXAlignment.Center)
+	local till_ = text(back, "", BOLD, 15, INK, UDim2.new(0, 14, 0.5, 34), UDim2.new(1, -28, 0, 20), Enum.TextXAlignment.Center)
+	dark(emblem(front, 40, UDim2.fromOffset(36, 32)))
+	text(front, "NEXUSHUB", HEAVY, 18, INK, UDim2.fromOffset(62, 21), UDim2.new(1, -150, 0, 22))
+	text(front, "PREMIUM", BOLD, 13, INK, UDim2.new(1, -98, 0, 22), UDim2.fromOffset(80, 20), RIGHT)
+	local printed = text(front, "", BOLD, s and 17 or 20, INK, UDim2.new(0, 20, 0.5, -10), UDim2.new(1, -40, 0, 26))
+	text(front, LP.DisplayName, BOLD, 15, INK, UDim2.new(0, 20, 1, -38), UDim2.new(0.55, 0, 0, 20))
+	local ends = text(front, "Not active", BOLD, 14, INK, UDim2.new(0.55, 0, 1, -38), UDim2.new(0.45, -20, 0, 20), RIGHT)
+	w.move = function(x, y)
+		tw(card, 0.6, { Position = home + UDim2.fromOffset(x * 16, y * 12) })
+		tw(metal, 0.6, { Offset = Vector2.new(x * 0.5, 0), Rotation = 32 + y * 26 })
+	end
+	card.Position = home + UDim2.fromOffset(-60, 0)
+	tw(card, 0.7, { Position = home }, BACK)
+	task.delay(0.5, function() if not w.dead then shine() end end)
+
+	local y0 = s and 22 or 44
+	text(w.body, o.Title or "Premium access", HEAVY, s and 25 or 30, C.Text, UDim2.fromOffset(0, y0), UDim2.new(1, -34, 0, 34))
+	text(w.body, o.Game and (o.Game .. (o.Version and "   ·   " .. o.Version or "")) or "Enter your key to start", MED, 15, C.Soft, UDim2.fromOffset(0, y0 + 36), UDim2.new(1, 0, 0, 20))
+	local y1 = y0 + (s and 72 or 88)
+	local fieldBox = new("Frame", { BackgroundColor3 = C.Card, Position = UDim2.fromOffset(0, y1), Size = UDim2.new(1, 0, 0, 50) }, w.body)
+	corner(fieldBox, 12)
+	local rimS = new("UIStroke", { Color = C.Well }, fieldBox)
+	icon(fieldBox, iconId("key"), 18, w.Accent, UDim2.new(0, 25, 0.5, 0))
+	local input = clear("TextBox", { Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -58, 1, 0), Text = "", PlaceholderText = o.Placeholder or "Paste your premium key", PlaceholderColor3 = C.SubText, TextColor3 = C.Text, ClearTextOnFocus = false, ClipsDescendants = true, Font = MED, TextSize = 16, TextXAlignment = LEFT }, fieldBox)
+	local function rim(c, t) tw(rimS, 0.2, { Color = c or C.Well, Thickness = t or 1 }) end
+	input.Focused:Connect(function() rim(w.Accent, 2) end)
+	local note = text(w.body, "", MED, 15, C.SubText, UDim2.fromOffset(0, y1 + 170), UDim2.new(1, 0, 0, 20))
+	-- what the key gives, one line at the bottom
+	if not s then
+		local x = 0
+		for _, perk in ipairs(o.Perks or { "No ads", "No checkpoints" }) do
+			local width = TextService:GetTextSize(perk, 14, MED, Vector2.new(400, 20)).X + 30
+			if x + width > w.W - w.left - 48 then break end
+			local f = new("Frame", { BackgroundColor3 = C.Card, Position = UDim2.new(0, x, 1, -50), Size = UDim2.fromOffset(width, 28) }, w.body)
+			corner(f, 9)
+			round(new("Frame", { AnchorPoint = Vector2.new(0, 0.5), BackgroundColor3 = w.Accent, Position = UDim2.new(0, 10, 0.5, 0), Size = UDim2.fromOffset(6, 6) }, f))
+			text(f, perk, MED, 14, C.Soft, UDim2.fromOffset(22, 0), UDim2.new(1, -24, 1, 0)).TextTruncate = Enum.TextTruncate.None
+			x = x + width + 8
 		end
 	end
+	w.say = function(str, color)
+		raise()
+		note.Text, note.TextColor3, note.TextTransparency = tostring(str), color or C.Soft, 1
+		tw(note, 0.25, { TextTransparency = 0 })
+	end
+	local function plain() return (input.Text:gsub("^%s+", ""):gsub("%s+$", "")) end
+	-- groups of four; a long key keeps its last characters visible, the way cards do
+	local function printKey()
+		local k = plain():gsub("[%s%-]", "")
+		if k == "" then printed.Text = "••••  ••••  ••••" return end
+		if #k > 12 then k = "••••" .. k:sub(-8) .. "" end
+		local out, n, i = {}, 0, 1
+		for c in k:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+			n = n + 1
+			out[#out + 1] = c
+			if n % 4 == 0 then out[#out + 1] = "  " end
+			i = i + 1
+		end
+		printed.Text = table.concat(out)
+	end
+	printKey()
+	input:GetPropertyChangedSignal("Text"):Connect(function()
+		printKey()
+		if fxOn then printed.TextTransparency = 0.5 tw(printed, 0.25, { TextTransparency = 0 }) end
+	end)
 
-	------------------------------------------------ the Premium tab
-	local function premiumTab(win)
-		local tab = win:CreateTab({ Name = "Premium", Icon = "gem", Title = "NEXUSHUB Premium", Desc = "Thank you for the support." })
-		local me = tab:CreateSection({ Name = "Your Premium", Icon = "gem", Side = "Left" })
-		local plan = me:CreateInfo({ Name = "Plan", Value = UI.Premium.Plan })
-		local left = me:CreateInfo({ Name = "Time left", Value = timeLeft() })
+	local file = "NexusHub/" .. tostring(o.KeyFile or "premium_key") .. ".txt"
+	function w:GetKey() return plain() end
+	function w:SetKey(k) raise() input.Text = tostring(k or "") end
+	function w:SetStatus(str, kind) self.say(str, kind == "bad" and BAD or (kind == "good" and w.Accent or nil)) end
+	function w:ForgetKey() pcall(function() if isfile(file) then delfile(file) end end) end
+	local function deny(msg)
+		w.busy = false
+		w.say(msg, BAD)
+		rim(BAD, 2)
 		task.spawn(function()
-			while not win.dead do
-				plan:Set(UI.Premium.Plan)
-				left:Set(timeLeft())
-				task.wait(20)
+			for _, x in ipairs({ 14, -12, 9, -6, 3, 0 }) do
+				raise()
+				if w.dead then return end
+				fieldBox.Position = UDim2.new(0, x, 0, y1)
+				card.Position = home + UDim2.fromOffset(-x, 0)
+				task.wait(0.04)
 			end
+			task.wait(0.8)
+			if not w.dead then rim() end
 		end)
-		if type(UI.Premium.Expires) == "number" then
-			me:CreateButton({ Name = "Extend Premium", Desc = "New time is added to the same key", Icon = "rocket", Callback = function() copy(UI.Premium.Shop, "Shop link copied") end })
-		end
-
-		local fast = tab:CreateSection({ Name = "Performance and view", Icon = "gauge", Side = "Left" })
-		fast:CreateToggle({ Name = "FPS boost", Desc = "Turns off shadows, particles and effects", Icon = "rocket", Flag = "NXP_Fps", Callback = function(on, active)
-			if not on then return end
-			local set, restore = memory()
-			set(Lighting, "GlobalShadows", false)
-			local kinds = { ParticleEmitter = true, Trail = true, Beam = true, Smoke = true, Fire = true, Sparkles = true, BloomEffect = true, BlurEffect = true, SunRaysEffect = true, DepthOfFieldEffect = true }
-			local function calm(x) if kinds[x.ClassName] and x.Enabled then set(x, "Enabled", false) end end
-			for _, place in ipairs({ workspace, Lighting }) do
-				for i, x in ipairs(place:GetDescendants()) do
-					calm(x)
-					if i % 2000 == 0 then task.wait() end
-				end
-			end
-			local c = workspace.DescendantAdded:Connect(function(x) task.defer(calm, x) end)
-			while active() do task.wait(0.5) end
-			c:Disconnect()
-			restore()
-		end })
-		fast:CreateToggle({ Name = "Full bright", Desc = "No dark places, day or night", Icon = "sun", Flag = "NXP_Bright", Callback = function(on, active)
-			if not on then return end
-			local set, restore = memory()
-			set(Lighting, "Brightness", 2)
-			set(Lighting, "ClockTime", 14)
-			set(Lighting, "FogEnd", 100000)
-			set(Lighting, "Ambient", rgb(178, 178, 178))
-			set(Lighting, "OutdoorAmbient", rgb(178, 178, 178))
-			while active() do
-				Lighting.ClockTime, Lighting.FogEnd = 14, 100000 -- many games keep changing these
-				task.wait(0.5)
-			end
-			restore()
-		end })
-		fast:CreateSlider({ Name = "Field of view", Icon = "eye", Min = 50, Max = 120, Step = 1, Default = 70, Flag = "NXP_Fov", Callback = function(v)
-			pcall(function() workspace.CurrentCamera.FieldOfView = v end)
-		end })
-
-		------------------------------------ for videos and streams
-		local rec = tab:CreateSection({ Name = "Recording", Icon = "camera", Side = "Right" })
-		local hidden = false
-		rec:CreateToggle({ Name = "Hide my name", Desc = "In this menu and above your head, on your screen", Icon = "eye", Flag = "NXP_Hide", Callback = function(on, active)
-			hidden = on
-			if not on then return end
-			local set, restore = memory()
-			while active() do
-				for _, x in ipairs(win.gui:GetDescendants()) do
-					if x:IsA("TextLabel") and (string.find(x.Text, LP.DisplayName, 1, true) or string.find(x.Text, LP.Name, 1, true)) then
-						set(x, "Text", string.find(x.Text, "Hi, ", 1, true) and "Hi" or "Hidden")
-					elseif x:IsA("ImageLabel") and string.find(x.Image, "AvatarHeadShot", 1, true) then
-						set(x, "Image", "")
-					end
-				end
-				local hum = LP.Character and LP.Character:FindFirstChildOfClass("Humanoid")
-				if hum and hum.DisplayDistanceType ~= Enum.HumanoidDisplayDistanceType.None then set(hum, "DisplayDistanceType", Enum.HumanoidDisplayDistanceType.None) end
-				task.wait(1)
-			end
-			restore()
-		end })
-
-		------------------------------------ progress in the player's own Discord channel
-		local rep = tab:CreateSection({ Name = "Discord report", Icon = "bell", Side = "Right" })
-		local ask = request or http_request or (syn and syn.request) or (http and http.request)
-		local since, hook, minutes = os.time(), "", 30
-		local function send()
-			if not ask then return false, "Your executor cannot send reports" end
-			local link = string.match(hook, "^https://[%w%.]*discord%.com/api/webhooks/%d+/[%w%-_]+") or string.match(hook, "^https://discordapp%.com/api/webhooks/%d+/[%w%-_]+")
-			if not link then return false, "Paste a webhook link from your Discord channel first" end
-			local fields = { { name = "Time in game", value = math.floor((os.time() - since) / 60) .. " min", inline = true } }
-			local stats = LP:FindFirstChild("leaderstats")
-			for _, x in ipairs(stats and stats:GetChildren() or {}) do
-				if x:IsA("ValueBase") and #fields < 12 then fields[#fields + 1] = { name = string.sub(x.Name, 1, 80), value = string.sub(tostring(x.Value), 1, 200) .. " ", inline = true } end
-			end
-			local on = {}
-			for _, x in ipairs(win.toggles) do if x:Get() then on[#on + 1] = tostring(x._name) end end
-			fields[#fields + 1] = { name = "Running", value = #on > 0 and string.sub(table.concat(on, ", "), 1, 900) or "Nothing" }
-			local ok, r = pcall(ask, { Url = link, Method = "POST", Headers = { ["Content-Type"] = "application/json" }, Body = Http:JSONEncode({
-				username = "NEXUSHUB Premium", allowed_mentions = { parse = {} },
-				embeds = { { title = win.titleLabel.Text, description = hidden and "Session report" or ("Session report for " .. LP.Name), color = 14855222, fields = fields } },
-			}) })
-			local code = ok and type(r) == "table" and tonumber(r.StatusCode) or 0
-			if code >= 200 and code < 300 then return true end
-			return false, code == 404 and "This webhook was deleted" or "Discord did not take the report"
-		end
-		rep:CreateInput({ Name = "Webhook link", Placeholder = "https://discord.com/api/...", Flag = "NXP_Hook", Callback = function(v) hook = string.gsub(tostring(v), "%s", "") end })
-		rep:CreateSlider({ Name = "Every", Icon = "gauge", Min = 5, Max = 120, Step = 5, Default = 30, Suffix = " min", Flag = "NXP_Every", Callback = function(v) minutes = v end })
-		rep:CreateToggle({ Name = "Send reports", Desc = "Your stats and what is running", Icon = "bell", Flag = "NXP_Report", Callback = function(on, active)
-			local last = os.time()
-			while active() do
-				if os.time() - last >= minutes * 60 then
-					last = os.time()
-					send()
-				end
-				task.wait(2)
-			end
-		end })
-		rep:CreateButton({ Name = "Send one now", Desc = "To check that it works", Icon = "arrow-up", Callback = function()
-			local ok, why = send()
-			UI:Notify({ Title = ok and "Report sent" or "Not sent", Content = ok and "Look at your Discord channel." or why, Duration = 4 })
-		end })
-		return tab
 	end
+	local go
+	local function check()
+		if w.busy then return end
+		local k = plain()
+		if k == "" then return deny("Paste your premium key first.") end
+		if type(o.OnCheckKey) ~= "function" then return deny("OnCheckKey is not connected yet.") end
+		w.busy = true
+		go:Say("Checking...")
+		w.say("Checking your key...")
+		shine(0.7)
+		-- returns: true, "message", unix time of the end or "Lifetime"   |   false, "message"
+		local ok, good, msg, till = pcall(o.OnCheckKey, k, w)
+		raise()
+		if w.dead then return end
+		go:Say("Activate")
+		if not (ok and good) then return deny(ok and msg or "Could not check the key. Try again.") end
+		if o.SaveKey ~= false then pcall(function() if not isfolder("NexusHub") then makefolder("NexusHub") end writefile(file, k) end) end
+		if till then
+			ENV.NexusHubKeyExpires = till
+			ends.Text = type(till) == "number" and os.date("%d.%m.%Y", till) or tostring(till)
+		else
+			ends.Text = "Active"
+		end
+		rim(w.Accent, 2)
+		w.say(msg or "Premium active", w.Accent)
+		shine(0.6)
+		till_.Text = type(till) == "number" and "Premium until " .. ends.Text or (till and "Premium, " .. ends.Text or "Premium active")
+		-- the card turns over
+		tw(card, 0.16, { Size = UDim2.fromOffset(0, ch) })
+		task.wait(fxOn and 0.17 or 0)
+		if w.dead then return end
+		raise()
+		front.Visible, back.Visible = false, true
+		burst(w.root, home, w.Accent)
+		tw(card, 0.4, { Size = UDim2.fromOffset(cw, ch) }, BACK)
+		task.wait(fxOn and 0.3 or 0)
+		shine(0.6)
+		w:SetProgress(0.1, "Starting...")
+		local done, err = pcall(function() if type(o.OnLoad) == "function" then o.OnLoad(w, k, till) end end)
+		if w.dead then return end
+		if not done then
+			warn("[NEXUSHUB] premium key: " .. tostring(err))
+			w:SetProgress(0)
+			go:Say("Activate")
+			front.Visible, back.Visible = true, false
+			return deny("Loading failed. Try again.")
+		end
+		w:SetProgress(1, "Ready")
+		task.wait(0.3)
+		w:Close()
+	end
+	go = w:Button("Activate", true, UDim2.fromOffset(0, y1 + 62), UDim2.new(1, 0, 0, 46), check)
+	w:Button(o.BuyText or o.Price and "Buy for " .. tostring(o.Price) or "Buy premium", false, UDim2.fromOffset(0, y1 + 116), UDim2.new(0.5, -5, 0, 42), function()
+		local link = type(o.OnBuy) == "function" and o.OnBuy(w) or o.BuyLink
+		if not link then return w.say("BuyLink is not connected yet.", BAD) end
+		w.say(pcall(function() setclipboard(tostring(link)) end) and "Link copied. Open it in your browser." or tostring(link), w.Accent)
+	end)
+	w:Button(o.OnTrial and "Try 24h free" or "Discord", false, UDim2.new(0.5, 5, 0, y1 + 116), UDim2.new(0.5, -5, 0, 42), function()
+		if o.OnTrial then
+			w.busy = true
+			w.say("Starting your trial...")
+			local fine, key, problem = pcall(o.OnTrial)
+			w.busy = false
+			if w.dead then return end
+			if not (fine and key) then return w.say(fine and problem or "Could not start the trial. Try again.", BAD) end
+			w:SetKey(key)
+			return check()
+		end
+		local link = "https://" .. (tostring(o.Discord or "dc.gg/nexsushub"):gsub("^https?://", ""))
+		w.say(pcall(function() setclipboard(link) end) and "Discord link copied." or link, w.Accent)
+	end)
+	input.FocusLost:Connect(function(pressed) rim() if pressed then check() end end)
+	local ok, saved = pcall(function() return o.SaveKey ~= false and isfile(file) and readfile(file) or nil end)
+	if ok and saved and saved ~= "" then w:SetKey(saved) w.say("Saved key found. Press Activate.", w.Accent) else w.say("Paste your key and press Activate.") end
+	return w
+end
 
-	------------------------------------------------ every hub window
-	local create = UI.CreateWindow
-	function UI:CreateWindow(o)
-		if o.DefaultTabs == false then return create(self, o) end -- update and premiere windows follow the hub's theme
-		local c = {}
-		for k, v in pairs(o) do c[k] = v end
-		if type(c.Theme) ~= "table" then c.Theme = "Black Gold" end
-		if c.Theme == "Black Gold" and not UI.ThemeNames then c.Theme = UI.Themes["Black Gold"] end
-		local win = create(self, c)
-		pcall(function()
-			local tag = Instance.new("TextLabel")
-			tag.Name, tag.BorderSizePixel, tag.LayoutOrder = "PremiumTag", 0, 12
-			tag.AutomaticSize, tag.Size = Enum.AutomaticSize.X, UDim2.fromOffset(0, 20)
-			tag.Text, tag.Font, tag.TextSize = "PREMIUM", Enum.Font.BuilderSansBold, 13
-			tag.TextColor3 = rgb(24, 18, 6)
-			local p = Instance.new("UIPadding")
-			p.PaddingLeft, p.PaddingRight, p.Parent = UDim.new(0, 8), UDim.new(0, 8), tag
-			local r = Instance.new("UICorner")
-			r.CornerRadius, r.Parent = UDim.new(0, 6), tag
-			win:_bind(tag, "BackgroundColor3", "Accent2")
-			tag.Parent = win.titleLabel.Parent
+---------------------------------------------------------------- premium update
+function UI:ShowUpdate(o)
+	o = o or {}
+	local w = shell("NexusPremiumUpdateWindow", o)
+	local s = w.small
+	-- old version slides out, the new one takes its place
+	local big = clear("TextLabel", { ZIndex = 3, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -44), Size = UDim2.fromOffset(w.left - 40, 74), Text = tostring(o.From or o.To or ""), Font = HEAVY, TextSize = s and 54 or 70, TextColor3 = C.Soft, TextXAlignment = LEFT }, w.root)
+	local under = text(w.root, o.Game or "NEXUSHUB", BOLD, 17, WHITE, UDim2.new(0, 30, 1, -46), UDim2.fromOffset(w.left - 40, 22))
+	under.ZIndex = 3
+	emblem(w.root, 44, UDim2.fromOffset(46, 42)).ZIndex = 3
+	task.delay(0.7, function()
+		if w.dead or not o.From then big.TextColor3 = w.Accent return end
+		raise()
+		tw(big, 0.22, { TextTransparency = 1, Position = UDim2.new(0, 28, 1, -70) })
+		task.wait(fxOn and 0.24 or 0)
+		if w.dead then return end
+		big.Text, big.TextColor3, big.Position = tostring(o.To or ""), w.Accent, UDim2.new(0, 28, 1, -14)
+		tw(big, 0.45, { TextTransparency = 0, Position = UDim2.new(0, 28, 1, -44) }, BACK)
+	end)
+
+	local y0 = s and 24 or 44
+	text(w.body, o.Title or (o.Required and "Update required" or "New update"), HEAVY, s and 25 or 30, C.Text, UDim2.fromOffset(0, y0), UDim2.new(1, -34, 0, 34))
+	text(w.body, o.Line or o.Date or (tostring(o.From or "") .. "  →  " .. tostring(o.To or "")), MED, 15, C.Soft, UDim2.fromOffset(0, y0 + 36), UDim2.new(1, 0, 0, 20))
+	local note = text(w.body, "", MED, 15, C.Soft, UDim2.new(0, 0, 1, -40), UDim2.new(1, 0, 0, 20))
+	w.say = function(str, color) raise() note.Text, note.TextColor3 = tostring(str), color or C.Soft end
+	local all = o.Changes or {}
+	if #all == 0 then all = { "Small fixes and improvements." } end
+	w:List(all, y0 + 74, 104)
+
+	local function start(b)
+		w.busy = true
+		w:SetProgress(0.06, "Starting the update...")
+		local ok, err = pcall(function()
+			if type(o.OnUpdate) ~= "function" then error("OnUpdate is not connected yet", 0) end
+			o.OnUpdate(w, o)
 		end)
-		premiumTab(win)
-		-- a look saved with the free menu is replaced once, later choices stay
-		local load_ = win.LoadConfig
-		win.LoadConfig = function(self_, name)
-			local a, b = load_(self_, name)
-			pcall(function()
-				local mark = win.folder .. "/premium.txt"
-				if not isfile(mark) then
-					if win.flags.NX_Theme then win.flags.NX_Theme:Set("Black Gold") end
-					if not isfolder("NexusHub") then makefolder("NexusHub") end
-					if not isfolder(win.folder) then makefolder(win.folder) end
-					writefile(mark, "1")
-				end
-			end)
-			return a, b
+		raise()
+		if w.dead then return end
+		if ok then
+			w:SetProgress(1, "Ready")
+			task.wait(0.3)
+			w:Close()
+		else
+			warn("[NEXUSHUB] premium update: " .. tostring(err))
+			w.busy = false
+			w:SetProgress(0)
+			b:Say("Update now")
+			w.say("Update failed. Try again.", BAD)
 		end
-		return win
 	end
+	-- "Later" leaves a small gold button on the right edge
+	w.later = function()
+		w:Close()
+		edgeButton("NexusPremiumUpdateNotice", "Update " .. tostring(o.To or ""), w.Accent, function() UI:ShowUpdate(o) end)
+		fire(o.OnLater)
+	end
+	if o.Kind == "news" or o.Kind == "updating" then
+		w.later = nil
+		w:Button(o.Kind == "news" and "Got it" or "Close", true, UDim2.new(0, 0, 1, -94), UDim2.new(1, 0, 0, 46), function() w:Close() end)
+		return w
+	end
+	if o.Required then
+		w:Button("Update now", true, UDim2.new(0, 0, 1, -94), UDim2.new(1, 0, 0, 46), start)
+	else
+		w:Button("Update now", true, UDim2.new(0, 0, 1, -94), UDim2.new(0.64, -5, 0, 46), start)
+		w:Button("Later", false, UDim2.new(0.64, 5, 1, -94), UDim2.new(0.36, -5, 0, 46), w.later)
+	end
+	w.say(o.Required and "The old version no longer works." or "Your options stay saved.")
+	return w
+end
+
+---------------------------------------------------------------- premium premiere: countdown to a new script
+-- the game server's clock, so a wrong clock on the player's PC does not matter
+function UI:Now()
+	local ok, t = pcall(function() return workspace:GetServerTimeNow() end)
+	return ok and t or os.time()
+end
+function UI:ShowPremiere(o)
+	o = o or {}
+	local w = shell("NexusPremiumPremiereWindow", o)
+	local s, startsAt = w.small, tonumber(o.StartsAt) or self:Now()
+	emblem(w.root, 44, UDim2.fromOffset(46, 42)).ZIndex = 3
+	local name = clear("TextLabel", { ZIndex = 3, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 28, 1, -48), Size = UDim2.fromOffset(w.left - 50, 90), Text = tostring(o.Game or "New script"), Font = HEAVY, TextSize = s and 27 or 34, TextColor3 = WHITE, TextWrapped = true, TextXAlignment = LEFT, TextYAlignment = Enum.TextYAlignment.Bottom }, w.root)
+	local under = text(w.root, (o.Version and tostring(o.Version) .. "   ·   " or "") .. tostring(o.Tag or "Premium"), BOLD, 16, w.Accent, UDim2.new(0, 29, 1, -44), UDim2.fromOffset(w.left - 50, 20))
+	under.ZIndex = 3
+
+	local y0 = s and 20 or 40
+	local head = text(w.body, o.Title or "Premiere", HEAVY, s and 25 or 30, C.Text, UDim2.fromOffset(0, y0), UDim2.new(1, -34, 0, 34))
+	local when = text(w.body, "Starts " .. os.date("%d.%m.%Y, %H:%M", math.floor(startsAt)) .. " your time", MED, 15, C.Soft, UDim2.fromOffset(0, y0 + 36), UDim2.new(1, 0, 0, 20))
+	local note = text(w.body, "", MED, 15, C.Soft, UDim2.new(0, 0, 1, -38), UDim2.new(1, 0, 0, 20))
+	w.say = function(str, color) raise() note.Text, note.TextColor3 = tostring(str), color or C.Soft end
+	local cells, TH = {}, s and 58 or 74
+	for i, label in ipairs({ "Days", "Hours", "Minutes", "Seconds" }) do
+		local f = new("Frame", { ClipsDescendants = true, BackgroundColor3 = C.Card, Position = UDim2.new((i - 1) / 4, (i - 1) * 2.5, 0, y0 + 70), Size = UDim2.new(0.25, -7.5, 0, TH) }, w.body)
+		corner(f, 13)
+		new("UIStroke", { Color = C.Line }, f)
+		local n = clear("TextLabel", { Position = UDim2.fromOffset(0, s and 6 or 10), Size = UDim2.new(1, 0, 0, 34), Text = "00", Font = HEAVY, TextSize = s and 26 or 32, TextColor3 = i == 4 and w.Accent or C.Text }, f)
+		clear("TextLabel", { AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, s and -5 or -9), Size = UDim2.new(1, 0, 0, 16), Text = label, Font = MED, TextSize = 13, TextColor3 = C.SubText }, f)
+		cells[i] = n
+	end
+	local function put(i, v)
+		local n = cells[i]
+		if n.Text == v then return end
+		n.Text = v
+		if not fxOn or w.hidden then return end
+		n.Position, n.TextTransparency = UDim2.fromOffset(0, (s and 6 or 10) - 16), 1
+		tw(n, 0.3, { Position = UDim2.fromOffset(0, s and 6 or 10), TextTransparency = 0 })
+	end
+	w:List(o.Features or {}, y0 + 70 + TH + 14, 98)
+
+	local live, pill, pillText = false, nil, nil
+	local function show()
+		if w.dead then return end
+		raise()
+		w.hidden, w.gui.Enabled = false, true
+		if pill then pill:Destroy() pill = nil end
+	end
+	local function start(b)
+		w.busy = true
+		w:SetProgress(0.06, "Starting...")
+		local ok, err = pcall(function()
+			if type(o.OnStart) ~= "function" then error("OnStart is not connected yet", 0) end
+			o.OnStart(w, o)
+		end)
+		raise()
+		if w.dead then return end
+		if ok then
+			w:SetProgress(1, "Ready")
+			task.wait(0.3)
+			w:Close()
+		else
+			warn("[NEXUSHUB] premium premiere: " .. tostring(err))
+			w.busy = false
+			w:SetProgress(0)
+			b:Say("Start script")
+			w.say("Could not start. Try again.", BAD)
+		end
+	end
+	local half = o.Link ~= nil
+	local go
+	go = w:Button("Remind me", true, UDim2.new(0, 0, 1, -90), half and UDim2.new(0.6, -5, 0, 46) or UDim2.new(1, 0, 0, 46), function(b)
+		if live then return start(b) end
+		w.hidden, w.gui.Enabled = true, false
+		pill, pillText = edgeButton("NexusPremiumPremiereNotice", "Premiere", w.Accent, function() pill = nil show() end)
+	end)
+	if half then
+		w:Button("Script page", false, UDim2.new(0.6, 5, 1, -90), UDim2.new(0.4, -5, 0, 46), function()
+			w.say(pcall(function() setclipboard(tostring(o.Link)) end) and "Link copied." or tostring(o.Link), w.Accent)
+		end)
+	end
+	w.say("The window opens by itself when it starts.")
+	task.spawn(function()
+		while not w.dead do
+			raise()
+			local left = math.max(0, math.ceil(startsAt - self:Now()))
+			local d, h, m = math.floor(left / 86400), math.floor(left / 3600) % 24, math.floor(left / 60) % 60
+			put(1, string.format("%02d", d)) put(2, string.format("%02d", h)) put(3, string.format("%02d", m)) put(4, string.format("%02d", left % 60))
+			if pill and pillText then pillText.Text = d > 0 and d .. "d " .. h .. "h left" or string.format("%d:%02d:%02d", h, m, left % 60) end
+			if left == 0 then break end
+			task.wait(1)
+		end
+		if w.dead then return end
+		live = true
+		show()
+		head.Text, head.TextColor3 = "It is live", w.Accent
+		burst(w.body, UDim2.new(0.5, 0, 0, y0 + 100), w.Accent)
+		when.Text = "Started " .. os.date("%d.%m.%Y, %H:%M", math.floor(startsAt)) .. " your time"
+		go:Say("Start script")
+		w.say("Ready to run.", w.Accent)
+		if o.AutoStart then start(go) end
+	end)
+	return w
+end
+
+for _, group in ipairs({ Elements, Tab, Section, Window }) do
+	for k, f in pairs(group) do if type(f) == "function" and k:sub(1, 1) ~= "_" then group[k] = raised(f) end end
+end
+function UI:Reset()
+	if ENV.NexusHubWindow then ENV.NexusHubWindow:Destroy() end
+	if noteGui then noteGui:Destroy() noteGui = nil end
 end
