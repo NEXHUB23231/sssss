@@ -1,22 +1,25 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v21  (free and Premium: the website fills in TIER)
+	NEXUS SCRIPTS loader  v22  (free and Premium: the website fills in TIER)
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- key window and menus: NEXUSHUB UI (loader/ui); keys are checked by the website's server
 	- every script gets the NEXUSHUB menu, also the ones written for scriptnow UI
 	- before a premiere it opens a countdown, and an update window when a script changes
 	- shows the announcement from Admin > Announcements, also while playing
+	- tells the game panel who is online; shows its news, polls, giveaways, prizes and blocks
 	- loads the PC or mobile version, and reloads itself after a teleport
 
 	ADD A GAME: Admin > Scripts on the website. This file does not change.
 =========================================================================== ]]
 
 local API  = "__API__"
+local REST, ANON = "__REST__", "__ANON__" -- the public database address, for "who is online"
 local SLUG = "__SLUG__" -- empty: pick the script by game
 local PREMIUM = "__TIER__" == "premium" -- the Premium loader takes Premium keys only
 
 local CONFIG = {
-	version       = "v21",
+	version       = "v22",
 	tries         = 3,    -- download attempts before giving up
+	liveEvery     = 30,   -- seconds between checks for something from the game panel
 	newsEvery     = 600,  -- seconds between checks for an announcement or a new version
 	newsStays     = 20,   -- seconds the announcement stays on screen
 	oncePerServer = true, -- block a second load on the same server
@@ -482,10 +485,119 @@ local function listOf(text, titles)
 	return list
 end
 
+-- ---------------------------------------------------------------------------
+-- The game panel: every half a minute the website hears that this loader is open and
+-- answers with news, polls, giveaways, prizes, kicks and blocks for this player.
+local ask = request or http_request or (syn and syn.request) or (http and http.request)
+
+local function eventWindows(site)
+	if not menus.premium then
+		menus.premium = library("premium", site)
+	end
+	return menus.premium
+end
+
+local function startLive(found)
+	local mine = {}
+	env.NexusLive = mine -- a loader that was run again takes over
+	local device = deviceId()
+	local id, name = whoIsPlaying()
+	local display = ""
+	pcall(function()
+		display = game:GetService("Players").LocalPlayer.DisplayName
+	end)
+	local about = { p_device = device, p_id = id, p_name = name, p_display = display, p_game = tostring(found.name or "") }
+	local direct = ask ~= nil and ANON ~= ""
+
+	local function getEvents()
+		if direct then
+			local ok, answer = pcall(ask, {
+				Url = REST .. "/rpc/live", Method = "POST", Body = HttpService:JSONEncode(about),
+				Headers = { ["Content-Type"] = "application/json", apikey = ANON },
+			})
+			if ok and type(answer) == "table" and tonumber(answer.StatusCode) == 200 then
+				local good, list = pcall(HttpService.JSONDecode, HttpService, answer.Body)
+				return good and type(list) == "table" and list or {}
+			end
+			return {}
+		end
+		local answer = api("live", { device = device, rid = id, rname = name, dname = display, game = about.p_game })
+		return type(answer.events) == "table" and answer.events or {}
+	end
+	-- the windows are downloaded only when there is something new to show
+	local function anythingNew(list)
+		local seen = {}
+		pcall(function()
+			for _, old in ipairs(HttpService:JSONDecode(readfile("NexusHub/seen.json"))) do
+				seen[old] = true
+			end
+		end)
+		for _, e in ipairs(list) do
+			if not seen[tostring(e.id)] then
+				return true
+			end
+		end
+		return false
+	end
+
+	local every = direct and CONFIG.liveEvery or CONFIG.liveEvery * 2
+	task.spawn(function()
+		local list
+		while env.NexusLive == mine do
+			list = getEvents()
+			if anythingNew(list) then
+				break
+			end
+			task.wait(every)
+		end
+		local ui = env.NexusLive == mine and eventWindows(found.site)
+		if not ui then
+			return
+		end
+		local stop
+		stop = ui:Listen({
+			Every = every, Discord = CONFIG.discord,
+			Fetch = function()
+				if env.NexusLive ~= mine then
+					if stop then
+						stop()
+					end
+					return {}
+				end
+				local first = list
+				list = nil
+				return first or getEvents()
+			end,
+			OnVote = function(poll, answer)
+				local r = api("live/vote", { device = device, rid = id, poll = poll, answer = answer })
+				return r.ok == true, r.votes or r.error
+			end,
+			OnJoin = function(giveaway)
+				local r = api("live/join", { device = device, rid = id, giveaway = giveaway })
+				return r.ok == true, r.joined or r.error
+			end,
+		})
+	end)
+end
+
+-- a banned player or a closed loader; false when the window could not be shown
+local function showBlock(found)
+	local ui = eventWindows(found.site)
+	if not ui or type(found.block) ~= "table" then
+		return false
+	end
+	return (pcall(function()
+		ui:HandleEvent(found.block, { Discord = CONFIG.discord })
+	end))
+end
+
 -- with a Premium key the game's Premium script is looked for, else the free one
 local vipPlayer = PREMIUM
 local function find()
-	return api("find", { place = idToText(game.PlaceId), universe = idToText(game.GameId), s = SLUG, tier = vipPlayer and "premium" or nil })
+	return api("find", {
+		place = idToText(game.PlaceId), universe = idToText(game.GameId), s = SLUG, tier = vipPlayer and "premium" or nil,
+		device = deviceId(), rid = (whoIsPlaying()),
+	})
 end
 
 local launch, boot
@@ -621,6 +733,7 @@ launch = function(found, view, updated)
 	local chunk, compileError = start(source, found.site, expires, function()
 		if env.NexusRound == round then -- closed menu: the loader may be run again
 			env[loadedFlag] = nil
+			env.NexusLive = nil
 			if env.NexusHubUpdate and env.NexusHubUpdate.watch then
 				env.NexusHubUpdate.watch:Stop()
 			end
@@ -711,7 +824,11 @@ boot = function()
 
 	local found = find()
 	showNews(found.news)
+	if found.kind == "blocked" and showBlock(found) then
+		return
+	end
 	if found.kind == "premiere" then
+		startLive(found)
 		return premiere(found)
 	end
 	if found.kind == "offline" then
@@ -728,8 +845,12 @@ boot = function()
 		notify(tostring(found.error) .. " (PlaceId " .. idToText(game.PlaceId) .. ")")
 		return
 	end
+	startLive(found)
 	local ok, problem = launch(found)
 	if not ok then
+		if not env.NexusHubWindow then
+			env.NexusLive = nil
+		end
 		notify(problem)
 	end
 end

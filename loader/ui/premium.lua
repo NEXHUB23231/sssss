@@ -1765,7 +1765,8 @@ local function shell(slot, o)
 	w.root = root
 	local scale = new("UIScale", { Scale = 0.92 }, root)
 	local before = currentScale
-	currentScale = function() return scale.Scale end
+	local mine = function() return scale.Scale end
+	currentScale = mine
 	tw(scale, 0.4, { Scale = 1 }, BACK)
 	tw(root, 0.4, { Position = UDim2.fromScale(0.5, 0.5) })
 	local edge = new("UIStroke", { Color = WHITE, Thickness = 1.5 }, root)
@@ -1811,7 +1812,7 @@ local function shell(slot, o)
 		self.dead = true
 		for _, c in ipairs(self.conns) do c:Disconnect() end
 		spin:Cancel()
-		currentScale = before
+		if currentScale == mine then currentScale = before end
 		if ENV[slot] == self then ENV[slot] = nil end
 		if now then return self.gui:Destroy() end
 		tw(dim, 0.2, { BackgroundTransparency = 1 })

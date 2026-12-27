@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Code2, KeyRound, LifeBuoy, Megaphone, Route, Settings, ShoppingBag, ThumbsUp, Users, type LucideIcon } from "lucide-react";
+import { Activity, BarChart3, Code2, Gamepad2, KeyRound, LifeBuoy, Megaphone, Route, Settings, ShoppingBag, ThumbsUp, Users, type LucideIcon } from "lucide-react";
 
 export type AdminTab = { id: string; label: string; about: string; icon: LucideIcon; staff?: boolean };
 /** The tabs of the admin panel. The server checks every action again; hiding tabs is only for convenience. */
@@ -14,6 +14,7 @@ export const ADMIN: { name: string; tabs: AdminTab[] }[] = [
     { id: "requests", label: "Game votes", about: "Games players want a script for. A suggestion is public only after you accept it.", icon: ThumbsUp }] },
   { name: "Website", tabs: [
     { id: "scripts", label: "Scripts", about: "Add scripts, set their status and plan premieres.", icon: Code2 },
+    { id: "game", label: "Game panel", about: "The admin panel inside Roblox: online players, bans, news, giveaways and polls.", icon: Gamepad2 },
     { id: "announcements", label: "Announcements", about: "News for the home page and the loader.", icon: Megaphone },
     { id: "checkpoints", label: "Checkpoints", about: "The links people finish to get a key.", icon: Route },
     { id: "settings", label: "Settings", about: "Colours, protection and links.", icon: Settings }] },

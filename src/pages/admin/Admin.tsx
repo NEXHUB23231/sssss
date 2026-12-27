@@ -15,7 +15,7 @@ import { PremiumTag } from "../../components/ScriptCard";
 import { RobloxAvatar, isPremiumKey, useAvatars } from "../../components/Roblox";
 import { Thread } from "../../components/Thread";
 
-const VIEWS: Record<string, () => ReactNode> = { stats: Overview, activity: Activity, tickets: Tickets, keys: Keys, shop: ShopTab, users: Users, requests: Requests, scripts: Scripts, announcements: Announcements, checkpoints: Checkpoints, settings: SiteSettings };
+const VIEWS: Record<string, () => ReactNode> = { stats: Overview, activity: Activity, tickets: Tickets, keys: Keys, shop: ShopTab, users: Users, requests: Requests, scripts: Scripts, game: GamePanel, announcements: Announcements, checkpoints: Checkpoints, settings: SiteSettings };
 const must = (error: { message: string } | null) => { if (error) throw new Error(error.message); };
 
 export default function Admin() {
@@ -452,6 +452,30 @@ function Activity() {
       {shown.length === 0 ? <Empty title="Nothing found" /> : <UseRows rows={shown} />}
     </div>;
   }}</Loaded>;
+}
+
+// ------------------------------------------------------------------ the admin panel inside the game
+type GameKey = { id: string; name: string; locked: boolean; created_at: string; last_used_at: string | null };
+function GamePanel() {
+  const load = useLoad(() => rpc<GameKey[]>("admin_game_keys"));
+  const { act, busy } = useAction();
+  const [name, setName] = useState(""), [made, setMade] = useState("");
+  const script = `loadstring(game:HttpGet("${location.origin}/ui/admin.lua?t="..os.time()))()`;
+  const create = (e: FormEvent) => { e.preventDefault(); void act(async () => { setMade(await rpc<string>("admin_game_key_add", { p_name: name.trim() })); setName(""); await load.reload(); }, "Admin key created"); };
+  const change = (k: GameKey, action: "reset" | "delete", done: string) => act(async () => { await rpc("admin_game_key_set", { p_id: k.id, p_action: action }); await load.reload(); }, done);
+  return <div className="space-y-5">
+    <Card><h2 className="text-lg font-semibold">Open the panel</h2>
+      <p className="mt-1 text-mute">Run this in your executor in any game and paste your admin key. Players use the normal loader.</p>
+      <code className="mt-4 block overflow-x-auto rounded-xl bg-black/30 p-4 font-mono text-sm">{script}</code>
+      <CopyButton small className="mt-3" text={script} label="Copy admin script" /></Card>
+    <Card><form onSubmit={create} className="grid items-end gap-4 sm:grid-cols-[1fr_auto]">
+      <Field label="Who is this admin key for?" hint="The name is shown in the log next to everything this admin does">{(id) => <input id={id} required maxLength={40} className="field" placeholder="For example Pixel" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+      <Button type="submit" busy={busy}>Create admin key</Button></form>
+      {made && <div className="mt-5 border-t border-line pt-5"><p className="font-medium">Copy this key now. It is shown only once.</p><code className="my-3 block break-all rounded-xl bg-black/30 p-4 font-mono text-sm">{made}</code><CopyButton small text={made} label="Copy admin key" /></div>}</Card>
+    <Loaded load={load}>{(list) => list.length === 0 ? <Empty title="No admin keys yet">Create one for yourself above.</Empty> : <ul className="panel divide-y divide-line rounded-2xl">{list.map((k) => <li key={k.id} className="flex flex-wrap items-center justify-between gap-4 p-5">
+      <span className="min-w-0"><span className="block break-words font-medium">{k.name}</span><span className="text-sm text-mute">{k.last_used_at ? `Last used ${ago(k.last_used_at)}` : "Not used yet"}{k.locked ? ", locked to one device" : ""}</span></span>
+      <span className="flex gap-2">{k.locked && <Button kind="ghost" small busy={busy} onClick={() => change(k, "reset", "The key works on a new device")}>Reset device</Button>}<Button kind="danger" small busy={busy} onClick={() => confirm(`Delete the admin key of ${k.name}? It stops working at once.`) && change(k, "delete", "Admin key deleted")}>Delete</Button></span></li>)}</ul>}</Loaded>
+  </div>;
 }
 
 // ------------------------------------------------------------------ announcements

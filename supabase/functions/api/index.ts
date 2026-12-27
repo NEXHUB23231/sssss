@@ -1,4 +1,4 @@
-// NEXUS SCRIPTS loader API (Supabase Edge Function, all GET):
+// NEXUS SCRIPTS loader API (Supabase Edge Function, GET unless it says POST):
 //   /api/health                              platform status for the website
 //   /api/ui?s=menu|premium|keywindow|premiere|update  NEXUSHUB UI for the loader
 //   /api/loader[?s=slug]                     the Lua loader itself
@@ -23,6 +23,9 @@
 //   /api/trial/start?name=                   the same on the website; the key locks to the first device
 //   /api/shop/start?name=&plan=              new order for Premium
 //   /api/shop/check?s=                       looks for the purchase on Roblox
+//   /api/live?device=&rid=&rname=&dname=&game=  I am online; answers with news for this player (executors without request)
+//   /api/live/vote?device=&rid=&poll=&answer=  and  /api/live/join?device=&rid=&giveaway=
+//   POST /api/admin {key, device, action, data}  the admin panel in the game (/ui/admin.lua on the website)
 // Answers are always HTTP 200, because executors throw on other codes.
 import { LOADER } from "./loader.ts";
 import { PREMIUM } from "./premium.ts";
@@ -35,6 +38,15 @@ import { linkvertiseProof, lockerLink, workinkProof } from "./providers.ts";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const PUBLIC_API = `${Deno.env.get("PUBLIC_SUPABASE_URL") ?? SUPABASE_URL}/functions/v1/api`;
+
+/** The key of the website, public anyway: loaders use it to say that they are online. */
+function publicKey() {
+  try {
+    const keys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}");
+    if (keys.default) return String(keys.default);
+  } catch { /* an older project */ }
+  return Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+}
 
 const headers = { "access-control-allow-origin": "*", "cache-control": "no-store" };
 const json = (data: unknown) => Response.json(data, { headers });
@@ -50,6 +62,26 @@ async function db(path: string, body?: unknown) {
   return res.json();
 }
 
+/** One click in the admin panel. The database checks the admin key before it does anything. */
+async function gameAdmin(req: Request) {
+  const text = await req.text();
+  if (text.length > 10_000) return fail("This is too long");
+  let b;
+  try { b = JSON.parse(text); } catch { return fail("Unexpected request"); }
+  const data = b?.data && typeof b.data === "object" && !Array.isArray(b.data) ? { ...b.data } : {};
+  const action = String(b?.action ?? "");
+  delete data.user_id;
+  if (data.user && ["ban", "keys.give", "announce"].includes(action)) {
+    const player = await findPlayer(String(data.user).trim().replace(/^@/, ""));
+    if (!player) return fail("There is no Roblox account with that username");
+    data.user = player.name;
+    data.user_id = player.id;
+  }
+  const r = await db("rpc/game_admin", { p_key: String(b?.key ?? "").slice(0, 100), p_device: String(b?.device ?? "").slice(0, 200), p_action: action, p_data: data });
+  if (r.denied) await new Promise((done) => setTimeout(done, 1000)); // slows guessing down
+  return json(r);
+}
+
 /** The announcement for everyone; a problem here never stops the loader. */
 async function news() {
   try {
@@ -63,24 +95,28 @@ async function news() {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers });
-  if (req.method !== "GET") return fail("Use GET");
   const url = new URL(req.url);
+  if (req.method === "POST" && url.pathname.endsWith("/admin")) {
+    return gameAdmin(req).catch((e) => { console.error(e); return fail("Server error. Try again in a moment"); });
+  }
+  if (req.method !== "GET") return fail("Use GET");
   const q = (name: string, max = 100) => (url.searchParams.get(name) ?? "").slice(0, max);
 
   try {
     const seg = url.pathname.split("/").filter(Boolean);
     const group = seg[seg.length - 2];
-    const route = ["key", "shop", "trial"].includes(group) ? `${group}/${seg[seg.length - 1]}` : seg[seg.length - 1];
+    const route = ["key", "shop", "trial", "live"].includes(group) ? `${group}/${seg[seg.length - 1]}` : seg[seg.length - 1];
     if (route === "loader" || route === "premium") {
       const slug = q("s").replace(/[^a-z0-9-]/g, "");
-      const lua = LOADER.replace("__API__", () => PUBLIC_API).replace("__SLUG__", () => slug).replace("__TIER__", () => route);
+      const lua = LOADER.replace("__API__", () => PUBLIC_API).replace("__SLUG__", () => slug).replace("__TIER__", () => route)
+        .replace("__REST__", () => PUBLIC_API.replace("/functions/v1/api", "/rest/v1")).replace("__ANON__", publicKey);
       return new Response(lua, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
     }
 
     const [settings] = await db("site_settings?select=maintenance,site_url,block_vpn,block_adblock,captcha,shop_open,trial_on");
     if (route === "health") return json({ ok: true, maintenance: settings.maintenance });
     if (route === "ui") { // second way to the menu files, for executors that cannot open the website
-      const file = await fetch(`${settings.site_url}/ui/${["menu", "premium", "premiere", "update"].find((x) => x === q("s")) ?? "keywindow"}.lua`);
+      const file = await fetch(`${settings.site_url}/ui/${["menu", "premium", "premiere", "update", "admin"].find((x) => x === q("s")) ?? "keywindow"}.lua`);
       return new Response(file.body, { headers: { ...headers, "content-type": "text/plain; charset=utf-8" } });
     }
     if (settings.maintenance) return fail("NEXUS SCRIPTS is under maintenance. Try again later");
@@ -92,6 +128,17 @@ Deno.serve(async (req) => {
       });
       return Response.json({ ok: true, covers: list }, { headers: { ...headers, "cache-control": "public, max-age=1800" } });
     }
+    // banned players, and everybody while the loader is closed from the game panel
+    if (["find", "check", "script", "trial/start", "key/start"].includes(route)) {
+      const block = await db("rpc/loader_gate", { p_device: q("device", 200), p_roblox_id: q("rid"), p_closed: !route.startsWith("key") });
+      if (block) {
+        const why = block.type === "ban" ? "You are banned" : "The loader is closed";
+        return json({ ok: false, kind: "blocked", block, site: settings.site_url, error: why + (block.reason ? `: ${block.reason}` : "") });
+      }
+    }
+    if (route === "live") return json({ ok: true, events: await db("rpc/live", { p_device: q("device", 200), p_id: q("rid"), p_name: q("rname"), p_display: q("dname"), p_game: q("game") }) });
+    if (route === "live/vote") return json(await db("rpc/live_vote", { p_device: q("device", 200), p_id: q("rid"), p_poll: q("poll"), p_answer: Number(q("answer")) || 0 }));
+    if (route === "live/join") return json(await db("rpc/live_join", { p_device: q("device", 200), p_id: q("rid"), p_giveaway: q("giveaway"), p_ip: clientIp(req) }));
     if (route === "find") {
       const [script, latest] = await Promise.all([db("rpc/loader_find", { p_place: q("place"), p_universe: q("universe"), p_slug: q("s"), p_premium: q("tier") === "premium" }), news()]);
       if (!script) return json({ ok: false, error: "This game is not supported yet", news: latest });
@@ -181,6 +228,7 @@ Deno.serve(async (req) => {
     if (route === "key/account") {
       const player = await findPlayer(q("name").trim().replace(/^@/, ""));
       if (!player) return fail("There is no Roblox account with that username");
+      if (await db("rpc/loader_gate", { p_device: "", p_roblox_id: player.id, p_closed: false })) return fail("This Roblox account is banned");
       const r = await db("rpc/key_account", { p_token: q("s"), p_roblox_id: player.id, p_roblox_name: player.name });
       if (r.ok) await place(String(player.id));
       return json(r);
