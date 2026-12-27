@@ -2339,6 +2339,7 @@ function UI.ForScripts(opt)
 	opt = opt or {}
 	local Http = game:GetService("HttpService")
 	local Kit = setmetatable({}, { __index = UI })
+	Kit.Touch = opt.Touch == true
 
 	-- options that NEXUSHUB UI already has in its own Settings and Themes tabs
 	local BUILT_IN = { ["Anti AFK"] = true, ["Auto Rejoin"] = true, ["Rejoin Now"] = true, ["Theme"] = true }
@@ -2399,6 +2400,7 @@ function UI.ForScripts(opt)
 		if UI.IsPremium then c.Theme = nil end
 		c.Size = nil
 		c.Touch = c.Touch or opt.Touch -- the Premium menu: phone layout when the loader says so
+		if UI.IsPremium then c.Loadstring = nil end -- the loader itself comes back after a rejoin
 		c.Discord = c.Discord or opt.Discord
 		c.Website = c.Website or opt.Website
 		c.KeyExpires = opt.KeyExpires
