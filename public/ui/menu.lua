@@ -2107,7 +2107,7 @@ end
 -- ---------------------------------------------------------------------------
 -- NEXUS SCRIPTS bridge: hands NEXUSHUB UI to scripts written for scriptnow UI.
 -- Both have the same functions, so only the differences are handled here.
--- opt: Discord, Website, KeyExpires, OnClose
+-- opt: Discord, Website, KeyExpires, Touch, OnClose, OnPremiumKey(key) -> ok, message
 function UI.ForScripts(opt)
 	opt = opt or {}
 	local Http = game:GetService("HttpService")
@@ -2171,6 +2171,7 @@ function UI.ForScripts(opt)
 		c.Theme = type(c.Theme) == "string" and c.Theme or "Nexus"
 		if UI.IsPremium then c.Theme = nil end
 		c.Size = nil
+		c.Touch = c.Touch or opt.Touch -- the Premium menu: phone layout when the loader says so
 		c.Discord = c.Discord or opt.Discord
 		c.Website = c.Website or opt.Website
 		c.KeyExpires = opt.KeyExpires
@@ -2192,7 +2193,24 @@ function UI.ForScripts(opt)
 			building = true
 			removeOldButton()
 			if name == nil then takeOldConfig(self, tostring(c.ConfigFolder or c.Title or "Hub")) end
-			return load_(self, name)
+			local a, b = load_(self, name)
+			if opt.OnPremiumKey and not self.premiumBox then
+				self.premiumBox = true
+				pcall(function()
+					local busy = false
+					local s = self:CreateSettingsTab():CreateSection({ Name = "Premium", Icon = "gem" })
+					s:CreateInput({ Name = "Premium key", Icon = "key", Placeholder = "Paste your key", Callback = function(v)
+						v = tostring(v or ""):gsub("%s", "")
+						if v == "" or busy then return end
+						busy = true
+						local ok, text = opt.OnPremiumKey(v)
+						busy = false
+						UI:Notify({ Title = ok and "Premium is on" or "Premium key", Content = tostring(text), Duration = 6 })
+					end })
+					s:CreateLabel("With Premium every free script opens without a key and without checkpoints.")
+				end)
+			end
+			return a, b
 		end
 		return win
 	end

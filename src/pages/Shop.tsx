@@ -5,12 +5,13 @@ import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
 import { dateTime, type Plan } from "../lib/types";
 import { useAction, useApp, useLoad } from "../lib/state";
 import { RobloxAvatar, useAvatars } from "../components/Roblox";
+import { ORDER, TRIAL } from "../lib/premium";
 import { loadScripts } from "./Home";
 import { ActiveKey } from "./Key";
 import { Badge, Button, Card, CopyButton, Field, LinkButton, Loaded, PageHead, buttonClass, useTitle } from "../components/ui";
 
 type Order = { token: string; status: "open" | "waiting" | "done" | "rejected"; roblox_id: string; roblox_name: string; pass: string; price: number; email: boolean; instant: boolean; owned: boolean; plan: string; expires_at: string | null; key: string | null };
-const STORE = "nexus-order";
+const STORE = ORDER;
 const recall = () => { try { return localStorage.getItem(STORE); } catch { return null; } };
 const keep = (token: string | null) => { try { token ? localStorage.setItem(STORE, token) : localStorage.removeItem(STORE); } catch { /* private mode */ } };
 const answer = async (route: string, params: Record<string, string>) => {
@@ -76,7 +77,6 @@ export function Shop() {
 }
 
 type TrialKey = { key: string; expires_at: string; roblox_id: string; roblox_name: string };
-const TRIAL = "nexus-trial";
 /** One free day of Premium. The server allows it once for each Roblox account, device and network, without a VPN. */
 function Trial() {
   const { act, busy } = useAction();

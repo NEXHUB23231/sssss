@@ -8,6 +8,7 @@
 //   /api/covers                              game pictures from Roblox, by script slug
 //   /api/avatars?ids=1,2                     Roblox profile pictures by user id
 //   /api/check?key=&device=[&rid=&rname=&exec=]  is the key valid on this device (rid, the Roblox id, is required)
+//   /api/mine?device=&rid=                  the Premium key this device already uses, so it is not asked for
 //   /api/script?s=&key=&device=&mobile=0|1   the script (only with a valid key)
 //   /api/key/plans                           services and how many checkpoints each needs
 //   /api/key/guard                           must this visitor turn off a VPN or ad blocker first
@@ -116,6 +117,7 @@ Deno.serve(async (req) => {
       const problem = await db("rpc/trial_bind", { p_key: q("key"), p_device: q("device", 200), p_roblox_id: q("rid") });
       if (problem) return fail(problem);
     }
+    if (route === "mine") return json({ ok: true, key: await db("rpc/device_premium", { p_device: q("device", 200), p_roblox_id: q("rid") }) });
     if (route === "check") {
       const r = await db("rpc/loader_check", { p_key: q("key"), p_device: q("device", 200) });
       if (r.ok) await seen();

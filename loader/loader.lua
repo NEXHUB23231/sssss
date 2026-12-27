@@ -1,5 +1,5 @@
 --[[ ===========================================================================
-	NEXUS SCRIPTS loader  v20  (free and Premium: the website fills in TIER)
+	NEXUS SCRIPTS loader  v21  (free and Premium: the website fills in TIER)
 	- asks the website which script fits this game (PlaceId, GameId as a backup)
 	- key window and menus: NEXUSHUB UI (loader/ui); keys are checked by the website's server
 	- every script gets the NEXUSHUB menu, also the ones written for scriptnow UI
@@ -15,7 +15,7 @@ local SLUG = "__SLUG__" -- empty: pick the script by game
 local PREMIUM = "__TIER__" == "premium" -- the Premium loader takes Premium keys only
 
 local CONFIG = {
-	version       = "v20",
+	version       = "v21",
 	tries         = 3,    -- download attempts before giving up
 	newsEvery     = 600,  -- seconds between checks for an announcement or a new version
 	newsStays     = 20,   -- seconds the announcement stays on screen
@@ -273,6 +273,15 @@ local function savedKey(file, vip)
 	return key and (string.gsub(key, "%s", "")) or ""
 end
 
+local function savePremium(key)
+	pcall(function()
+		if not isfolder("NexusHub") then
+			makefolder("NexusHub")
+		end
+		writefile("NexusHub/nexus_premium_key.txt", key)
+	end)
+end
+
 -- returns the accepted key, the server's answer and the open window (nil when a
 -- saved key was used); nil if the player closed the window
 local function askKey(found, device, rid, rname, exec)
@@ -297,6 +306,12 @@ local function askKey(found, device, rid, rname, exec)
 		if premium ~= "" and check(premium) then
 			return premium, answer
 		end
+	end
+	-- this device has Premium already: no key window and no checkpoints
+	local mine = api("mine", { device = device, rid = rid }).key
+	if type(mine) == "string" and check(mine) then
+		savePremium(mine)
+		return mine, answer
 	end
 
 	local old = savedKey(file, vip)
@@ -381,7 +396,7 @@ local function withOurMenu(code)
 	return (string.gsub(code, MENU_CALL, "((getgenv and getgenv() or _G).NexusHubUI)"))
 end
 
-local function start(source, site, expires, onClose, premium)
+local function start(source, site, expires, onClose, premium, onPremiumKey)
 	local menu, reason = openMenu(site)
 	if not menu then
 		notify("NEXUSHUB menu failed to load: " .. tostring(reason))
@@ -400,6 +415,7 @@ local function start(source, site, expires, onClose, premium)
 	end
 	env.NexusHubUI = menu.ForScripts({
 		Discord = CONFIG.discord, KeyExpires = expires, OnClose = onClose,
+		Touch = isMobile(), OnPremiumKey = not premium and onPremiumKey or nil,
 	})
 	local chunk, compileError = loadstring(withOurMenu(source))
 	if not chunk then
@@ -472,7 +488,7 @@ local function find()
 	return api("find", { place = idToText(game.PlaceId), universe = idToText(game.GameId), s = SLUG, tier = vipPlayer and "premium" or nil })
 end
 
-local launch
+local launch, boot
 
 -- "What's new" once per version, and a check for new versions while playing
 local function follow(found, justUpdated)
@@ -609,7 +625,24 @@ launch = function(found, view, updated)
 				env.NexusHubUpdate.watch:Stop()
 			end
 		end
-	end, script.premium)
+	end, script.premium, function(new)
+		-- a Premium key pasted in the free menu: checked, saved, and the hub opens again as Premium
+		local result = api("check", { key = new, device = device, rid = rid, rname = rname, exec = exec })
+		if not result.ok then
+			return false, tostring(result.error or "Invalid key")
+		elseif not result.premium then
+			return false, "This is a free key, not a Premium one."
+		end
+		savePremium(new)
+		task.delay(1.5, function()
+			pcall(function()
+				env.NexusHubWindow:Destroy()
+			end)
+			task.wait(0.5)
+			boot()
+		end)
+		return true, "Opening the Premium menu..."
+	end)
 	if not chunk then
 		return fail("Script error: " .. tostring(compileError))
 	end
@@ -671,7 +704,7 @@ local function premiere(found)
 	})
 end
 
-local function boot()
+boot = function()
 	if not game:IsLoaded() then
 		game.Loaded:Wait()
 	end

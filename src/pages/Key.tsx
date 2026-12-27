@@ -6,6 +6,7 @@ import { hasAdBlocker } from "../lib/adblock";
 import { Check, ChevronDown, KeyRound, LoaderCircle, ShieldAlert } from "lucide-react";
 import { LAST_KEY, setKeyUntil } from "../lib/keytime";
 import { Cover } from "../components/ScriptCard";
+import { usePremiumKey, type PremiumKey } from "../lib/premium";
 import { loadScripts } from "./Home";
 import { API, loaderCode, rpc, run, supabase } from "../lib/supabase";
 import { useAction, useApp, useLoad, useToast } from "../lib/state";
@@ -195,12 +196,37 @@ function Expired({ k, id, name, deleteAt }: { k: string; id: string | null; name
   );
 }
 
+/** Premium players have nothing to do here: their key opens the free scripts too. */
+function PremiumPass({ mine }: { mine: PremiumKey }) {
+  // bought plans differ in length, so the ring starts full and empties from here
+  const [hours] = useState(() => mine.trial || !mine.expires_at ? 24 : Math.max(1, (Date.parse(mine.expires_at) - Date.now()) / 36e5));
+  const [expired] = useState(() => () => window.location.reload());
+  return (
+    <div>
+      <PageHead title="You have Premium">No checkpoints for you. Your Premium key opens every free script and every Premium script.</PageHead>
+      <Card>
+        {mine.expires_at ? <ActiveKey k={{ key: mine.key, hours, expires_at: mine.expires_at, roblox_id: mine.roblox_id, roblox_name: mine.roblox_name }} onExpire={expired} />
+          : <><Account id={mine.roblox_id} name={mine.roblox_name} label="Premium key for" premium /><code className="mt-5 block rounded-2xl border border-line2 bg-black/40 p-4 font-mono text-lg font-semibold [overflow-wrap:anywhere]">{mine.key}</code><CopyButton text={mine.key} label="Copy key" kind="main" className="mt-4" /></>}
+        <p className="mt-5 text-mute">Paste it into the loader once. After that the loader remembers your device and does not ask again.</p>
+        <CopyButton text={loaderCode()} label="Copy loader" className="mt-4" />
+      </Card>
+      <PlayNow />
+    </div>
+  );
+}
+
 export function KeyPage() {
   useTitle("Get key");
   const { profile } = useApp();
+  const [params] = useSearchParams();
+  const [back] = useState(() => params.has("pass") || params.has("s")); // on the way through a checkpoint, or sent by the loader
+  const premium = usePremiumKey();
+  if (premium === undefined) return <Loading />;
+  if (premium && !back) return <PremiumPass mine={premium} />;
   return (
     <div>
       <PageHead title="Get your key">One key opens every free script in the library. You need no account here, just your Roblox username.</PageHead>
+      <p className="-mt-3 mb-6 text-mute">With <Link to="/shop" className="font-medium text-link hover:underline">Premium</Link> you skip all of this: no key to renew and no checkpoints.</p>
       <div className="space-y-5">
         {profile && profile.role !== "member" ? <VipKeys userId={profile.id} /> : <Checkpoints />}
       </div>

@@ -1492,7 +1492,7 @@ function UI:CreateWindow(o)
 		conns = {}, paint = {}, tabs = {}, toggles = {}, flags = {}, ticks = {}, pins = {}, opts = o, userScale = 1, shown = true, began = os.clock(), backName = "Onyx",
 		title = tostring(o.Title or "Hub"), sub = o.Subtitle and tostring(o.Subtitle) or nil, key = o.ToggleKey or Enum.KeyCode.RightShift,
 		onClose = o.OnClose, autoSave = o.AutoSave == true, defaults = o.DefaultTabs ~= false, folder = "NexusHub/" .. folder .. " Premium",
-		Touch = UIS.TouchEnabled and not UIS.KeyboardEnabled,
+		Touch = o.Touch == true or (UIS.TouchEnabled and not UIS.KeyboardEnabled),
 	}, Window)
 	win.accentName = ACCENTS[o.Accent or ""] and o.Accent or "Gold"
 	win.Accent = ACCENTS[win.accentName]
