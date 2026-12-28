@@ -2500,55 +2500,6 @@ local function wrapped(parent, str, font, size, color, pos, area)
 	return t
 end
 
--- a bar that drops from the top of the screen; several wait for each other
-function UI:ShowAnnouncement(o)
-	raise()
-	self.news = self.news or {}
-	if self.banner then table.insert(self.news, o) return end
-	local vp = ENV.NexusHubPreview or (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1280, 720)
-	local hub = ENV.NexusAdminWindow
-	local tone = ({ Warning = rgb(255, 170, 70), Event = rgb(176, 148, 255) })[o.Style or ""] or (type(hub) == "table" and hub.Accent) or ACCENTS.Gold
-	local W = math.min(560, vp.X - 40)
-	local H = 58 + math.ceil(TextService:GetTextSize(tostring(o.Text or ""), 16, REG, Vector2.new(W - 138, 1000)).Y)
-	local g = screen("NexusPremiumNews", 10005)
-	self.banner = g
-	local f = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C.Card, Position = UDim2.new(0.5, 0, 0, -H - 20), Size = UDim2.fromOffset(W, H) }, g)
-	corner(f, 18)
-	new("UIStroke", { Color = tone, Thickness = 1.5 }, f)
-	aurora(f, 18, 0, UDim2.new(), UDim2.fromScale(1, 1), 0.22, 0)(tone)
-	local tile = new("Frame", { BackgroundColor3 = tone, Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(46, 46) }, f)
-	corner(tile, 14)
-	icon(tile, iconId(o.Style == "Warning" and "shield" or (o.Style == "Event" and "star" or "bell")), 23, INK, UDim2.fromScale(0.5, 0.5))
-	text(f, o.Title or "News", HEAVY, 19, C.Text, UDim2.fromOffset(78, 15), UDim2.new(1, -130, 0, 24))
-	wrapped(f, o.Text or "", REG, 16, C.Soft, UDim2.fromOffset(78, 41), UDim2.new(1, -138, 1, -50))
-	local x = clear("TextButton", { Name = "CloseNews", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(34, 34), Text = "×", Font = MED, TextSize = 23, TextColor3 = C.SubText }, f)
-	tw(f, 0.55, { Position = UDim2.new(0.5, 0, 0, 18) }, BACK)
-	if fxOn then
-		tile.Rotation = -40
-		tw(tile, 0.7, { Rotation = 0 }, BACK)
-	end
-	local gone
-	local function close()
-		if gone then return end
-		gone = true
-		raise()
-		tw(f, 0.28, { Position = UDim2.new(0.5, 0, 0, -H - 20) })
-		task.wait(0.3)
-		g:Destroy()
-		self.banner = nil
-		local nextOne = table.remove(self.news, 1)
-		if nextOne then self:ShowAnnouncement(nextOne) end
-	end
-	x.Activated:Connect(close)
-	local life = tonumber(o.Duration) or 12
-	if life > 0 then
-		local line = new("Frame", { AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = tone, Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 3) }, f)
-		TweenService:Create(line, TweenInfo.new(life, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 3) }):Play()
-		task.delay(life, close)
-	end
-	return close
-end
-
 -- OnVote(number of the answer) returns true and the votes so far, { 12, 5, 3 }
 function UI:ShowPoll(o)
 	local w = shell("NexusPremiumPollWindow", o)
@@ -2714,84 +2665,12 @@ function UI:ShowBlocked(o)
 	return w
 end
 
--- One event from the server. Windows wait until the previous one is closed; blocks come at once.
-local SLOTS = { "NexusPremiumPollWindow", "NexusPremiumGiveawayWindow", "NexusPremiumPrizeWindow", "NexusPremiumBlockedWindow", "NexusPremiumUpdateWindow", "NexusPremiumPremiereWindow", "NexusPremiumKeyWindow" }
-function UI:HandleEvent(e, on)
-	on = on or {}
-	local k = e.type
-	if k == "announcement" then return self:ShowAnnouncement({ Title = e.title, Text = e.text, Style = e.style, Duration = e.duration }) end
-	if k == "kick" or k == "ban" or k == "closed" then
-		self:ShowBlocked({ Kind = k, Reason = e.reason, Until = e["until"], Discord = on.Discord })
-		if e.fromGame then pcall(function() LP:Kick("NEXUSHUB: " .. tostring(e.reason or "")) end) end
-		return
-	end
-	self.waiting = self.waiting or {}
-	table.insert(self.waiting, function()
-		if k == "poll" then
-			self:ShowPoll({ Question = e.question, Options = e.options, OnVote = function(i) return on.OnVote(e.id, i) end })
-		elseif k == "giveaway" then
-			self:ShowGiveaway({ Prize = e.prize, Winners = e.winners, EndsAt = e.endsAt, Joined = e.joined, OnJoin = function() return on.OnJoin(e.id) end })
-		elseif k == "key" then
-			self:ShowPrize({ Title = e.title, Text = e.text, Key = e.key, Plan = e.plan })
-		end
-	end)
-	if self.queueOn then return end
-	self.queueOn = true
-	task.spawn(function()
-		while #self.waiting > 0 do
-			local free = true
-			for _, s in ipairs(SLOTS) do if ENV[s] then free = false end end
-			if free then
-				raise()
-				pcall(table.remove(self.waiting, 1))
-			end
-			task.wait(0.5)
-		end
-		self.queueOn = false
-	end)
-end
-
--- Put this in the loader. Fetch() asks your server and returns a list of events for this player.
---   local stop = UI:Listen({ Every = 15, Fetch = function() return {...} end, OnVote = function(id, answer) end, OnJoin = function(id) end })
-function UI:Listen(o)
-	local file, seen, order, on = "NexusHub/seen.json", {}, {}, true
-	pcall(function()
-		if isfile(file) then for _, id in ipairs(HttpService:JSONDecode(readfile(file))) do seen[id] = true order[#order + 1] = id end end
-	end)
-	local blocked
-	task.spawn(function()
-		while on do
-			local ok, list = pcall(o.Fetch)
-			raise()
-			if on and ok and type(list) == "table" then
-				local fresh = false
-				for _, e in ipairs(list) do
-					local id = tostring(e.id)
-					if e.type == "ban" or e.type == "closed" then
-						-- a block stays as long as the server sends it
-						if blocked ~= id then blocked = id self:HandleEvent(e, o) end
-					elseif not seen[id] then
-						seen[id], fresh = true, true
-						order[#order + 1] = id
-						self:HandleEvent(e, o)
-					end
-				end
-				if fresh then
-					while #order > 200 do table.remove(order, 1) end
-					pcall(function() if not isfolder("NexusHub") then makefolder("NexusHub") end writefile(file, HttpService:JSONEncode(order)) end)
-				end
-			end
-			task.wait(math.max(5, tonumber(o.Every) or 15))
-		end
-	end)
-	return function() on = false end
-end
-
 function UI:Reset()
 	if ENV.NexusAdminWindow then ENV.NexusAdminWindow:Destroy() end
 	if noteGui then noteGui:Destroy() noteGui = nil end
 end
 
+--[[NEWS]]
 ---------------------------------------------------------------- admin panel
 -- UI:CreateAdmin({ Send = function(action, data) return answer end })
 -- Every click ends in Send. Your SERVER must check on every request that the sender is an admin:
@@ -2809,9 +2688,13 @@ end
 --   giveaway.start     { prize, plan, time, winners, endsIn, who }    giveaway.end { id }    giveaways -> list
 --   poll.start         { question, options, endsIn, who }             poll.end { id }        polls -> list
 --   log                -> { { text, at } }
+--   more: people, player, scripts, script.state, script.update, setting, kick.all, keys.everyone, news.edit,
+--         giveaway.players / more / remove / delete, poll.delete (see supabase/migrations, function game_admin)
 -- To refuse a request, call error("text for the admin", 0) inside Send.
 local TIMES = { "24 hours", "48 hours", "1 week", "1 month", "3 months", "Lifetime" }
 local ENDS = { "10 minutes", "1 hour", "6 hours", "24 hours", "3 days", "1 week" }
+local STAYS = { "Until I remove it", "10 minutes", "1 hour", "6 hours", "24 hours", "3 days", "1 week" }
+local LOOKS = { "Info", "Update", "Event", "Gift", "Warning" }
 local WHO = { "Everyone", "Free", "Premium" }
 local BANS = { "1 hour", "24 hours", "1 week", "1 month", "Forever" }
 local function ago(at)
@@ -2873,14 +2756,29 @@ function UI:CreateAdmin(o)
 		end })
 	end
 	local function message(user)
-		win:Ask({ Title = "Message to " .. user, Button = "Send", Fields = { { Name = "Title", Default = "Message from admin" }, { Name = "Text", Placeholder = "Only this player will see it" } }, Callback = function(v)
-			if need(v.Text, "Write the text first.") then act("announce", { user = user, title = v.Title, text = v.Text, style = "Info", duration = 15 }, "Message sent") end
+		win:Ask({ Title = "Message to " .. user, Button = "Send", Fields = { { Name = "Title", Default = "Message from admin" }, { Name = "Text", Placeholder = "Only this player will see it" }, { Name = "Show as", Choices = { "Banner", "Big window", "Warning" } } }, Callback = function(v)
+			if need(v.Text, "Write the text first.") then act("announce", { user = user, title = v.Title, text = v.Text, style = v["Show as"] == "Warning" and "Warning" or "Info", place = v["Show as"] ~= "Banner" and "window" or "banner", duration = 15 }, "Message sent") end
 		end })
 	end
 	local function byName(title, button, danger, fn)
 		win:Ask({ Title = title, Button = button, Danger = danger, Fields = { { Name = "Username", Placeholder = "Exact Roblox name" } }, Callback = function(v)
 			if need(v.Username, "Write the Roblox name first.") then fn(v.Username) end
 		end })
+	end
+
+	local function profile(user)
+		send("player", { user = user }, function(d)
+			local lines = { d.online and "Online now in " .. tostring(d.game) or d.seen and "Last seen " .. ago(d.seen) .. " in " .. tostring(d.game) or "Not seen lately" }
+			if d.banned then lines[#lines + 1] = "Banned" end
+			lines[#lines + 1] = "Scripts started: " .. commas(d.loads or 0) .. ", devices: " .. tostring(d.devices or 0) .. ", giveaways joined: " .. tostring(d.joined or 0)
+			lines[#lines + 1] = "Country: " .. tostring(d.country or "unknown") .. ", executor: " .. tostring(d.executor or "unknown")
+			for _, x in ipairs(d.keys or {}) do lines[#lines + 1] = tostring(x.plan) .. " key, " .. left(x.ends) .. "\n" .. tostring(x.key) end
+			if #(d.keys or {}) == 0 then lines[#lines + 1] = "No active key" end
+			win:Ask({ Title = user, Text = table.concat(lines, "\n"), Actions = {
+				{ "Give key", function() give(user) end }, { "Copy username", function() UI:Notify({ Title = copyText(user) and "Copied" or "Could not copy", Content = user }) end },
+				d.banned and { "Unban", function() act("unban", { user = user }, "Unbanned") end } or { "Ban", function() ban(user) end, "bad" },
+			} })
+		end)
 	end
 
 	---- overview
@@ -2908,7 +2806,15 @@ function UI:CreateAdmin(o)
 		end })
 	end })
 	table.remove(win.toggles) -- not a running feature
+	local site = T:CreateSection({ Name = "Website", Side = "Left" })
+	local switches = {}
+	for _, x in ipairs({ { "trial_on", "Premium trial for 24h", "Players can try Premium for free", "gem" }, { "shop_open", "Shop", "Players can buy Premium", "shopping-cart" }, { "block_vpn", "Block VPN", "No free keys with a VPN or proxy", "shield" } }) do
+		switches[x[1]] = site:CreateToggle({ Name = x[2], Desc = x[3], Icon = x[4], Callback = function(on) act("setting", { name = x[1], on = on }, x[2] .. (on and " is on" or " is off")) end })
+		table.remove(win.toggles)
+	end
 	win:_subtitle()
+	local today = T:CreateSection({ Name = "Today", Side = "Right" }):CreateLabel("")
+	local games = T:CreateSection({ Name = "Played right now", Side = "Right" }):CreateItems({ Empty = "Nobody is playing.", Max = 8 })
 	local recent = T:CreateSection({ Name = "Last actions", Side = "Right" }):CreateItems({ Empty = "No actions yet.", Max = 6 })
 	local function logItems(list, max)
 		local out = {}
@@ -2919,22 +2825,49 @@ function UI:CreateAdmin(o)
 		send("overview", nil, function(d)
 			tile[1].Text, tile[2].Text, tile[3].Text, tile[4].Text = commas(d.online or 0), commas(d.keys or 0), commas(d.premium or 0), commas(d.banned or 0)
 			closed:Set(d.closed == true, true)
+			for name, h in pairs(switches) do if d.settings and d.settings[name] ~= nil then h:Set(d.settings[name], true) end end
+			if d.today then today:SetText(commas(d.today.players or 0) .. " players today, " .. commas(d.today.week or 0) .. " in 7 days\n" .. commas(d.today.keys or 0) .. " new keys today", C.Text) end
+			local out = {}
+			for i, x in ipairs(d.games or {}) do out[i] = { Id = x.game, Title = x.game ~= "" and x.game or "Loader", Icon = "gamepad-2", Tag = commas(x.online), Tone = "good" } end
+			games:Set(out)
 			recent:Set(logItems(d.log, 6))
 		end)
 	end
 
 	---- players
 	T = win:CreateTab({ Name = "Players", Icon = "users", Desc = "Everyone who has the loader open" })
-	local online = T:CreateSection({ Name = "Online now", Side = "Left" }):CreateItems({ Empty = "Nobody has the loader open." })
+	local pt = T
+	local find = T:CreateSection({ Name = "Find", Side = "Left" })
+	local mode = find:CreateDropdown({ Name = "Show", Icon = "users", Options = { "Online now", "Last 60 days" }, Default = "Online now", Callback = function() if load[pt] and win.current == pt then load[pt]() end end })
+	local search = find:CreateInput({ Name = "Username", Icon = "search", Placeholder = "Search", Callback = function() if load[pt] then load[pt]() end end })
+	local all = T:CreateSection({ Name = "Everyone online", Side = "Left" })
+	all:CreateButton({ Name = "Give everyone a key", Desc = "Each player gets their own key", Icon = "gift", Callback = function()
+		win:Ask({ Title = "A key for everyone online", Button = "Give keys", Fields = { { Name = "Type", Choices = { "Free", "Premium" } }, { Name = "How long", Choices = TIMES }, { Name = "For", Choices = WHO } }, Callback = function(v)
+			act("keys.everyone", { plan = v.Type, time = v["How long"], who = v.For }, nil, function(n) UI:Notify({ Title = "Keys sent", Content = tostring(n) .. (n == 1 and " player" or " players") }) end)
+		end })
+	end })
+	all:CreateButton({ Name = "Kick everyone", Desc = "Admins stay", Icon = "lock", Danger = true, Callback = function()
+		win:Ask({ Title = "Kick everyone?", Text = "All scripts stop within half a minute. Players can start them again.", Danger = true, Button = "Kick everyone", Fields = { { Name = "Reason", Placeholder = "Players will see this" }, { Name = "Remove from", Choices = { "Script", "Script and game" } } }, Callback = function(v)
+			act("kick.all", { reason = v.Reason, fromGame = v["Remove from"] ~= "Script" }, nil, function(n) UI:Notify({ Title = "Kicked", Content = tostring(n) .. (n == 1 and " player" or " players") }) end)
+		end })
+	end })
+	local box = T:CreateSection({ Name = "Online now", Side = "Left" })
+	local online = box:CreateItems({ Empty = "Nobody here.", Max = 100 })
 	load[T] = function()
-		send("players", nil, function(list)
+		local past = mode:Get() == "Last 60 days"
+		send("people", { search = search:Get() }, function(list)
 			local out = {}
-			for i, p in ipairs(list) do
-				local u = tostring(p.user)
-				out[i] = { Id = u, Title = p.name and p.name ~= u and p.name .. "  @" .. u or u, Sub = tostring(p.game or "Loader") .. "   ·   " .. ago(p.since), User = p.userId, Tag = p.plan, Tone = p.plan == "Free" and "info" or "gold", Actions = {
-					{ "Message", function() message(u) end }, { "Give key", function() give(u) end }, { "Kick", function() kick(u) end, "bad" }, { "Ban", function() ban(u) end, "bad" },
-				} }
+			for _, p in ipairs(list) do
+				if past or p.online then
+					local u = tostring(p.user)
+					local acts = { { "Message", function() message(u) end }, { "Give key", function() give(u) end } }
+					if p.online then acts[#acts + 1] = { "Kick", function() kick(u) end, "bad" } end
+					acts[#acts + 1] = { "Ban", function() ban(u) end, "bad" }
+					if touch then table.insert(acts, 1, { "Details", function() profile(u) end }) end
+					out[#out + 1] = { Id = u, Title = p.name and p.name ~= u and p.name .. "  @" .. u or u, Sub = (p.game and p.game ~= "" and p.game or "Loader") .. "   ·   " .. (p.online and "online" or ago(p.seen)), User = p.userId, Tag = p.plan, Tone = p.plan == "Free" and "info" or "gold", Actions = acts, Open = not touch and function() profile(u) end or nil }
+				end
 			end
+			box:SetTitle((past and "Last 60 days: " or "Online now: ") .. #out)
 			online:Set(out)
 		end)
 	end
@@ -2964,9 +2897,11 @@ function UI:CreateAdmin(o)
 	end })
 	copyAll:SetVisible(false)
 	k:CreateButton({ Name = "Give a key to a player", Icon = "gift", Callback = function() byName("Give a key", "Next", false, give) end })
-	local keys = T:CreateSection({ Name = "All keys", Side = "Right" }):CreateItems({ Empty = "No keys yet." })
+	local kt, ks = T, T:CreateSection({ Name = "All keys", Side = "Right" })
+	local kfind = ks:CreateInput({ Name = "Search", Icon = "search", Placeholder = "Key, player, note", Callback = function() if load[kt] then load[kt]() end end })
+	local keys = ks:CreateItems({ Empty = "No keys here." })
 	load[T] = function()
-		send("keys", nil, function(list)
+		send("keys", { search = kfind:Get() }, function(list)
 			local out = {}
 			for i, x in ipairs(list) do
 				local key = tostring(x.key)
@@ -2983,30 +2918,94 @@ function UI:CreateAdmin(o)
 		end)
 	end
 
+	---- scripts
+	T = win:CreateTab({ Name = "Scripts", Icon = "code", Desc = "Offline stops a script for everyone" })
+	local scripts = T:CreateSection({ Name = "Your scripts", Side = "Left" }):CreateItems({ Empty = "No scripts yet." })
+	local STATE = { working = { "Working", "good" }, updating = { "Updating", "gold" }, offline = { "Offline", "bad" } }
+	load[T] = function()
+		send("scripts", nil, function(list)
+			local out = {}
+			for i, x in ipairs(list) do
+				local st = STATE[x.state] or STATE.working
+				local function set(state) act("script.state", { id = x.id, state = state }, x.name .. ": " .. STATE[state][1]) end
+				local acts = {}
+				for _, k in ipairs({ "working", "updating", "offline" }) do
+					if k ~= x.state then acts[#acts + 1] = { "Set to " .. STATE[k][1], function()
+						if k ~= "offline" then return set(k) end
+						win:Ask({ Title = "Turn off " .. x.name .. "?", Text = "Nobody can start it until you set it to Working.", Danger = true, Button = "Turn off", Callback = function() set(k) end })
+					end, k == "offline" and "bad" or nil } end
+				end
+				acts[#acts + 1] = { "Show an update to players", function()
+					win:Ask({ Title = "Update of " .. x.name, Text = "Players see the update window. The script file itself is changed on the website.", Button = "Send update", Fields = { { Name = "New version", Default = x.version }, { Name = "What changed", Placeholder = "New farm; fixed sell" } }, Callback = function(v)
+						if need(v["New version"], "Write the new version.") then act("script.update", { id = x.id, version = v["New version"], changes = v["What changed"] }, "Update sent") end
+					end })
+				end }
+				out[i] = { Id = x.id, Title = x.name, Icon = x.premium and "gem" or "code", Sub = "v" .. tostring(x.version) .. "   ·   " .. commas(x.loads or 0) .. " loads   ·   " .. commas(x.online or 0) .. " online", Tag = x.premiere and "Premiere, " .. left(x.premiere) or st[1], Tone = x.premiere and "info" or st[2], Open = function() win:Ask({ Title = x.name, Text = "Version " .. tostring(x.version) .. ", updated " .. ago(x.updated), Actions = acts }) end }
+			end
+			scripts:Set(out)
+		end)
+	end
+
 	---- announcements
 	T = win:CreateTab({ Name = "News", Icon = "bell", Title = "Announcements" })
 	local n = T:CreateSection({ Name = "New announcement", Side = "Left" })
 	local title = n:CreateText({ Name = "Title", Lines = 1, Placeholder = "Short title" })
 	local body = n:CreateText({ Name = "Text", Lines = 3, Placeholder = "What should players know?" })
-	local style = n:CreateDropdown({ Name = "Look", Icon = "palette", Options = { "Info", "Warning", "Event" }, Default = "Info" })
+	local stays, count, stay
+	local place = n:CreateDropdown({ Name = "Show as", Icon = "layout-grid", Options = { "Banner", "Big window", "Bar that stays" }, Default = "Banner", Callback = function(v)
+		if not stay then return end
+		stays:SetVisible(v == "Bar that stays") count:SetVisible(v == "Bar that stays") stay:SetVisible(v == "Banner")
+	end })
+	stays = n:CreateDropdown({ Name = "Stays", Icon = "activity", Options = STAYS, Default = STAYS[1] })
+	count = n:CreateToggle({ Name = "Countdown", Desc = "Shows the time left in the bar", Icon = "activity" })
+	table.remove(win.toggles)
+	win:_subtitle()
+	stay = n:CreateSlider({ Name = "Seconds", Icon = "activity", Min = 5, Max = 60, Default = 12 })
+	stays:SetVisible(false)
+	count:SetVisible(false)
+	local style = n:CreateDropdown({ Name = "Look", Icon = "palette", Options = LOOKS, Default = "Info" })
+	local link = n:CreateInput({ Name = "Link", Icon = "globe", Placeholder = "Can stay empty" })
 	local who = n:CreateDropdown({ Name = "Who sees it", Icon = "users", Options = WHO, Default = "Everyone" })
-	local stay = n:CreateSlider({ Name = "Seconds", Icon = "activity", Min = 5, Max = 60, Default = 12 })
+	local PLACE = { ["Big window"] = "window", ["Bar that stays"] = "bar" }
 	n:CreateButton({ Name = "Preview", Icon = "eye", Callback = function()
-		UI:ShowAnnouncement({ Title = title:Get() ~= "" and title:Get() or "Title", Text = body:Get() ~= "" and body:Get() or "Your text", Style = style:Get(), Duration = 5 })
+		local x = { Id = "preview", Title = title:Get() ~= "" and title:Get() or "Title", Text = body:Get() ~= "" and body:Get() or "Your text", Style = style:Get(), Link = link:Get(), Duration = 6 }
+		local p = PLACE[place:Get()]
+		if p == "window" then return UI:ShowMessage(x) end
+		if not p then return UI:ShowAnnouncement(x) end
+		x.EndsAt = count:Get() and UI:Now() + 600 or nil
+		UI:SetPins({})
+		UI:SetPins({ x })
+		task.delay(10, function() UI:SetPins({}) end)
 	end })
 	n:CreateButton({ Name = "Send to players", Icon = "bell", Primary = true, Callback = function()
 		if not (need(title:Get(), "Write a title first.") and need(body:Get(), "Write the text first.")) then return end
-		act("announce", { title = title:Get(), text = body:Get(), style = style:Get(), who = who:Get(), duration = stay:Get() }, "Sent", function() title:Set("") body:Set("") end)
+		local p = PLACE[place:Get()] or "banner"
+		if p == "bar" and count:Get() and stays:Get() == STAYS[1] then return need("", "A countdown needs an end. Choose how long the bar stays.") end
+		act("announce", { title = title:Get(), text = body:Get(), style = style:Get(), who = who:Get(), duration = stay:Get(), place = p, stays = stays:Get(), countdown = count:Get(), link = link:Get() }, p == "bar" and "The bar is on" or "Sent", function() title:Set("") body:Set("") link:Set("", true) end)
 	end })
+	local bars = T:CreateSection({ Name = "On the screen now", Side = "Right" }):CreateItems({ Empty = "No bar is on. Choose Bar that stays to add one." })
 	local sent = T:CreateSection({ Name = "Sent", Side = "Right" }):CreateItems({ Empty = "Nothing sent yet." })
 	load[T] = function()
 		send("news", nil, function(list)
-			local out = {}
-			for i, x in ipairs(list) do
-				out[i] = { Id = x.id, Title = x.title, Sub = ago(x.at), Icon = "bell", Tag = x.who, Open = function()
-					win:Ask({ Title = x.title, Text = x.text, Actions = { { "Send again", function() act("announce", { title = x.title, text = x.text, style = x.style, who = x.who, duration = x.duration }, "Sent") end }, { "Delete", function() act("news.delete", { id = x.id }, "Deleted") end, "bad" } } })
-				end }
+			local out, on = {}, {}
+			for _, x in ipairs(list) do
+				local bar = x.place == "bar"
+				if bar and x.live then
+					on[#on + 1] = { Id = x.id, Title = x.title, Sub = x.text, Icon = "bell", Tag = x.endsAt and left(x.endsAt) or x.who, Tone = "good", Open = function()
+						win:Ask({ Title = x.title, Text = x.text, Actions = {
+							{ "Change the text", function() win:Ask({ Title = "Change the bar", Button = "Save", Fields = { { Name = "Title", Default = x.title }, { Name = "Text", Default = x.text } }, Callback = function(v) act("news.edit", { id = x.id, title = v.Title, text = v.Text }, "Saved") end }) end },
+							{ "Take it off the screen", function() act("news.delete", { id = x.id }, "The bar is gone") end, "bad" },
+						} })
+					end }
+				else
+					out[#out + 1] = { Id = x.id, Title = x.title, Sub = ago(x.at) .. "   ·   " .. (bar and "Bar, ended" or x.place == "window" and "Big window" or "Banner"), Icon = "bell", Tag = x.who, Open = function()
+						local acts = { { "Delete", function() act("news.delete", { id = x.id }, "Deleted") end, "bad" } }
+						if not bar then table.insert(acts, 1, { "Send again", function() act("announce", { title = x.title, text = x.text, style = x.style, who = x.who, duration = x.duration, place = x.place, link = x.link }, "Sent") end }) end
+						win:Ask({ Title = x.title, Text = x.text, Actions = acts })
+					end }
+				end
 			end
+			bars:Set(on)
 			sent:Set(out)
 		end)
 	end
@@ -3022,17 +3021,44 @@ function UI:CreateAdmin(o)
 	g:CreateButton({ Name = "Start giveaway", Icon = "gift", Primary = true, Callback = function()
 		act("giveaway.start", { prize = gp:Get() .. ", " .. gt:Get(), plan = gp:Get() == "Free key" and "Free" or "Premium", time = gt:Get(), winners = gw:Get(), endsIn = ge:Get(), who = gwho:Get() }, "Giveaway started")
 	end })
-	local gives = T:CreateSection({ Name = "Giveaways", Side = "Right" }):CreateItems({ Empty = "No giveaways yet." })
+	local gives = T:CreateSection({ Name = "Giveaways", Side = "Left" }):CreateItems({ Empty = "No giveaways yet." })
+	local joinedBox = T:CreateSection({ Name = "Who joined", Side = "Right" })
+	local joined, chosen = joinedBox:CreateItems({ Empty = "Nobody joined yet.", Max = 300 }), nil
+	local function showJoined(x)
+		send("giveaway.players", { id = x.id }, function(list)
+			local out = {}
+			for i, p in ipairs(list) do
+				local u = tostring(p.user)
+				out[i] = { Id = u, Title = u, User = p.userId, Sub = (p.at and "Joined " .. ago(p.at) or "Joined") .. (p.online and "   ·   online" or ""), Tag = p.won and "Winner" or nil, Tone = "gold", Open = function()
+					local acts = { { "Details", function() profile(u) end }, { "Message", function() message(u) end } }
+					if not x.ended then acts[3] = { "Remove from the giveaway", function() act("giveaway.remove", { id = x.id, user = u }, "Removed") end, "bad" } end
+					win:Ask({ Title = u, Text = x.prize, Actions = acts })
+				end }
+			end
+			joinedBox:SetTitle("Who joined: " .. x.prize .. " (" .. #out .. ")")
+			joined:Set(out)
+		end)
+	end
 	load[T] = function()
 		send("giveaways", nil, function(list)
-			local out = {}
+			local out, pick = {}, nil
 			for i, x in ipairs(list) do
+				if x.id == chosen then pick = x end
 				local won = x.winnerNames and table.concat(x.winnerNames, ", ")
-				out[i] = { Id = x.id, Title = x.prize, Icon = "gift", Sub = commas(x.joined or 0) .. " joined   ·   " .. (x.ended and (won and won ~= "" and "Won by " .. won or "No winners") or left(x.endsAt)), Tag = x.ended and "Ended" or "Live", Tone = x.ended and "info" or "good", Open = not x.ended and function()
-					win:Ask({ Title = x.prize, Text = commas(x.joined or 0) .. " joined, " .. tostring(x.winners) .. " will win.", Actions = { { "Pick winners now", function() act("giveaway.end", { id = x.id }, "Winners picked") end } } })
-				end or nil }
+				local acts = { { "Show who joined", function() chosen = x.id showJoined(x) end } }
+				if x.ended then
+					acts[2] = { "Pick one more winner", function() act("giveaway.more", { id = x.id }, nil, function(name) UI:Notify({ Title = "One more winner", Content = tostring(name) }) end) end }
+				else
+					acts[2] = { "Pick winners now", function() act("giveaway.end", { id = x.id }, "Winners picked") end }
+				end
+				acts[3] = { "Delete", function() win:Ask({ Title = "Delete this giveaway?", Text = x.ended and "Winners keep their keys." or "Nobody will win it.", Danger = true, Button = "Delete", Callback = function() act("giveaway.delete", { id = x.id }, "Deleted") end }) end, "bad" }
+				out[i] = { Id = x.id, Title = x.prize, Icon = "gift", Sub = commas(x.joined or 0) .. " joined   ·   " .. (x.ended and (won and won ~= "" and "Won by " .. won or "No winners") or left(x.endsAt)), Tag = x.ended and "Ended" or "Live", Tone = x.ended and "info" or "good", Open = function()
+					win:Ask({ Title = x.prize, Text = commas(x.joined or 0) .. " joined, " .. tostring(x.winners) .. (x.winners == 1 and " winner" or " winners") .. (won and won ~= "" and ": " .. won or ""), Actions = acts })
+				end }
 			end
 			gives:Set(out)
+			pick = pick or list[1]
+			if pick then showJoined(pick) else joinedBox:SetTitle("Who joined") joined:Set({}) end
 		end)
 	end
 
@@ -3073,7 +3099,9 @@ function UI:CreateAdmin(o)
 						shown[#shown + 1], x.bars[j] = b, b
 					end
 					head.bars = x.bars
-					if not x.ended then
+					if x.ended then
+						shown[#shown + 1] = polls:CreateButton({ Name = "Delete this poll", Icon = "lock", Danger = true, Callback = function() act("poll.delete", { id = x.id }, "Deleted") end })
+					else
 						shown[#shown + 1] = polls:CreateButton({ Name = "End this poll", Icon = "lock", Danger = true, Callback = function() act("poll.end", { id = x.id }, "Poll ended") end })
 					end
 				end

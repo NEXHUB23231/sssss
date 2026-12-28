@@ -12,8 +12,9 @@ console.log(`loader.ts written (${lua.length} chars${process.argv.includes("--ra
 const part = (name) => readFileSync(new URL(`./ui/${name}.lua`, import.meta.url), "utf8").trimEnd();
 const menu = part("menu").replace(/return UI$/, "") + part("bridge");
 mkdirSync(new URL("../public/ui/", import.meta.url), { recursive: true });
-const premium = part("premium") + "\n" + part("events") + "\n" + part("premiumbridge") + "\n" + part("bridge");
-for (const [name, lua] of Object.entries({ menu, premium, keywindow: part("keywindow"), premiere: part("premiere"), update: part("update"), admin: part("admin") + "\n" + part("adminstart") })) writeFileSync(new URL(`../public/ui/${name}.lua`, import.meta.url), lua + "\n");
+const news = (hub) => part("news").replace("__HUB__", hub);
+const premium = part("premium") + "\n" + part("events").replace("-- OnVote(number", () => news("NexusHubWindow") + "\n-- OnVote(number") + "\n" + part("premiumbridge") + "\n" + part("bridge");
+for (const [name, lua] of Object.entries({ menu, premium, keywindow: part("keywindow"), premiere: part("premiere"), update: part("update"), admin: part("admin").replace("--[[NEWS]]", () => news("NexusAdminWindow")) + "\n" + part("adminstart") })) writeFileSync(new URL(`../public/ui/${name}.lua`, import.meta.url), lua + "\n");
 // sent by the API, only with a working Premium key
 writeFileSync(new URL("../supabase/functions/api/premium.ts", import.meta.url),
   `// Generated from loader/ui/extras.lua by "npm run loader". Do not edit here.\nexport const PREMIUM = ${JSON.stringify(obfuscate(part("extras")))};\n`);

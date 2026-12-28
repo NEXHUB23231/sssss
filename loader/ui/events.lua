@@ -12,55 +12,6 @@ local function wrapped(parent, str, font, size, color, pos, area)
 	return t
 end
 
--- a bar that drops from the top of the screen; several wait for each other
-function UI:ShowAnnouncement(o)
-	raise()
-	self.news = self.news or {}
-	if self.banner then table.insert(self.news, o) return end
-	local vp = ENV.NexusHubPreview or (workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize) or Vector2.new(1280, 720)
-	local hub = ENV.NexusHubWindow
-	local tone = ({ Warning = rgb(255, 170, 70), Event = rgb(176, 148, 255) })[o.Style or ""] or (type(hub) == "table" and hub.Accent) or ACCENTS.Gold
-	local W = math.min(560, vp.X - 40)
-	local H = 58 + math.ceil(TextService:GetTextSize(tostring(o.Text or ""), 16, REG, Vector2.new(W - 138, 1000)).Y)
-	local g = screen("NexusPremiumNews", 10005)
-	self.banner = g
-	local f = new("CanvasGroup", { AnchorPoint = Vector2.new(0.5, 0), BackgroundColor3 = C.Card, Position = UDim2.new(0.5, 0, 0, -H - 20), Size = UDim2.fromOffset(W, H) }, g)
-	corner(f, 18)
-	new("UIStroke", { Color = tone, Thickness = 1.5 }, f)
-	aurora(f, 18, 0, UDim2.new(), UDim2.fromScale(1, 1), 0.22, 0)(tone)
-	local tile = new("Frame", { BackgroundColor3 = tone, Position = UDim2.fromOffset(16, 16), Size = UDim2.fromOffset(46, 46) }, f)
-	corner(tile, 14)
-	icon(tile, iconId(o.Style == "Warning" and "shield" or (o.Style == "Event" and "star" or "bell")), 23, INK, UDim2.fromScale(0.5, 0.5))
-	text(f, o.Title or "News", HEAVY, 19, C.Text, UDim2.fromOffset(78, 15), UDim2.new(1, -130, 0, 24))
-	wrapped(f, o.Text or "", REG, 16, C.Soft, UDim2.fromOffset(78, 41), UDim2.new(1, -138, 1, -50))
-	local x = clear("TextButton", { Name = "CloseNews", AutoButtonColor = false, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 10), Size = UDim2.fromOffset(34, 34), Text = "×", Font = MED, TextSize = 23, TextColor3 = C.SubText }, f)
-	tw(f, 0.55, { Position = UDim2.new(0.5, 0, 0, 18) }, BACK)
-	if fxOn then
-		tile.Rotation = -40
-		tw(tile, 0.7, { Rotation = 0 }, BACK)
-	end
-	local gone
-	local function close()
-		if gone then return end
-		gone = true
-		raise()
-		tw(f, 0.28, { Position = UDim2.new(0.5, 0, 0, -H - 20) })
-		task.wait(0.3)
-		g:Destroy()
-		self.banner = nil
-		local nextOne = table.remove(self.news, 1)
-		if nextOne then self:ShowAnnouncement(nextOne) end
-	end
-	x.Activated:Connect(close)
-	local life = tonumber(o.Duration) or 12
-	if life > 0 then
-		local line = new("Frame", { AnchorPoint = Vector2.new(0, 1), BackgroundColor3 = tone, Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 3) }, f)
-		TweenService:Create(line, TweenInfo.new(life, Enum.EasingStyle.Linear), { Size = UDim2.new(0, 0, 0, 3) }):Play()
-		task.delay(life, close)
-	end
-	return close
-end
-
 -- OnVote(number of the answer) returns true and the votes so far, { 12, 5, 3 }
 function UI:ShowPoll(o)
 	local w = shell("NexusPremiumPollWindow", o)
@@ -227,11 +178,11 @@ function UI:ShowBlocked(o)
 end
 
 -- One event from the server. Windows wait until the previous one is closed; blocks come at once.
-local SLOTS = { "NexusPremiumPollWindow", "NexusPremiumGiveawayWindow", "NexusPremiumPrizeWindow", "NexusPremiumBlockedWindow", "NexusPremiumUpdateWindow", "NexusPremiumPremiereWindow", "NexusPremiumKeyWindow", "NexusHubLoaderUI" }
+local SLOTS = { "NexusPremiumMessageWindow", "NexusPremiumPollWindow", "NexusPremiumGiveawayWindow", "NexusPremiumPrizeWindow", "NexusPremiumBlockedWindow", "NexusPremiumUpdateWindow", "NexusPremiumPremiereWindow", "NexusPremiumKeyWindow", "NexusHubLoaderUI" }
 function UI:HandleEvent(e, on)
 	on = on or {}
 	local k = e.type
-	if k == "announcement" then return self:ShowAnnouncement({ Title = e.title, Text = e.text, Style = e.style, Duration = e.duration }) end
+	if k == "announcement" and e.place ~= "window" then return self:ShowAnnouncement({ Title = e.title, Text = e.text, Style = e.style, Duration = e.duration, Link = e.link }) end
 	if k == "kick" or k == "ban" or k == "closed" then
 		self:ShowBlocked({ Kind = k, Reason = e.reason, Until = e["until"], Discord = on.Discord })
 		if e.fromGame then pcall(function() LP:Kick("NEXUSHUB: " .. tostring(e.reason or "")) end) end
@@ -239,7 +190,9 @@ function UI:HandleEvent(e, on)
 	end
 	self.waiting = self.waiting or {}
 	table.insert(self.waiting, function()
-		if k == "poll" then
+		if k == "announcement" then
+			self:ShowMessage({ Title = e.title, Text = e.text, Style = e.style, Link = e.link })
+		elseif k == "poll" then
 			self:ShowPoll({ Question = e.question, Options = e.options, OnVote = function(i) return on.OnVote(e.id, i) end })
 		elseif k == "giveaway" then
 			self:ShowGiveaway({ Prize = e.prize, Winners = e.winners, EndsAt = e.endsAt, Joined = e.joined, OnJoin = function() return on.OnJoin(e.id) end })
@@ -270,24 +223,30 @@ function UI:Listen(o)
 	pcall(function()
 		if isfile(file) then for _, id in ipairs(HttpService:JSONDecode(readfile(file))) do seen[id] = true order[#order + 1] = id end end
 	end)
-	local blocked
+	local blocked, pins, quiet = nil, {}, 0
 	task.spawn(function()
 		while on do
 			local ok, list = pcall(o.Fetch)
 			raise()
 			if on and ok and type(list) == "table" then
-				local fresh = false
+				local fresh, now = false, {}
 				for _, e in ipairs(list) do
 					local id = tostring(e.id)
 					if e.type == "ban" or e.type == "closed" then
 						-- a block stays as long as the server sends it
 						if blocked ~= id then blocked = id self:HandleEvent(e, o) end
+					elseif e.type == "announcement" and e.place == "bar" then
+						now[#now + 1] = { Id = id, Title = e.title, Text = e.text, Style = e.style, Link = e.link, EndsAt = e.endsAt }
 					elseif not seen[id] then
 						seen[id], fresh = true, true
 						order[#order + 1] = id
 						self:HandleEvent(e, o)
 					end
 				end
+				-- a failed request looks like an empty list, so bars go away after two of them
+				quiet = #list == 0 and quiet + 1 or 0
+				if #list > 0 or quiet > 1 then pins = now end
+				self:SetPins(pins)
 				if fresh then
 					while #order > 200 do table.remove(order, 1) end
 					pcall(function() if not isfolder("NexusHub") then makefolder("NexusHub") end writefile(file, HttpService:JSONEncode(order)) end)
@@ -296,5 +255,5 @@ function UI:Listen(o)
 			task.wait(math.max(5, tonumber(o.Every) or 15))
 		end
 	end)
-	return function() on = false end
+	return function() on = false self:SetPins({}) end
 end
